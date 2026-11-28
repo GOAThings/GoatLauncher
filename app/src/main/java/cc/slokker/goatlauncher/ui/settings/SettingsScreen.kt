@@ -31,6 +31,8 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import android.os.SystemClock
 import androidx.compose.ui.unit.dp
@@ -103,6 +105,8 @@ fun SettingsScreen(
     var followJob by remember { mutableStateOf<Job?>(null) }
     // A hora da última tecla (as categorias só se constroem antes, invisíveis, com o comando parado).
     val lastKeyAt = remember { longArrayOf(0L) }
+    // ← mantido carregado: numa subpágina, só a primeira pressão sobe de página.
+    val leftHeld = remember { booleanArrayOf(false) }
 
     // Abrir uma página no painel e levar o foco para lá. As imagens da box abrem sempre na lista de discos.
     val open: (Page) -> Unit = {
@@ -160,6 +164,7 @@ fun SettingsScreen(
             .fillMaxSize()
             .onPreviewKeyEvent {
                 lastKeyAt[0] = SystemClock.uptimeMillis()
+                leftHeld[0] = it.key == Key.DirectionLeft && it.nativeKeyEvent.repeatCount > 0
                 false
             }
             .onBackKey {
@@ -236,6 +241,15 @@ fun SettingsScreen(
                                 cancelFocusChange()
                                 paneTop++
                                 paneFocusRequest++
+                            }
+                        }
+                        // ← para fora de uma subpágina (ex.: Imagens da box) sobe à página de cima, como o Voltar; da
+                        // página da categoria continua a ir para a coluna das categorias.
+                        this.onExit = {
+                            val up = page.parent(hasPin)
+                            if (requestedFocusDirection == FocusDirection.Left && up != null && up != Page.Main) {
+                                cancelFocusChange()
+                                if (!leftHeld[0]) open(up)
                             }
                         }
                     }

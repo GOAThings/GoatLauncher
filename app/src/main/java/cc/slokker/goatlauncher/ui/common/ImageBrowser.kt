@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
@@ -173,6 +174,8 @@ fun TvTextField(
     placeholder: String,
     modifier: Modifier = Modifier,
     onDone: (() -> Unit)? = null,
+    // ← no início do texto fica no campo (numa subpágina onde ← faz de Voltar, não se sai dela a escrever).
+    keepLeft: Boolean = false,
 ) {
     val focusManager = LocalFocusManager.current
     BasicTextField(
@@ -187,6 +190,7 @@ fun TvTextField(
             .onPreviewKeyEvent { e ->
                 if (e.key == Key.DirectionDown && e.type == KeyEventType.KeyDown) focusManager.moveFocus(FocusDirection.Down) else false
             }
+            .onKeyEvent { e -> keepLeft && e.key == Key.DirectionLeft }
             .glass(GoatShapes.Control, tint = Color(0x33FFFFFF)),
         decorationBox = { inner ->
             Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {

@@ -66,6 +66,7 @@ import cc.slokker.goatlauncher.ui.common.SectionLabel
 import cc.slokker.goatlauncher.ui.common.TvTextField
 import cc.slokker.goatlauncher.ui.common.focusSoon
 import cc.slokker.goatlauncher.ui.common.glass
+import cc.slokker.goatlauncher.ui.common.leftGoesBack
 import cc.slokker.goatlauncher.ui.common.onBackKey
 import cc.slokker.goatlauncher.ui.common.parentFolder
 import cc.slokker.goatlauncher.ui.theme.GoatColors
@@ -94,8 +95,8 @@ private sealed interface PickerPage {
 }
 
 /**
- * Escolher o Ã­cone de uma app, como no Projectivy: de um icon pack instalado (grelha com filtro, ou o seletor
- * do prÃ³prio pack), de uma imagem da box (pastas, discos USB ou de rede) ou do gestor de ficheiros do sistema.
+ * Escolher o ícone de uma app, como no Projectivy: de um icon pack instalado (grelha com filtro, ou o seletor
+ * do próprio pack), de uma imagem da box (pastas, discos USB ou de rede) ou do gestor de ficheiros do sistema.
  */
 @Composable
 fun IconPicker(app: LauncherApp, current: String?, vm: LauncherViewModel, backdrop: ImageBitmap, onDone: () -> Unit) {
@@ -115,7 +116,7 @@ fun IconPicker(app: LauncherApp, current: String?, vm: LauncherViewModel, backdr
             onDone()
         }
     }
-    // O seletor do prÃ³prio pack devolve um Bitmap ("icon") ou o recurso escolhido (ShortcutIconResource).
+    // O seletor do próprio pack devolve um Bitmap ("icon") ou o recurso escolhido (ShortcutIconResource).
     val packPicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val data = result.data
         if (result.resultCode != Activity.RESULT_OK || data == null) return@rememberLauncherForActivityResult
@@ -132,8 +133,16 @@ fun IconPicker(app: LauncherApp, current: String?, vm: LauncherViewModel, backdr
 
     LaunchedEffect(page) { if (page !is PickerPage.Files) first.focusSoon() }
 
-    // Um painel por cima do ecrÃ£ inicial com o aspeto do das DefiniÃ§Ãµes: o vidro claro sobre o fundo desfocado (sem
-    // os banners por trÃ¡s), o Ã­cone de agora ao lado do tÃ­tulo, as linhas em cartÃµes com o Ã­cone num quadrado, um sÃ³
+    fun back() {
+        when (val p = page) {
+            PickerPage.Sources -> onDone()
+            is PickerPage.Pack -> page = PickerPage.Sources
+            is PickerPage.Files -> page = if (p.dir == null) PickerPage.Sources else PickerPage.Files(parentFolder(p.dir))
+        }
+    }
+
+    // Um painel por cima do ecrã inicial com o aspeto do das Definições: o vidro claro sobre o fundo desfocado (sem
+    // os banners por trás), o ícone de agora ao lado do título, as linhas em cartões com o ícone num quadrado, um só
     // destaque que desliza de linha em linha e as pontas da lista a desvanecer.
     Dialog(onDismissRequest = onDone, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(
@@ -142,11 +151,7 @@ fun IconPicker(app: LauncherApp, current: String?, vm: LauncherViewModel, backdr
                 .background(Color.Black.copy(alpha = 0.5f))
                 .padding(TvSafePadding)
                 .onBackKey {
-                    when (val p = page) {
-                        PickerPage.Sources -> onDone()
-                        is PickerPage.Pack -> page = PickerPage.Sources
-                        is PickerPage.Files -> page = if (p.dir == null) PickerPage.Sources else PickerPage.Files(parentFolder(p.dir))
-                    }
+                    back()
                     true
                 },
         ) {
@@ -157,6 +162,8 @@ fun IconPicker(app: LauncherApp, current: String?, vm: LauncherViewModel, backdr
                         // Só tão alto como as linhas; a grelha do pack e as pastas usam a altura toda.
                         .then(if (page == PickerPage.Sources) Modifier else Modifier.fillMaxHeight())
                         .frostedGlass(backdrop, PaneShape, tint = PaneTint)
+                        // Nas subpáginas (pack, pastas) ← também volta, como nas Definições.
+                        .leftGoesBack(enabled = page != PickerPage.Sources) { back() }
                         .padding(horizontal = 16.dp, vertical = 18.dp),
                 ) {
                     if (page == PickerPage.Sources) {
@@ -231,7 +238,7 @@ fun IconPicker(app: LauncherApp, current: String?, vm: LauncherViewModel, backdr
     }
 }
 
-/** O Ã­cone de agora, como no ecrÃ£ inicial: o escolhido, ou o banner (ou o Ã­cone) da app. */
+/** O ícone de agora, como no ecrã inicial: o escolhido, ou o banner (ou o ícone) da app. */
 @Composable
 private fun IconPreview(app: LauncherApp, current: String?, vm: LauncherViewModel, modifier: Modifier = Modifier) {
     val custom by produceState<ImageBitmap?>(null, current, app) { value = current?.let { vm.icons.load(it) } }
@@ -249,7 +256,7 @@ private fun IconPreview(app: LauncherApp, current: String?, vm: LauncherViewMode
 }
 
 /**
- * De onde vem o Ã­cone, em cartÃµes como nas DefiniÃ§Ãµes: o da prÃ³pria app (em vez do banner, ex.: o banner ficou com o
+ * De onde vem o ícone, em cartões como nas Definições: o da própria app (em vez do banner, ex.: o banner ficou com o
  * logo antigo) e as imagens; depois os icon packs; no fim, voltar ao original.
  */
 @Composable
@@ -312,7 +319,7 @@ private fun SourcesList(
     }
 }
 
-/** Os Ã­cones de um pack: primeiro os feitos para a app, depois todos; o filtro procura pelo nome do Ã­cone. */
+/** Os ícones de um pack: primeiro os feitos para a app, depois todos; o filtro procura pelo nome do ícone. */
 @Composable
 private fun PackGrid(
     pack: IconPack,
@@ -327,12 +334,12 @@ private fun PackGrid(
     val icons by produceState<PackIcons?>(null, pack) { value = vm.icons.packIcons(pack.packageName, forPackage, label) }
     var filter by remember { mutableStateOf("") }
     val hasIcons = icons?.all?.isNotEmpty() == true
-    // O foco vai para o primeiro Ã­cone quando a lista chega (sem Ã­cones, para o botÃ£o do pack).
+    // O foco vai para o primeiro ícone quando a lista chega (sem ícones, para o botão do pack).
     LaunchedEffect(icons != null) { if (icons != null) first.focusSoon() }
 
     Column {
         Row(Modifier.padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            TvTextField(filter, { filter = it }, s.filterHint, Modifier.weight(1f))
+            TvTextField(filter, { filter = it }, s.filterHint, Modifier.weight(1f), keepLeft = true)
             GlassButton(
                 s.openIconPack,
                 onClick = onOpenPack,
@@ -384,7 +391,7 @@ private fun PackIconCell(spec: String, vm: LauncherViewModel, onClick: () -> Uni
     var focused by remember { mutableStateOf(false) }
     Surface(
         onClick = onClick,
-        // O crescer Ã© de desenho (ver drawnScale): o do Surface fazia a grelha saltar ao andar entre Ã­cones.
+        // O crescer é de desenho (ver drawnScale): o do Surface fazia a grelha saltar ao andar entre ícones.
         modifier = modifier.drawnScale(if (focused) 1.1f else 1f).fillMaxWidth().aspectRatio(16f / 9f).onFocusChanged { focused = it.isFocused },
         shape = ClickableSurfaceDefaults.shape(shape),
         colors = ClickableSurfaceDefaults.colors(
@@ -400,7 +407,7 @@ private fun PackIconCell(spec: String, vm: LauncherViewModel, onClick: () -> Uni
 }
 
 /**
- * O vÃ©u do painel: o fundo desfocado fica como no painel das DefiniÃ§Ãµes, que Ã© branco a 14% por cima do fundo
- * escurecido pelo vÃ©u delas (preto a 60%). Numa sÃ³ cor: 34% do fundo e 14% de branco.
+ * O véu do painel: o fundo desfocado fica como no painel das Definições, que é branco a 14% por cima do fundo
+ * escurecido pelo véu delas (preto a 60%). Numa só cor: 34% do fundo e 14% de branco.
  */
 private val PaneTint = Color(0.21f, 0.21f, 0.21f, 0.66f)
