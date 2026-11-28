@@ -715,7 +715,7 @@ fun HomeScreen(vm: LauncherViewModel) {
                 }
 
                 state.choosingIcon?.let { app ->
-                    IconPicker(app, current = device.icons[app.packageName], vm = vm, onDone = { state.close(Overlay.Icon(app)) })
+                    IconPicker(app, current = device.icons[app.packageName], vm = vm, backdrop = wallpaperBlur, onDone = { state.close(Overlay.Icon(app)) })
                 }
 
                 // Da primeira vez, se o Home ainda abre o ecrã inicial do Android (quem instala sem adb): um bocado

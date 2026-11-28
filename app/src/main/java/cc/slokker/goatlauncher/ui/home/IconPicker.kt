@@ -72,6 +72,19 @@ import cc.slokker.goatlauncher.ui.theme.GoatColors
 import cc.slokker.goatlauncher.ui.theme.GoatShapes
 import cc.slokker.goatlauncher.ui.theme.TvSafePadding
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import cc.slokker.goatlauncher.ui.common.frostedGlass
+import cc.slokker.goatlauncher.ui.common.LocalSlidingFocus
+import cc.slokker.goatlauncher.ui.common.SlidingFocus
+import cc.slokker.goatlauncher.ui.common.slidingFocusHost
+import cc.slokker.goatlauncher.ui.settings.Group
+import cc.slokker.goatlauncher.ui.settings.IconTile
+import cc.slokker.goatlauncher.ui.settings.ImageTile
+import cc.slokker.goatlauncher.ui.settings.NavRow
+import cc.slokker.goatlauncher.ui.settings.PaneShape
+import cc.slokker.goatlauncher.ui.settings.fadeEdges
 import java.io.File
 
 private sealed interface PickerPage {
@@ -81,11 +94,11 @@ private sealed interface PickerPage {
 }
 
 /**
- * Escolher o ícone de uma app, como no Projectivy: de um icon pack instalado (grelha com filtro, ou o seletor
- * do próprio pack), de uma imagem da box (pastas, discos USB ou de rede) ou do gestor de ficheiros do sistema.
+ * Escolher o Ã­cone de uma app, como no Projectivy: de um icon pack instalado (grelha com filtro, ou o seletor
+ * do prÃ³prio pack), de uma imagem da box (pastas, discos USB ou de rede) ou do gestor de ficheiros do sistema.
  */
 @Composable
-fun IconPicker(app: LauncherApp, current: String?, vm: LauncherViewModel, onDone: () -> Unit) {
+fun IconPicker(app: LauncherApp, current: String?, vm: LauncherViewModel, backdrop: ImageBitmap, onDone: () -> Unit) {
     val s = LocalStrings.current
     val context = LocalContext.current
     val pkg = app.packageName
@@ -102,7 +115,7 @@ fun IconPicker(app: LauncherApp, current: String?, vm: LauncherViewModel, onDone
             onDone()
         }
     }
-    // O seletor do próprio pack devolve um Bitmap ("icon") ou o recurso escolhido (ShortcutIconResource).
+    // O seletor do prÃ³prio pack devolve um Bitmap ("icon") ou o recurso escolhido (ShortcutIconResource).
     val packPicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val data = result.data
         if (result.resultCode != Activity.RESULT_OK || data == null) return@rememberLauncherForActivityResult
@@ -119,11 +132,14 @@ fun IconPicker(app: LauncherApp, current: String?, vm: LauncherViewModel, onDone
 
     LaunchedEffect(page) { if (page !is PickerPage.Files) first.focusSoon() }
 
+    // Um painel por cima do ecrÃ£ inicial com o aspeto do das DefiniÃ§Ãµes: o vidro claro sobre o fundo desfocado (sem
+    // os banners por trÃ¡s), o Ã­cone de agora ao lado do tÃ­tulo, as linhas em cartÃµes com o Ã­cone num quadrado, um sÃ³
+    // destaque que desliza de linha em linha e as pontas da lista a desvanecer.
     Dialog(onDismissRequest = onDone, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(
             Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.35f))
+                .background(Color.Black.copy(alpha = 0.5f))
                 .padding(TvSafePadding)
                 .onBackKey {
                     when (val p = page) {
@@ -134,89 +150,56 @@ fun IconPicker(app: LauncherApp, current: String?, vm: LauncherViewModel, onDone
                     true
                 },
         ) {
-            Column(
-                Modifier
-                    .align(Alignment.CenterEnd)
-                    .width(680.dp)
-                    .fillMaxHeight()
-                    .glass(GoatShapes.Panel, tint = GoatColors.SheetTint)
-                    .padding(horizontal = 20.dp, vertical = 18.dp),
-            ) {
-                Text(
-                    when (val p = page) {
-                        is PickerPage.Pack -> p.pack.label
-                        is PickerPage.Files -> s.boxImages
-                        PickerPage.Sources -> "${s.changeIcon} · ${app.label}"
-                    },
-                    style = MaterialTheme.typography.headlineSmall,
-                    modifier = Modifier.padding(start = 12.dp, bottom = 8.dp),
-                )
-                when (val p = page) {
-                    PickerPage.Sources -> LazyColumn(contentPadding = PaddingValues(vertical = 4.dp)) {
-                        // O ícone da própria app em vez do banner (ex.: o banner ficou com o logo antigo).
-                        val ownIcon = CustomIcons.appIcon(pkg)
-                        if (current != ownIcon) {
-                            item {
-                                GlassRow(
-                                    title = s.useAppIcon,
-                                    subtitle = s.useAppIconHint,
-                                    leading = {
-                                        val small = app.smallIcon
-                                        if (small != null) Image(small, null, Modifier.size(20.dp)) else Icon(GoatIcons.Image, null, Modifier.size(20.dp))
-                                    },
-                                    onClick = {
-                                        vm.setCustomIcon(pkg, ownIcon)
-                                        onDone()
-                                    },
-                                    modifier = Modifier.focusRequester(first),
-                                )
-                            }
-                            item { Spacer(Modifier.height(8.dp)) }
-                        }
-                        if (packs.isNotEmpty()) item { SectionLabel(s.iconPack) }
-                        items(packs, key = { it.packageName }) { pack ->
-                            GlassRow(
-                                title = pack.label,
-                                leading = { Icon(GoatIcons.Palette, null, Modifier.size(20.dp)) },
-                                trailing = { Icon(GoatIcons.ChevronRight, null, Modifier.size(20.dp)) },
-                                onClick = { page = PickerPage.Pack(pack) },
-                                modifier = if (current == ownIcon && pack == packs.first()) Modifier.focusRequester(first) else Modifier,
-                            )
-                        }
-                        item { Spacer(Modifier.height(8.dp)) }
-                        item {
-                            GlassRow(
-                                title = s.boxImages,
-                                subtitle = s.boxImagesHint,
-                                leading = { Icon(GoatIcons.Folder, null, Modifier.size(20.dp)) },
-                                trailing = { Icon(GoatIcons.ChevronRight, null, Modifier.size(20.dp)) },
-                                onClick = { page = PickerPage.Files(null) },
-                                modifier = if (current == ownIcon && packs.isEmpty()) Modifier.focusRequester(first) else Modifier,
-                            )
-                        }
-                        if (canBrowseSystem) {
-                            item {
-                                GlassRow(
-                                    title = s.fileManager,
-                                    leading = { Icon(GoatIcons.Image, null, Modifier.size(20.dp)) },
-                                    onClick = { systemPicker.launch("image/*") },
-                                )
+                Column(
+                    Modifier
+                        .align(Alignment.Center)
+                        .width(400.dp)
+                        // Só tão alto como as linhas; a grelha do pack e as pastas usam a altura toda.
+                        .then(if (page == PickerPage.Sources) Modifier else Modifier.fillMaxHeight())
+                        .frostedGlass(backdrop, PaneShape, tint = PaneTint)
+                        .padding(horizontal = 16.dp, vertical = 18.dp),
+                ) {
+                    if (page == PickerPage.Sources) {
+                        Row(
+                            Modifier.padding(start = 12.dp, bottom = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            IconPreview(app, current, vm, Modifier.width(80.dp))
+                            Column {
+                                Text(s.changeIcon, style = MaterialTheme.typography.headlineSmall)
+                                Text(app.label, style = MaterialTheme.typography.titleMedium, color = GoatColors.TextDim)
                             }
                         }
-                        if (current != null) {
-                            item { Spacer(Modifier.height(8.dp)) }
-                            item {
-                                GlassRow(
-                                    title = s.restoreIcon,
-                                    leading = { Icon(GoatIcons.Restore, null, Modifier.size(20.dp)) },
-                                    onClick = {
-                                        vm.setCustomIcon(pkg, null)
-                                        onDone()
-                                    },
-                                )
-                            }
+                    } else {
+                        Row(Modifier.padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(GoatIcons.ChevronLeft, contentDescription = null, tint = GoatColors.TextFaint, modifier = Modifier.size(16.dp))
+                            Text(s.changeIcon, style = MaterialTheme.typography.labelLarge, color = GoatColors.TextFaint)
                         }
+                        Text(
+                            if (page is PickerPage.Pack) (page as PickerPage.Pack).pack.label else s.boxImages,
+                            style = MaterialTheme.typography.headlineMedium,
+                            modifier = Modifier.padding(start = 12.dp, bottom = 8.dp),
+                        )
                     }
+                val sliding = remember { SlidingFocus() }
+                CompositionLocalProvider(LocalSlidingFocus provides sliding) {
+                    Box(Modifier.weight(1f, fill = page != PickerPage.Sources).fillMaxWidth().fadeEdges().slidingFocusHost(sliding)) {
+                        when (val p = page) {
+                            PickerPage.Sources -> SourcesList(
+                                app = app,
+                                current = current,
+                                packs = packs,
+                                canBrowseSystem = canBrowseSystem,
+                                first = first,
+                                onPick = {
+                                    vm.setCustomIcon(pkg, it)
+                                    onDone()
+                                },
+                                onPack = { page = PickerPage.Pack(it) },
+                                onFiles = { page = PickerPage.Files(null) },
+                                onFileManager = { systemPicker.launch("image/*") },
+                            )
                     is PickerPage.Pack -> PackGrid(
                         pack = p.pack,
                         forPackage = pkg,
@@ -240,13 +223,96 @@ fun IconPicker(app: LauncherApp, current: String?, vm: LauncherViewModel, onDone
                         },
                         first = first,
                     )
+                        }
+                    }
+                }
+                }
+        }
+    }
+}
+
+/** O Ã­cone de agora, como no ecrÃ£ inicial: o escolhido, ou o banner (ou o Ã­cone) da app. */
+@Composable
+private fun IconPreview(app: LauncherApp, current: String?, vm: LauncherViewModel, modifier: Modifier = Modifier) {
+    val custom by produceState<ImageBitmap?>(null, current, app) { value = current?.let { vm.icons.load(it) } }
+    Box(
+        modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(GoatShapes.Control).background(app.color),
+        contentAlignment = Alignment.Center,
+    ) {
+        val image = custom
+        when {
+            image != null -> CustomIconImage(image, background = app.color)
+            app.banner != null -> Image(app.banner, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            app.icon != null -> Image(app.icon, null, modifier = Modifier.size(64.dp))
+        }
+    }
+}
+
+/**
+ * De onde vem o Ã­cone, em cartÃµes como nas DefiniÃ§Ãµes: o da prÃ³pria app (em vez do banner, ex.: o banner ficou com o
+ * logo antigo) e as imagens; depois os icon packs; no fim, voltar ao original.
+ */
+@Composable
+private fun SourcesList(
+    app: LauncherApp,
+    current: String?,
+    packs: List<IconPack>,
+    canBrowseSystem: Boolean,
+    first: FocusRequester,
+    onPick: (String?) -> Unit,
+    onPack: (IconPack) -> Unit,
+    onFiles: () -> Unit,
+    onFileManager: () -> Unit,
+) {
+    val s = LocalStrings.current
+    val ownIcon = CustomIcons.appIcon(app.packageName)
+    val showOwn = current != ownIcon
+    LazyColumn(contentPadding = PaddingValues(vertical = 4.dp)) {
+        item(key = "images") {
+            Group {
+                if (showOwn) {
+                    GlassRow(
+                        title = s.useAppIcon,
+                        subtitle = s.useAppIconHint,
+                        leading = { app.smallIcon?.let { ImageTile(it) } ?: IconTile(GoatIcons.Image) },
+                        onClick = { onPick(ownIcon) },
+                        modifier = Modifier.focusRequester(first),
+                    )
+                }
+                NavRow(
+                    title = s.boxImages,
+                    leading = { IconTile(GoatIcons.Folder) },
+                    onClick = onFiles,
+                    modifier = if (showOwn) Modifier else Modifier.focusRequester(first),
+                )
+                if (canBrowseSystem) {
+                    GlassRow(title = s.fileManager, leading = { IconTile(GoatIcons.Image) }, onClick = onFileManager)
+                }
+            }
+        }
+        if (packs.isNotEmpty()) {
+            item(key = "packs-label") { SectionLabel(s.iconPack) }
+            item(key = "packs") {
+                Group {
+                    packs.forEach { pack ->
+                        NavRow(title = pack.label, leading = { IconTile(GoatIcons.Palette) }, onClick = { onPack(pack) })
+                    }
+                }
+            }
+        }
+        if (current != null) {
+            item(key = "restore") {
+                Column(Modifier.padding(top = 16.dp)) {
+                    Group {
+                        GlassRow(title = s.restoreIcon, leading = { IconTile(GoatIcons.Restore) }, onClick = { onPick(null) })
+                    }
                 }
             }
         }
     }
 }
 
-/** Os ícones de um pack: primeiro os feitos para a app, depois todos; o filtro procura pelo nome do ícone. */
+/** Os Ã­cones de um pack: primeiro os feitos para a app, depois todos; o filtro procura pelo nome do Ã­cone. */
 @Composable
 private fun PackGrid(
     pack: IconPack,
@@ -261,7 +327,7 @@ private fun PackGrid(
     val icons by produceState<PackIcons?>(null, pack) { value = vm.icons.packIcons(pack.packageName, forPackage, label) }
     var filter by remember { mutableStateOf("") }
     val hasIcons = icons?.all?.isNotEmpty() == true
-    // O foco vai para o primeiro ícone quando a lista chega (sem ícones, para o botão do pack).
+    // O foco vai para o primeiro Ã­cone quando a lista chega (sem Ã­cones, para o botÃ£o do pack).
     LaunchedEffect(icons != null) { if (icons != null) first.focusSoon() }
 
     Column {
@@ -318,7 +384,7 @@ private fun PackIconCell(spec: String, vm: LauncherViewModel, onClick: () -> Uni
     var focused by remember { mutableStateOf(false) }
     Surface(
         onClick = onClick,
-        // O crescer é de desenho (ver drawnScale): o do Surface fazia a grelha saltar ao andar entre ícones.
+        // O crescer Ã© de desenho (ver drawnScale): o do Surface fazia a grelha saltar ao andar entre Ã­cones.
         modifier = modifier.drawnScale(if (focused) 1.1f else 1f).fillMaxWidth().aspectRatio(16f / 9f).onFocusChanged { focused = it.isFocused },
         shape = ClickableSurfaceDefaults.shape(shape),
         colors = ClickableSurfaceDefaults.colors(
@@ -332,3 +398,9 @@ private fun PackIconCell(spec: String, vm: LauncherViewModel, onClick: () -> Uni
         image?.let { CustomIconImage(it, background = Color.Transparent) }
     }
 }
+
+/**
+ * O vÃ©u do painel: o fundo desfocado fica como no painel das DefiniÃ§Ãµes, que Ã© branco a 14% por cima do fundo
+ * escurecido pelo vÃ©u delas (preto a 60%). Numa sÃ³ cor: 34% do fundo e 14% de branco.
+ */
+private val PaneTint = Color(0.21f, 0.21f, 0.21f, 0.66f)

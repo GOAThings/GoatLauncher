@@ -412,7 +412,8 @@ private fun PageBody(
 internal fun Page.category(hasPin: Boolean): Page =
     generateSequence(this) { it.parent(hasPin) }.takeWhile { it != Page.Main }.lastOrNull() ?: this
 
-private val PaneShape = RoundedCornerShape(26.dp)
+/** O painel das Definições (e do que se abre com o aspeto delas, como mudar o ícone). */
+internal val PaneShape = RoundedCornerShape(26.dp)
 
 /** A coluna das categorias. */
 private val CategoriesWidth = 300.dp
