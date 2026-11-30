@@ -21,8 +21,8 @@ android {
         // As bibliotecas AndroidX atuais (Compose, tv-material) exigem minSdk 23.
         minSdk = 23
         targetSdk = 34
-        versionCode = 54
-        versionName = "0.11.4"
+        versionCode = 55
+        versionName = "0.11.5"
     }
 
     signingConfigs {

@@ -37,6 +37,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        AutoStart.homeScreens.incrementAndGet()
         // É o ecrã inicial: o Voltar que chega até aqui não faz nada (os ecrãs tratam o seu antes).
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() = Unit
@@ -69,6 +70,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        AutoStart.homeScreens.decrementAndGet()
         sounds.setEnabled(false)
         super.onDestroy()
     }
@@ -108,6 +110,16 @@ class MainActivity : AppCompatActivity() {
     private fun unlockRequest(intent: Intent) {
         val pkg = intent.getStringExtra(AutoStart.EXTRA_UNLOCK) ?: return
         if (AutoStart.isFresh(intent, SystemClock.elapsedRealtime())) vm.requestUnlock(this, pkg)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        AutoStart.launcherVisible = true
+    }
+
+    override fun onStop() {
+        AutoStart.launcherVisible = false
+        super.onStop()
     }
 
     override fun onResume() {

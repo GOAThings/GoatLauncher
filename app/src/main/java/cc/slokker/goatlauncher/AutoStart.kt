@@ -7,6 +7,7 @@ import android.content.IntentFilter
 import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
+import java.util.concurrent.atomic.AtomicInteger
 import androidx.core.content.edit
 import cc.slokker.goatlauncher.data.AppCatalog
 import cc.slokker.goatlauncher.data.AppOpener
@@ -24,6 +25,21 @@ import kotlinx.coroutines.launch
  * ao acordar só funciona se o launcher estiver à frente.
  */
 object AutoStart {
+    /** O launcher está à vista (entre onStart e onStop do MainActivity): pode abrir apps sem o serviço de acessibilidade. */
+    @Volatile
+    var launcherVisible = false
+
+    /**
+     * Ecrãs do launcher vivos neste processo (MainActivity entre onCreate e onDestroy). Sendo o ecrã inicial escolhido,
+     * é o "processo do ecrã inicial" do Android, que pode abrir apps a partir do fundo (visto na SHIELD, Android 11). Um
+     * processo que arrancou outra vez sem o ecrã (morto em fundo, ou depois de instalar) ainda não é: dá 409.
+     */
+    val homeScreens = AtomicInteger(0)
+
+    private fun canStartFromBackground(context: Context) =
+        HomeGuardService.instance != null || launcherVisible ||
+            (homeScreens.get() > 0 && HomeGuardService.isDefaultHome(context))
+
     /** Extra do MainActivity: pede o código e, se acertar, abre esta app. */
     const val EXTRA_UNLOCK = "cc.slokker.goatlauncher.UNLOCK"
 
@@ -112,12 +128,13 @@ object AutoStart {
 
     /**
      * Abrir apps a pedido do GoatRemote (`POST /open/<pacote>` na porta 6470, ver PhoneRoutes): pelo [open], com o
-     * controlo parental. Sem o serviço de acessibilidade, o Android não deixa abrir a partir do fundo.
+     * controlo parental. O Android não deixa abrir apps a partir do fundo, exceto ao ecrã inicial escolhido, a quem tem
+     * uma janela à vista ou um serviço de acessibilidade ligado: sem nenhum destes responde 409.
      */
     fun opener(context: Context, catalog: AppCatalog) = AppOpener { pkg ->
         when {
             catalog.launchIntent(pkg) == null -> OpenResult.NOT_FOUND
-            HomeGuardService.instance == null -> OpenResult.NO_BACKGROUND_START
+            !canStartFromBackground(context) -> OpenResult.NO_BACKGROUND_START
             else -> OpenResult.OPENED.also { open(context, pkg) }
         }
     }
