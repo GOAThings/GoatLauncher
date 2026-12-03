@@ -498,9 +498,12 @@ fun HomeScreen(vm: LauncherViewModel) {
                     )
                     }
 
+                    // Os separadores ocupam também o sítio da barra de cima: as Definições desenham-se lá, e a camada do
+                    // fade tem de o incluir (com alpha < 1 desenha-se num buffer do tamanho dela e o resto era cortado: o
+                    // topo das Definições só aparecia no fim do fade). O Início e as Apps começam por baixo da barra.
                     TabCrossfade(
                         target = screen,
-                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        modifier = Modifier.weight(1f).fillMaxWidth().extendUp(TopBarHeight),
                         onFadeStart = { fadeScreen.value = it },
                         // As Apps e as Definições constroem-se invisíveis num momento calmo: nem a primeira visita tem o
                         // frame comprido de as construir.
@@ -510,7 +513,7 @@ fun HomeScreen(vm: LauncherViewModel) {
                         if (tab == Screen.Settings) {
                             // Definições em página inteira (abertas no botão da roda): ocupam também o sítio da barra
                             // de cima, que se esconde. Voltar regressa ao separador de onde se veio.
-                            Box(Modifier.extendUp(TopBarHeight)) {
+                            Box(Modifier.fillMaxSize()) {
                                 SettingsScreen(
                                     vm,
                                     refocus = state.settingsRefocus,
@@ -526,7 +529,7 @@ fun HomeScreen(vm: LauncherViewModel) {
                             }
                         } else if (tab == Screen.Apps) {
                             // ---- Apps: todas as apps, os favoritos na primeira linha ----
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                            Box(Modifier.fillMaxSize().padding(top = TopBarHeight), contentAlignment = Alignment.TopCenter) {
                                 if (list.isEmpty()) {
                                     Text(s.noApps, Modifier.padding(top = 60.dp), color = GoatColors.TextDim)
                                 } else {
@@ -551,6 +554,7 @@ fun HomeScreen(vm: LauncherViewModel) {
                             }
                         } else {
                             // ---- Início, no estilo escolhido (o mesmo corpo que a pré-visualização da Aparência) ----
+                            Box(Modifier.fillMaxSize().padding(top = TopBarHeight)) {
                             HomeBody(
                                 style = style,
                                 section = { modifier ->
@@ -598,6 +602,7 @@ fun HomeScreen(vm: LauncherViewModel) {
                                     }
                                 },
                             )
+                            }
                         }
                     }
                 }
