@@ -1,5 +1,7 @@
 # GoatLauncher
 
+![GoatLauncher](docs/screenshots/logo.png)
+
 A home screen for Android TV and Google TV.
 
 ## Screenshots
