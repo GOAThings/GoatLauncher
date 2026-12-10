@@ -1,11 +1,14 @@
 package cc.slokker.goatlauncher
 
 import android.content.Context
+import android.os.PowerManager
 import cc.slokker.goatlauncher.data.AppCatalog
 import cc.slokker.goatlauncher.data.AppIndex
 import cc.slokker.goatlauncher.data.ClientInfo
 import cc.slokker.goatlauncher.data.CustomIcons
 import cc.slokker.goatlauncher.data.DataStoreSettingsDisk
+import cc.slokker.goatlauncher.data.LiveSync
+import cc.slokker.goatlauncher.data.LiveWait
 import cc.slokker.goatlauncher.data.ParentalGate
 import cc.slokker.goatlauncher.data.ScreenTime
 import cc.slokker.goatlauncher.data.PhoneApps
@@ -68,6 +71,24 @@ class AppContainer(context: Context) {
         .create()
 
     val settings = SettingsRepository(DataStoreSettingsDisk(context), backend, sessions, scope)
+
+    /** A mesma API para a espera longa por mudanças na conta (o servidor segura o pedido até 55 s; ver LiveWait). */
+    private val backendWait: BackendApi = Retrofit.Builder()
+        .baseUrl(BACKEND_URL)
+        .client(backendHttp.newBuilder().readTimeout(LiveWait.READ_TIMEOUT_MS, TimeUnit.MILLISECONDS).build())
+        .addConverterFactory(GsonConverterFactory.create())
+        .build()
+        .create()
+
+    /** As mudanças da conta ao vivo e a imagem do ecrã para o site (ver [start]). */
+    private val liveSync = LiveSync(
+        waitApi = backendWait,
+        api = backend,
+        settings = settings,
+        scope = scope,
+        awake = { context.getSystemService(PowerManager::class.java)?.isInteractive != false },
+        capture = { ScreenCapture.take(context.applicationContext) },
+    )
     /** Se uma app, as Definições ou o controlo parental pedem o código (sempre com as definições lidas). */
     /** O tempo de ecrã de hoje (só nesta TV), para o limite por dia do controlo parental. */
     val screenTime = ScreenTime(context)
@@ -116,6 +137,7 @@ class AppContainer(context: Context) {
         catalog.start()
         scope.launch { catalog.loads.collect { appIndex.upload(it) } }
         phoneApps.start()
+        liveSync.start()
     }
 
     /**

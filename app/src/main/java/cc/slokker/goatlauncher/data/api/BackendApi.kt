@@ -11,6 +11,7 @@ import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
+import retrofit2.http.Query
 
 const val BACKEND_URL = "https://thegoat.systems/"
 
@@ -75,6 +76,24 @@ interface BackendApi {
      */
     @PUT("api/launcher/apps/{package}/icon")
     suspend fun putAppIcon(@Path("package") pkg: String, @Body png: RequestBody): Response<JsonObject>
+
+    /**
+     * Espera até a conta mudar: 200 `{account_rev, device_rev, screenshot_request?}` logo que uma revisão é outra ou há
+     * um pedido de imagem do ecrã à espera; 204 aos 55 s. Vai pelo `AppContainer.backendWait` (ver LiveWait).
+     */
+    @GET("api/launcher/wait")
+    suspend fun waitChanges(@Query("account_rev") accountRev: Long, @Query("device_rev") deviceRev: Long): Response<JsonObject>
+
+    /**
+     * A imagem do ecrã inicial pedida no site ([request]: o id do pedido, só serve uma vez): um JPEG até 300 KB, ou o
+     * corpo vazio com [unavailable] (`unavailable; reason=app|locked|screensaver`). 410: o pedido expirou ou já foi usado.
+     */
+    @PUT("api/launcher/screenshot")
+    suspend fun putScreenshot(
+        @Query("request") request: String,
+        @Header("X-Goat-Screenshot") unavailable: String?,
+        @Body body: RequestBody,
+    ): Response<JsonObject>
 }
 
 // Todos os campos são anuláveis: o Gson não respeita a nulidade do Kotlin.

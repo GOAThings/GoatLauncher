@@ -67,10 +67,12 @@ class AmbientDream : DreamService(), LifecycleOwner, SavedStateRegistryOwner {
 
     override fun onDreamingStarted() {
         super.onDreamingStarted()
+        ScreenCapture.dreaming = true
         moveTo(Lifecycle.State.RESUMED)
     }
 
     override fun onDreamingStopped() {
+        ScreenCapture.dreaming = false
         moveTo(Lifecycle.State.CREATED)
         super.onDreamingStopped()
     }

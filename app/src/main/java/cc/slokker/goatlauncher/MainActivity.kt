@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import cc.slokker.goatlauncher.ui.LauncherViewModel
 import cc.slokker.goatlauncher.ui.theme.GoatTheme
+import java.lang.ref.WeakReference
 
 class MainActivity : AppCompatActivity() {
     private val vm: LauncherViewModel by viewModels()
@@ -124,10 +125,12 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        ScreenCapture.home = WeakReference(this)
         vm.onResume()
     }
 
     override fun onPause() {
+        ScreenCapture.home = null
         vm.onPause()
         super.onPause()
     }

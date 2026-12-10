@@ -268,6 +268,16 @@ class SettingsRepository internal constructor(
 
     private fun stale() = lastSync.let { it == null || clock() - it > STALE_MS }
 
+    /**
+     * As revisões da conta e desta TV que se têm (para a espera por mudanças, ver LiveSync); null antes da primeira
+     * leitura ou num servidor sem revisões.
+     */
+    fun revisions(): Pair<Long, Long>? {
+        val account = accountRev ?: return null
+        val device = deviceRev ?: return null
+        return account to device
+    }
+
     /** A TV acabou de ser aprovada na conta. */
     suspend fun link(newToken: String, email: String?, deviceName: String?) {
         generation++
