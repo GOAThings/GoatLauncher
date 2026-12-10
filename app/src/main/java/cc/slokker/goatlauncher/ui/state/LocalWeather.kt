@@ -48,12 +48,12 @@ class LocalWeather(
             device.map { it.location }.distinctUntilChanged().collectLatest { place ->
                 source.fixed = place?.let { it.lat to it.lon }
                 _location.value = source.location()
-                if (account.value.showWeather) source.current()?.let { _weather.value = it }
+                if (wantsWeather(account.value)) source.current()?.let { _weather.value = it }
             }
         }
         scope.launch {
-            // Tempo: ao abrir e de 30 em 30 minutos, enquanto estiver ligado nas definições.
-            account.map { it.showWeather }.distinctUntilChanged().collectLatest { on ->
+            // Tempo: ao abrir e de 30 em 30 minutos, enquanto estiver ligado nas definições (ou o modo ambiente o mostrar).
+            account.map { wantsWeather(it) }.distinctUntilChanged().collectLatest { on ->
                 while (on) {
                     source.current()?.let { _weather.value = it }
                     delay(WEATHER_MS)
@@ -61,6 +61,9 @@ class LocalWeather(
             }
         }
     }
+
+    /** O tempo aparece na barra de cima ou no modo ambiente "tempo". */
+    private fun wantsWeather(a: AccountSettings) = a.showWeather || a.ambientStyle == AccountSettings.AMBIENT_WEATHER
 
     private companion object {
         const val WEATHER_MS = 30 * 60_000L

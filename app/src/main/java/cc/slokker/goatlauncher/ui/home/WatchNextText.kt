@@ -70,7 +70,7 @@ fun ProgressBar(
     progress: Float,
     modifier: Modifier,
     trackAlpha: Float = TrackAlpha,
-    fill: Color = GoatColors.FocusRing,
+    fill: Color = LocalAccent.current.solid,
     rounded: Shape? = null,
 ) {
     val track = Color.White.copy(alpha = trackAlpha)

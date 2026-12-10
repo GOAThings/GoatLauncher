@@ -9,6 +9,7 @@ import cc.slokker.goatlauncher.ui.home.HomeMetrics.TileGap
 import cc.slokker.goatlauncher.ui.home.HomeMetrics.TilesRowWidth
 import cc.slokker.goatlauncher.ui.home.HomeMetrics.ColumnTileWidth
 import cc.slokker.goatlauncher.ui.PinPrompt
+import cc.slokker.goatlauncher.data.AccountSettings
 import cc.slokker.goatlauncher.data.AppGrid
 import android.content.pm.ApplicationInfo
 import android.os.SystemClock
@@ -403,6 +404,9 @@ fun HomeScreen(vm: LauncherViewModel) {
 
     // O efeito de foco dos cartões das apps (Definições → Aparência).
     val focusStyle = remember(account) { FocusStyle.of(account) }
+    // A grelha das apps (separador Apps e a de baixo da Apple TV): N por linha na mesma largura da fila dos favoritos.
+    val columns = account.appsColumns
+    val gridTileWidth = (TilesRowWidth - TileGap * (columns - 1)) / columns
     CompositionLocalProvider(
         LocalFocusStyle provides focusStyle,
         LocalIconBackground provides account.iconBackground,
@@ -419,6 +423,7 @@ fun HomeScreen(vm: LauncherViewModel) {
                         if (e.type == KeyEventType.KeyDown) {
                             lastInput[0] = SystemClock.elapsedRealtime()
                             if (idle) idle = false
+                            vm.onUserKey()
                         }
                         if (idle || uiAlpha < 1f) return@onPreviewKeyEvent true
                         val pkg = state.moving
@@ -436,6 +441,7 @@ fun HomeScreen(vm: LauncherViewModel) {
                                 scrolled = homeScroll.value > 0,
                                 movingIndex = list.indexOfFirst { it.packageName == pkg },
                                 appCount = list.size,
+                                columns = columns,
                             ),
                         )
                         when (action) {
@@ -488,6 +494,9 @@ fun HomeScreen(vm: LauncherViewModel) {
                         showGreeting = account.showGreeting,
                         weather = weather?.takeIf { account.showWeather },
                         network = network,
+                        clockStyle = account.clockStyle,
+                        showNightButton = account.showNightButton,
+                        showNetworkButton = account.showNetworkButton,
                         onHome = vm::openHome,
                         onApps = vm::openApps,
                         onSettings = vm::openSettings,
@@ -505,6 +514,8 @@ fun HomeScreen(vm: LauncherViewModel) {
                         target = screen,
                         modifier = Modifier.weight(1f).fillMaxWidth().extendUp(TopBarHeight),
                         onFadeStart = { fadeScreen.value = it },
+                        // As Apps e o Início começam por baixo da barra de cima (e o foco também: ver BuildThenFade).
+                        contentTop = { if (it == Screen.Settings) 0.dp else TopBarHeight },
                         // As Apps e as Definições constroem-se invisíveis num momento calmo: nem a primeira visita tem o
                         // frame comprido de as construir.
                         prebuild = tabPrebuild,
@@ -529,12 +540,12 @@ fun HomeScreen(vm: LauncherViewModel) {
                             }
                         } else if (tab == Screen.Apps) {
                             // ---- Apps: todas as apps, os favoritos na primeira linha ----
-                            Box(Modifier.fillMaxSize().padding(top = TopBarHeight), contentAlignment = Alignment.TopCenter) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                                 if (list.isEmpty()) {
                                     Text(s.noApps, Modifier.padding(top = 60.dp), color = GoatColors.TextDim)
                                 } else {
                                     LazyVerticalGrid(
-                                        columns = GridCells.Fixed(APPS_COLUMNS),
+                                        columns = GridCells.Fixed(columns),
                                         state = gridState,
                                         modifier = Modifier.width(TilesRowWidth + 24.dp).fillMaxHeight(),
                                         horizontalArrangement = Arrangement.spacedBy(TileGap),
@@ -542,19 +553,19 @@ fun HomeScreen(vm: LauncherViewModel) {
                                         contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 20.dp, bottom = 24.dp),
                                     ) {
                                         item(key = "h-fav", span = { GridItemSpan(maxLineSpan) }) { SectionHeader(s.favorites, hint = true) }
-                                        items(favorites, key = { it.packageName }) { app -> Tile(app, home = false) }
+                                        items(favorites, key = { it.packageName }) { app -> Tile(app, home = false, width = gridTileWidth) }
                                         if (moreApps.isNotEmpty()) {
                                             item(key = "h-more", span = { GridItemSpan(maxLineSpan) }) {
                                                 SectionHeader(s.moreApps, hint = false, modifier = Modifier.padding(top = 8.dp))
                                             }
-                                            items(moreApps, key = { it.packageName }) { app -> Tile(app, home = false) }
+                                            items(moreApps, key = { it.packageName }) { app -> Tile(app, home = false, width = gridTileWidth) }
                                         }
                                     }
                                 }
                             }
                         } else {
                             // ---- Início, no estilo escolhido (o mesmo corpo que a pré-visualização da Aparência) ----
-                            Box(Modifier.fillMaxSize().padding(top = TopBarHeight)) {
+                            Box(Modifier.fillMaxSize()) {
                             HomeBody(
                                 style = style,
                                 section = { modifier ->
@@ -593,9 +604,9 @@ fun HomeScreen(vm: LauncherViewModel) {
                                             horizontalAlignment = Alignment.CenterHorizontally,
                                             verticalArrangement = Arrangement.spacedBy(20.dp),
                                         ) {
-                                            moreApps.chunked(APPS_COLUMNS).forEach { row ->
+                                            moreApps.chunked(columns).forEach { row ->
                                                 Row(Modifier.width(TilesRowWidth), horizontalArrangement = Arrangement.spacedBy(TileGap)) {
-                                                    row.forEach { app -> key(app.packageName) { Tile(app, home = false) } }
+                                                    row.forEach { app -> key(app.packageName) { Tile(app, home = false, width = gridTileWidth) } }
                                                 }
                                             }
                                         }
@@ -747,7 +758,7 @@ fun HomeScreen(vm: LauncherViewModel) {
                 AmbientScene(
                     style = account.ambientStyle,
                     clock24h = account.clock24h,
-                    weather = weather?.takeIf { account.showWeather },
+                    weather = weather?.takeIf { account.showWeather || account.ambientStyle == AccountSettings.AMBIENT_WEATHER },
                     nowPlaying = nowPlaying(watchNext),
                     caption = photo?.title?.ifBlank { null },
                     credit = photo?.credit,

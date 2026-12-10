@@ -43,6 +43,7 @@ import androidx.tv.material3.Text
 import cc.slokker.goatlauncher.BuildConfig
 import cc.slokker.goatlauncher.data.api.DELETE_ACCOUNT_URL
 import cc.slokker.goatlauncher.data.api.PRIVACY_URL
+import cc.slokker.goatlauncher.data.Wallpaper
 import cc.slokker.goatlauncher.ui.LauncherViewModel
 import cc.slokker.goatlauncher.ui.LocalStrings
 import cc.slokker.goatlauncher.ui.common.GoatIcons
@@ -111,7 +112,7 @@ fun SettingsScreen(
     // Abrir uma página no painel e levar o foco para lá. As imagens da box abrem sempre na lista de discos.
     val open: (Page) -> Unit = {
         followJob?.cancel()
-        if (it == Page.WallpaperFiles) dir = null
+        if (it == Page.WallpaperFiles || it == Page.WallpaperVideoFiles) dir = null
         page = it
         paneFocusRequest++
     }
@@ -139,7 +140,7 @@ fun SettingsScreen(
         if (autoFocus) (navRequesters[page.category(hasPin)] ?: leftFirst).let { if (!it.focusSoon()) leftFirst.focusSoon() }
     }
     LaunchedEffect(paneFocusRequest) {
-        if (paneFocusRequest == 0 || page == Page.WallpaperFiles) return@LaunchedEffect
+        if (paneFocusRequest == 0 || page == Page.WallpaperFiles || page == Page.WallpaperVideoFiles) return@LaunchedEffect
         // A página nova constrói-se primeiro (ver BuildThenFade): espera que o primeiro elemento dela exista.
         repeat(FOCUS_WAIT_FRAMES) { frame ->
             withFrameNanos { }
@@ -368,6 +369,18 @@ private fun PageBody(
             },
             first = first,
         )
+        Page.WallpaperVideoFiles -> ImageBrowser(
+            dir = dir,
+            onDir = onDir,
+            onPick = {
+                vm.setWallpaper(Wallpaper(Wallpaper.TYPE_VIDEO, it.path))
+                open(Page.Wallpaper)
+            },
+            first = first,
+            videos = true,
+        )
+        Page.WallpaperVideoLink -> VideoLinkPage(vm, first, onDone = { open(Page.Wallpaper) })
+        Page.TmdbKey -> TmdbKeyPage(vm, first, onDone = { open(Page.Wallpaper) })
         Page.HiddenApps -> HiddenAppsPage(vm, first)
         Page.Account -> AccountPage(vm, first, onPage = open)
         Page.YouTube -> YouTubePage(vm, first, onDone = { open(Page.Account) })

@@ -22,6 +22,9 @@ interface PhotoFeed {
     /** De quanto em quanto tempo se volta a pedir a lista. */
     val refreshMs: Long
 
+    /** A lista está na app (não vai à rede): pede-se mesmo sem rede. */
+    val local: Boolean get() = false
+
     /** As fotos de [id] (cada fonte tem um só, ver OnlineWallpapers), já sem as que não servem de fundo (ao alto, vídeos…). */
     fun fetch(id: String): List<OnlinePhoto>
 }
@@ -104,13 +107,22 @@ class PhotoPool(private val context: Context, prefsName: String, private val fee
         return (shownAt + rotateMs - System.currentTimeMillis()).coerceIn(MIN_WAIT_MS, rotateMs)
     }
 
+    /** Guarda [list] como a lista atual de [id], acabada de ler (ex.: ao experimentar uma chave nova). */
+    fun store(id: String, list: List<OnlinePhoto>) {
+        val sub = id.lowercase()
+        prefs.edit {
+            putString(key(sub, KEY_LIST), writeList(list))
+            putLong(key(sub, KEY_FETCHED_AT), System.currentTimeMillis())
+        }
+    }
+
     private fun images(sub: String, allowFetch: Boolean = true): List<OnlinePhoto> {
         val cached = readList(prefs.getString(key(sub, KEY_LIST), null))
         // Depois de uma falha, fetched_at fica a RETRY_MS do pedido seguinte, também sem lista: antes, uma fonte
         // que falhava sem lista guardada era pedida de novo a cada tentativa de escolher uma foto (até 10 seguidas).
         val fetchedAt = prefs.getLong(key(sub, KEY_FETCHED_AT), 0)
         if (System.currentTimeMillis() - fetchedAt < feed.refreshMs) return cached
-        if (!allowFetch || !online()) return cached
+        if (!allowFetch || (!feed.local && !online())) return cached
         val fresh = runCatching { feed.fetch(sub) }
             .onFailure { Log.w(TAG, "${feed.name} $sub: ${it.message}") }
             .getOrNull()

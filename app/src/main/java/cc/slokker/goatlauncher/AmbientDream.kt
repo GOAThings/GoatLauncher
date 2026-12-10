@@ -26,6 +26,7 @@ import cc.slokker.goatlauncher.data.AccountSettings
 import cc.slokker.goatlauncher.data.ImageImport
 import cc.slokker.goatlauncher.data.OnlinePhoto
 import cc.slokker.goatlauncher.data.Wallpaper
+import cc.slokker.goatlauncher.data.VideoWallpapers
 import cc.slokker.goatlauncher.ui.LocalStrings
 import cc.slokker.goatlauncher.ui.Strings
 import cc.slokker.goatlauncher.ui.home.AmbientScene
@@ -99,6 +100,8 @@ private fun DreamContent(c: AppContainer) {
     val rotating by produceState<Any?>(null, account.wallpaper, photo) {
         value = when (account.wallpaper.type) {
             Wallpaper.TYPE_FOLDER -> ImageImport.images(File(account.wallpaper.value)).randomOrNull()
+            // Um vídeo: aqui fica a imagem dele (o protetor de ecrã não põe vídeo a andar).
+            Wallpaper.TYPE_VIDEO -> VideoWallpapers.byId(account.wallpaper.value)?.let { VideoWallpapers.posterUrl(it) }
             else -> photo?.url
         }
     }
@@ -111,14 +114,16 @@ private fun DreamContent(c: AppContainer) {
     val night by nightClock.night.collectAsState(false)
     CompositionLocalProvider(LocalStrings provides strings) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
-            if (account.ambientStyle == AccountSettings.AMBIENT_PHOTOS) {
-                WallpaperView(account.wallpaper, rotating)
-                if (night) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = NightClock.DIM)))
+            if (account.ambientStyle == AccountSettings.AMBIENT_PHOTOS || account.ambientStyle == AccountSettings.AMBIENT_WEATHER) {
+                WallpaperView(account.wallpaper, rotating, blur = account.wallpaperBlur)
+                val nightDim = if (night) NightClock.DIM else 0f
+                val dim = 1f - (1f - nightDim) * (1f - AccountSettings.dimAlpha(account.wallpaperDim))
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = dim)))
             }
             AmbientScene(
                 style = account.ambientStyle,
                 clock24h = account.clock24h,
-                weather = c.weather.cached().takeIf { account.showWeather },
+                weather = c.weather.cached().takeIf { account.showWeather || account.ambientStyle == AccountSettings.AMBIENT_WEATHER },
                 nowPlaying = nowPlaying(watchNext),
                 // O título e o crédito: a atribuição tem de aparecer onde a foto aparece.
                 caption = photo?.title?.ifBlank { null },

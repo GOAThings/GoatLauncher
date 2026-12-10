@@ -60,10 +60,16 @@ import cc.slokker.goatlauncher.ui.home.HomeStyle
 import cc.slokker.goatlauncher.ui.home.LocalFocusDim
 import cc.slokker.goatlauncher.ui.home.LocalFocusStyle
 import cc.slokker.goatlauncher.ui.home.LocalIconBackground
+import cc.slokker.goatlauncher.ui.home.LocalTileCorner
+import cc.slokker.goatlauncher.ui.home.LocalAccent
+import cc.slokker.goatlauncher.ui.home.tileCorner
+import cc.slokker.goatlauncher.ui.home.accentOf
+import cc.slokker.goatlauncher.ui.home.rememberWallpaperAccent
 import cc.slokker.goatlauncher.ui.home.MoveHintText
 import cc.slokker.goatlauncher.ui.home.SectionActions
 import cc.slokker.goatlauncher.ui.home.TabLabel
 import cc.slokker.goatlauncher.ui.home.TopClock
+import cc.slokker.goatlauncher.ui.home.TopBigClock
 import cc.slokker.goatlauncher.ui.home.TopGreeting
 import cc.slokker.goatlauncher.ui.home.WallpaperView
 import cc.slokker.goatlauncher.ui.home.dockColor
@@ -118,7 +124,9 @@ fun AppearancePreview(vm: LauncherViewModel, modifier: Modifier = Modifier) {
             .focusGroup(),
     ) {
         VirtualScreen {
-            WallpaperView(account.wallpaper, wallpaperImage)
+            WallpaperView(account.wallpaper, wallpaperImage, blur = account.wallpaperBlur)
+            // "Escurecer o fundo", como no ecrã inicial (o modo noite fica de fora: a pré-visualização mostra o dia).
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = AccountSettings.dimAlpha(account.wallpaperDim))))
             HeroBackdropImage(backdrop, visible = backdrop.fullBleed)
             HomeScrims(
                 side = { if (heroItem != null) 1f else 0f },
@@ -129,6 +137,8 @@ fun AppearancePreview(vm: LauncherViewModel, modifier: Modifier = Modifier) {
                 LocalFocusStyle provides focusStyle,
                 LocalIconBackground provides account.iconBackground,
                 LocalFocusDim provides remember { FocusDim() },
+                LocalTileCorner provides tileCorner(account.cardCorners),
+                LocalAccent provides accentOf(account.focusColor, rememberWallpaperAccent(account.wallpaper, wallpaperImage)),
             ) {
                 Column(Modifier.fillMaxSize().padding(TvSafePadding)) {
                     PreviewTopBar(account, weather?.takeIf { account.showWeather }, showApps = style.hasAppsTab)
@@ -187,7 +197,11 @@ private fun VirtualScreen(content: @Composable BoxScope.() -> Unit) {
 private fun PreviewTopBar(account: AccountSettings, weather: WeatherNow?, showApps: Boolean) {
     val s = LocalStrings.current
     Box(Modifier.fillMaxWidth().height(48.dp)) {
-        TopGreeting(account.showGreeting, weather, Modifier.align(Alignment.CenterStart))
+        if (account.clockStyle == AccountSettings.CLOCK_LARGE) {
+            TopBigClock(account.clock24h, account.showGreeting, weather, Modifier.align(Alignment.CenterStart))
+        } else {
+            TopGreeting(account.showGreeting, weather, Modifier.align(Alignment.CenterStart))
+        }
         // Como a barra verdadeira: Início e Apps (só na disposição Android); na Apple TV não há separadores.
         if (showApps) {
             Row(
@@ -195,13 +209,15 @@ private fun PreviewTopBar(account: AccountSettings, weather: WeatherNow?, showAp
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 listOf(s.tabHome, s.tabApps).forEachIndexed { i, label ->
-                    Box(Modifier.background(if (i == 0) Color.White.copy(alpha = 0.2f) else Color.Transparent, GoatShapes.Control)) {
+                    Box(Modifier.background(if (i == 0) LocalAccent.current.color?.copy(alpha = 0.45f) ?: Color.White.copy(alpha = 0.2f) else Color.Transparent, GoatShapes.Control)) {
                         TabLabel(label, onPill = i == 0, barFocused = false, selected = i == 0)
                     }
                 }
             }
         }
-        TopClock(account.clock24h, Modifier.align(Alignment.CenterEnd))
+        if (account.clockStyle != AccountSettings.CLOCK_LARGE) {
+            TopClock(account.clock24h, Modifier.align(Alignment.CenterEnd), seconds = account.clockStyle == AccountSettings.CLOCK_SECONDS)
+        }
     }
 }
 
@@ -221,7 +237,7 @@ private fun PreviewTile(vm: LauncherViewModel, app: LauncherApp, iconSpec: Strin
                     }
                 }
                 .focusEffect(focused, app.color)
-                .clip(GoatShapes.Control)
+                .clip(RoundedCornerShape(LocalTileCorner.current))
                 .background(if (isSeeThrough(custom)) Color.Transparent else app.color),
         ) {
             BannerImage(app, custom, customPending = iconSpec != null && custom == null)

@@ -50,6 +50,10 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import cc.slokker.goatlauncher.data.AccountSettings
 import kotlin.math.roundToInt
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Arrangement
+import kotlinx.coroutines.launch
+import java.util.Locale
 
 /**
  * O modo ambiente (e o protetor de ecrã): [AccountSettings.AMBIENT_PHOTOS] mostra o fundo com as horas, a data,
@@ -66,9 +70,19 @@ fun AmbientScene(
     modifier: Modifier = Modifier,
     credit: String? = null,
 ) {
-    if (style == AccountSettings.AMBIENT_BOUNCE) {
-        BouncingDvd(modifier)
-        return
+    when (style) {
+        AccountSettings.AMBIENT_BOUNCE -> {
+            BouncingDvd(modifier)
+            return
+        }
+        AccountSettings.AMBIENT_CLOCK -> {
+            DriftingClock(clock24h, modifier)
+            return
+        }
+        AccountSettings.AMBIENT_WEATHER -> {
+            WeatherScene(clock24h, weather, modifier)
+            return
+        }
     }
     val now = currentMinute()
     // Para não marcar o ecrã: de 10 em 10 minutos o bloco muda de lado (e sobe ou desce um pouco).
@@ -135,6 +149,114 @@ private fun AmbientBlock(
         }
     }
 }
+
+/**
+ * Ecrã preto com as horas em grande e apagadas, que mudam de sítio a cada minuto (devagar, sem saltos): não marcam
+ * o ecrã e quase não se dá por elas no escuro.
+ */
+@Composable
+private fun DriftingClock(clock24h: Boolean, modifier: Modifier) {
+    val s = LocalStrings.current
+    val now = currentMinute()
+    var area by remember { mutableStateOf(IntSize.Zero) }
+    var block by remember { mutableStateOf(IntSize.Zero) }
+    val x = remember { Animatable(0.5f) }
+    val y = remember { Animatable(0.5f) }
+    LaunchedEffect(now) {
+        // Um sítio "ao acaso" por minuto, sempre o mesmo para o mesmo minuto (0..1 em cada eixo).
+        val seed = now / 60_000
+        val tx = ((seed * 7919) % 1000) / 1000f
+        val ty = ((seed * 104_729) % 1000) / 1000f
+        launch { x.animateTo(tx, tween(DRIFT_MS)) }
+        y.animateTo(ty, tween(DRIFT_MS))
+    }
+    Box(modifier.fillMaxSize().background(Color.Black).onSizeChanged { area = it }) {
+        Text(
+            SimpleDateFormat(timePattern(s, clock24h, amPm = false), s.locale).format(now),
+            style = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.Light, fontSize = 120.sp, lineHeight = 130.sp),
+            color = Color.White.copy(alpha = 0.32f),
+            maxLines = 1,
+            modifier = Modifier
+                .onSizeChanged { block = it }
+                .offset {
+                    IntOffset(
+                        ((area.width - block.width).coerceAtLeast(0) * x.value).roundToInt(),
+                        ((area.height - block.height).coerceAtLeast(0) * y.value).roundToInt(),
+                    )
+                },
+        )
+    }
+}
+
+/**
+ * O fundo com as horas, hoje em grande (o tempo de agora, a máxima e a mínima) e os 5 dias seguintes. Sem previsão
+ * (sem rede, ainda a carregar) ficam só as horas e a data. Muda de lado de 10 em 10 minutos, como o das fotos.
+ */
+@Composable
+private fun WeatherScene(clock24h: Boolean, weather: WeatherNow?, modifier: Modifier) {
+    val s = LocalStrings.current
+    val now = currentMinute()
+    val slot = (now / 60_000 / AMBIENT_MOVE_MINUTES % 2).toInt()
+    val end = slot == 1
+    val dim = Color.White.copy(alpha = 0.75f)
+    Box(
+        modifier
+            .fillMaxSize()
+            .background(Brush.verticalGradient(0.3f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.7f)))
+            .padding(TvSafePadding),
+        contentAlignment = if (end) Alignment.BottomEnd else Alignment.BottomStart,
+    ) {
+        Column(horizontalAlignment = if (end) Alignment.End else Alignment.Start) {
+            Text(
+                SimpleDateFormat(timePattern(s, clock24h, amPm = false), s.locale).format(now),
+                style = MaterialTheme.typography.displayMedium.copy(fontWeight = FontWeight.Light),
+                color = Color.White,
+            )
+            Text(formatDate(now, s), style = MaterialTheme.typography.titleMedium, color = dim)
+            if (weather != null) {
+                Spacer(Modifier.height(20.dp))
+                val today = weather.forecast.firstOrNull()
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(weatherIcon(weather), contentDescription = null, tint = Color.White, modifier = Modifier.size(56.dp))
+                    Spacer(Modifier.width(16.dp))
+                    Text("${weather.temperature}°", style = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.Light), color = Color.White)
+                    if (today != null) {
+                        Spacer(Modifier.width(20.dp))
+                        Column {
+                            Text("↑ ${today.max}°", style = MaterialTheme.typography.titleMedium, color = dim)
+                            Text("↓ ${today.min}°", style = MaterialTheme.typography.titleMedium, color = dim)
+                        }
+                    }
+                }
+                val next = weather.forecast.drop(1).take(5)
+                if (next.isNotEmpty()) {
+                    Spacer(Modifier.height(20.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+                        next.forEach { day ->
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(weekday(day.date, s.locale), style = MaterialTheme.typography.titleSmall, color = dim)
+                                Spacer(Modifier.height(6.dp))
+                                Icon(weatherIcon(WeatherNow(day.max, day.code, isDay = true)), contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
+                                Spacer(Modifier.height(6.dp))
+                                Text("${day.max}°", style = MaterialTheme.typography.titleMedium, color = Color.White)
+                                Text("${day.min}°", style = MaterialTheme.typography.bodyMedium, color = GoatColors.TextFaint)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** "Qui" / "Thu" de uma data "2026-12-10". */
+private fun weekday(date: String, locale: Locale): String = runCatching {
+    val day = SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(date) ?: return@runCatching date
+    SimpleDateFormat("EEE", locale).format(day).trimEnd('.').replaceFirstChar { it.titlecase(locale) }
+}.getOrDefault(date)
+
+/** Quanto demora o relógio do modo "relógio grande" a ir de um sítio para o outro. */
+private const val DRIFT_MS = 20_000
 
 /**
  * O logótipo DVD a andar na diagonal e a ressaltar nas bordas (de vez em quando acerta num canto); muda de cor a

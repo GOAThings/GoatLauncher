@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -61,7 +62,6 @@ import kotlin.math.abs
 import androidx.compose.ui.graphics.Brush
 import androidx.tv.material3.Icon
 
-private val BannerShape = GoatShapes.Control
 
 /** Um favorito ou uma app da grelha: o banner e, por baixo, o nome (mais claro com foco). */
 @Composable
@@ -198,7 +198,7 @@ fun AppBanner(
                 }
                 true
             },
-        shape = ClickableSurfaceDefaults.shape(BannerShape),
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(LocalTileCorner.current)),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = container,
             focusedContainerColor = container,

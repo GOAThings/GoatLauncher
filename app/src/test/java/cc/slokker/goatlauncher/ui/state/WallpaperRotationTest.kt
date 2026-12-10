@@ -114,7 +114,7 @@ class WallpaperRotationTest {
     fun anotherWallpaperClearsThePhoto() {
         rotation.start()
         assertEquals(day1, rotation.onlinePhoto.value)
-        account.value = AccountSettings(wallpaper = Wallpaper(Wallpaper.TYPE_BUILTIN, "lake"))
+        account.value = AccountSettings(wallpaper = Wallpaper(Wallpaper.TYPE_URL, "https://x/y.jpg"))
         assertNull(rotation.onlinePhoto.value)
     }
 

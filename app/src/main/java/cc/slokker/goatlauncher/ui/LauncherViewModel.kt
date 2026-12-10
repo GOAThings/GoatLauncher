@@ -20,11 +20,15 @@ import cc.slokker.goatlauncher.data.ImageImport
 import cc.slokker.goatlauncher.data.LauncherApp as App
 import cc.slokker.goatlauncher.data.NetworkKind
 import cc.slokker.goatlauncher.data.OnlinePhoto
+import cc.slokker.goatlauncher.data.OnlineWallpapers
+import cc.slokker.goatlauncher.data.SecretText
+import cc.slokker.goatlauncher.data.TmdbFeed
 import cc.slokker.goatlauncher.data.ParentalLock
 import cc.slokker.goatlauncher.data.Place
 import cc.slokker.goatlauncher.data.SessionStore
 import cc.slokker.goatlauncher.data.SystemIntents
 import cc.slokker.goatlauncher.data.Wallpaper
+import cc.slokker.goatlauncher.data.VideoWallpapers
 import cc.slokker.goatlauncher.data.WatchNextItem
 import cc.slokker.goatlauncher.data.WeatherNow
 import cc.slokker.goatlauncher.data.YouTubeLogin
@@ -45,6 +49,8 @@ import cc.slokker.goatlauncher.ui.state.UpdatesController
 import cc.slokker.goatlauncher.ui.state.WallpaperRotation
 import java.io.File
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -54,8 +60,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -219,9 +227,70 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     /** Com o fundo "pasta": a imagem dela que está a aparecer agora. */
     val folderImage: StateFlow<File?> = wallpaper.folderImage
 
-    /** A imagem que roda agora no fundo: a foto online, ou a da pasta (null nos outros fundos). */
-    val wallpaperImage: StateFlow<Any?> = combine(onlinePhoto, folderImage) { photo, folder -> photo?.url ?: folder }
+    private val chosenWallpaper = settings.account.map { it.wallpaper }.distinctUntilChanged()
+
+    /** O último vídeo de um endereço já na box (o endereço e o ficheiro), para a imagem dele (ver [videoPoster]). */
+    private val linkVideo = MutableStateFlow<Pair<String, File>?>(null)
+
+    /**
+     * Com um fundo em vídeo: o ficheiro, já na box (um dos da app descarrega-se ao ser escolhido). null enquanto
+     * descarrega, se falhar, ou nos outros fundos.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val wallpaperVideo: StateFlow<File?> = chosenWallpaper.transformLatest { wp ->
+        emit(null)
+        if (!wp.isVideo) return@transformLatest
+        val file = when {
+            // O vídeo da box toca de onde está (nunca sai da box); os da app que tinham ficado guardados já não fazem falta.
+            VideoWallpapers.isFile(wp.value) -> File(wp.value).takeIf { it.canRead() }?.also { c.videos.clear() }
+                ?: null.also { toast(strings.videoFailed) }
+            // Um endereço: esta TV descarrega o vídeo para si (o servidor só guarda o endereço).
+            VideoWallpapers.isLink(wp.value) -> {
+                if (!c.videos.hasLink(wp.value)) toast(strings.videoDownloading)
+                c.videos.link(wp.value) ?: null.also { toast(strings.videoLinkFailed) }
+            }
+            else -> VideoWallpapers.byId(wp.value)?.let { c.videos.file(it) } ?: null.also { toast(strings.videoFailed) }
+        }
+        if (file != null && VideoWallpapers.isLink(wp.value)) linkVideo.value = wp.value to file
+        emit(file)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Com um fundo em vídeo: uma imagem dele (para o vidro, a pré-visualização e enquanto o vídeo arranca). */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val videoPoster: StateFlow<Any?> = chosenWallpaper.transformLatest { wp ->
+        emit(null)
+        if (!wp.isVideo) return@transformLatest
+        if (VideoWallpapers.isFile(wp.value)) {
+            emit(c.videos.poster(File(wp.value)))
+        } else if (VideoWallpapers.isLink(wp.value)) {
+            // A imagem só depois de o vídeo estar na box (ver [wallpaperVideo]).
+            val (_, file) = linkVideo.first { it?.first == wp.value }!!
+            emit(c.videos.poster(file))
+        } else {
+            VideoWallpapers.byId(wp.value)?.let { emit(VideoWallpapers.posterUrl(it)) }
+        }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** A imagem que roda agora no fundo: a foto online, a da pasta ou a do vídeo (null nos outros fundos). */
+    val wallpaperImage: StateFlow<Any?> = combine(onlinePhoto, folderImage, videoPoster) { photo, folder, poster -> photo?.url ?: folder ?: poster }
         .stateIn(viewModelScope, SharingStarted.Eagerly, onlinePhoto.value?.url ?: folderImage.value)
+
+    private val _browsing = MutableStateFlow(false)
+
+    /** Andou-se com o comando há pouco (o fundo em vídeo para enquanto isto for true, ver [onUserKey]). */
+    val browsing: StateFlow<Boolean> = _browsing.asStateFlow()
+    private var browseJob: Job? = null
+
+    /** Uma tecla no ecrã inicial: o vídeo do fundo para e continua [BROWSE_PAUSE_MS] depois da última. */
+    fun onUserKey() {
+        if (!account.value.wallpaper.isVideo || !account.value.videoPauseBrowse) return
+        _browsing.value = true
+        browseJob?.cancel()
+        browseJob = viewModelScope.launch {
+            delay(BROWSE_PAUSE_MS)
+            _browsing.value = false
+        }
+    }
 
     override fun onCleared() {
         continueWatching.stop()
@@ -520,6 +589,37 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     /** Fundo a partir de uma imagem da box (copiada para a app). */
     fun setWallpaperFolder(dir: File) = setWallpaper(Wallpaper(Wallpaper.TYPE_FOLDER, dir.path))
 
+    /**
+     * O vídeo de [link] como fundo: descarrega-o primeiro (para esta TV) e só muda o fundo se for mesmo um vídeo;
+     * senão fica o que estava. [done] diz se deu (corre mesmo que a página já tenha fechado).
+     */
+    fun setWallpaperVideoLink(link: String, done: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val ok = c.videos.link(link) != null
+            if (ok) setWallpaper(Wallpaper(Wallpaper.TYPE_VIDEO, link))
+            done(ok)
+        }
+    }
+
+    /**
+     * Experimenta [key] no TMDB e, se servir, guarda-a na conta (cifrada, ver SecretBox) e põe os filmes da semana de
+     * fundo. Uma chave que não serve não muda nada. [done] diz o que deu.
+     */
+    fun setTmdbKey(key: String, done: (OnlineWallpapers.KeyCheck) -> Unit) {
+        viewModelScope.launch {
+            val result = c.wallpapers.checkTmdbKey(key)
+            if (result == OnlineWallpapers.KeyCheck.OK) {
+                settings.updateAccount { it.copy(tmdbKey = SecretText(key), wallpaper = Wallpaper(Wallpaper.TYPE_TMDB, TmdbFeed.ID)) }
+            }
+            done(result)
+        }
+    }
+
+    /** Tira a chave do TMDB da conta; com os filmes de fundo, volta o fundo por defeito. */
+    fun removeTmdbKey() = settings.updateAccount {
+        it.copy(tmdbKey = null, wallpaper = if (it.wallpaper.type == Wallpaper.TYPE_TMDB) Wallpaper.DEFAULT else it.wallpaper)
+    }
+
     fun setWallpaperFromImage(source: Any) {
         viewModelScope.launch {
             val name = ImageImport.saveWallpaper(context, source)
@@ -602,6 +702,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private companion object {
 
         const val LANGUAGE_DELAY_MS = 400L
+        const val BROWSE_PAUSE_MS = 4_000L
 
         /** Só nesta TV: se já se perguntou pelo "Manter como ecrã inicial" ([shouldAskHomeSetup]). */
         const val HOME_SETUP_PREFS = "home_setup"

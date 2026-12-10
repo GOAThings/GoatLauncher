@@ -82,7 +82,9 @@ class SettingsFormatTest {
     @Test
     fun everyWallpaperTypeRoundTripsAndRedditReadsAsTheDefault() {
         for (wp in listOf(
-            Wallpaper(Wallpaper.TYPE_BUILTIN, "aurora"),
+            Wallpaper.FREE,
+            Wallpaper(Wallpaper.TYPE_VIDEO, "clouds"),
+            Wallpaper(Wallpaper.TYPE_VIDEO, "/storage/1234-5678/Videos/sea.mp4"),
             Wallpaper(Wallpaper.TYPE_URL, "https://images.example/a.jpg"),
             Wallpaper(Wallpaper.TYPE_FILE, "wall-1730000000000.jpg"),
             Wallpaper(Wallpaper.TYPE_FOLDER, "/storage/emulated/0/Pictures"),
@@ -222,10 +224,11 @@ class SettingsFormatTest {
             "wallpaper", "clock_24h", "show_greeting", "show_continue_watching", "show_app_name", "layout", "continue_style",
             "show_weather", "reddit_min_width", "wallpaper_minutes", "idle_minutes", "idle_keep_awake", "ambient_style",
             "nav_sounds", "youtube_feed", "language", "night_mode", "night_auto", "focus_effect", "focus_animation",
-            "focus_color", "icon_background",
+            "focus_color", "icon_background", "wallpaper_dim", "wallpaper_blur", "video_pause_browse", "video_home_only",
+            "apps_columns", "card_corners", "text_size", "clock_style", "show_night_button", "show_network_button",
         )
         val DEVICE_KEYS = setOf(
-            "apps", "hidden", "icons", "names", "no_continue", "autostart", "autostart_wake", "autostart_delay", "buttons",
+            "apps", "hidden", "icons", "names", "no_continue", "other_apps", "autostart", "autostart_wake", "autostart_delay", "buttons",
             "pin", "locked", "lock_settings", "lock_hours", "time_limit", "location",
         )
     }

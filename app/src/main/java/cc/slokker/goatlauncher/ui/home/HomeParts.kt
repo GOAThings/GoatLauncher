@@ -27,6 +27,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -79,15 +82,40 @@ fun clockText(time: Long, s: Strings, clock24h: Boolean): String = SimpleDateFor
 
 /** Em cima à direita: as horas. */
 @Composable
-fun TopClock(clock24h: Boolean, modifier: Modifier = Modifier) {
+fun TopClock(clock24h: Boolean, modifier: Modifier = Modifier, seconds: Boolean = false) {
     val s = LocalStrings.current
-    val now = currentMinute()
-    Text(
-        SimpleDateFormat(timePattern(s, clock24h), s.locale).format(now),
-        modifier,
-        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Medium).tabular,
-    )
+    val style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Medium).tabular
+    if (seconds) {
+        // Com segundos: muda a cada segundo (só este texto se redesenha).
+        val now by produceState(System.currentTimeMillis()) {
+            while (true) {
+                value = System.currentTimeMillis()
+                delay(1_000 - value % 1_000)
+            }
+        }
+        Text(SimpleDateFormat(secondsPattern(s, clock24h), s.locale).format(now), modifier, style = style)
+    } else {
+        Text(SimpleDateFormat(timePattern(s, clock24h), s.locale).format(currentMinute()), modifier, style = style)
+    }
 }
+
+/** As horas grandes e finas, à esquerda na barra de cima (Relógio → Grande), com a data e o tempo ao lado. */
+@Composable
+fun TopBigClock(clock24h: Boolean, showGreeting: Boolean, weather: WeatherNow?, modifier: Modifier = Modifier) {
+    val s = LocalStrings.current
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            SimpleDateFormat(timePattern(s, clock24h, amPm = false), s.locale).format(currentMinute()),
+            style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Light, fontSize = 40.sp, lineHeight = 44.sp).tabular,
+            maxLines = 1,
+        )
+        Spacer(Modifier.width(16.dp))
+        TopGreeting(showGreeting, weather)
+    }
+}
+
+private fun secondsPattern(s: Strings, clock24h: Boolean): String =
+    if (clock24h) "HH:mm:ss" else DateFormat.getBestDateTimePattern(s.locale, "hms")
 
 /**
  * Em cima à esquerda: "BOA NOITE" e, por baixo, "Terça, 20 de outubro · ☁ 14°"

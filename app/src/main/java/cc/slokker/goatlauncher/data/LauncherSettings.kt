@@ -22,10 +22,26 @@ import com.google.gson.JsonObject
 
 data class Wallpaper(val type: String, val value: String) {
     /** Fotos de uma fonte online, uma de cada vez (ver OnlineWallpapers). */
-    val isOnlinePhotos: Boolean get() = type == TYPE_WIKIMEDIA || type == TYPE_NASA
+    val isOnlinePhotos: Boolean get() = type == TYPE_WIKIMEDIA || type == TYPE_NASA || type == TYPE_FREE || type == TYPE_TMDB
+
+    /** Um vídeo (dos que vêm com a app, ou um ficheiro da box): ver VideoWallpapers. */
+    val isVideo: Boolean get() = type == TYPE_VIDEO
 
     companion object {
-        const val TYPE_BUILTIN = "builtin"
+        /**
+         * Os fundos desenhados da app (lago, aurora, pôr do sol, grafite), até à 0.11.7. Já não existem: um destes,
+         * guardado nesta TV ou vindo de outra da conta, lê-se como as fotos livres da app ([TYPE_FREE]).
+         */
+        const val LEGACY_TYPE_BUILTIN = "builtin"
+
+        /** As fotos livres (domínio público ou CC0) escolhidas para a app, uma de cada vez (ver FreePhotos); [value] é sempre "all". */
+        const val TYPE_FREE = "free"
+
+        /**
+         * Um vídeo sem som, em ciclo: [value] é o id de um dos que vêm com a app (ver VideoWallpapers) ou o caminho
+         * de um ficheiro da box (começa por "/"; noutra TV da conta não existe e fica o fundo por defeito).
+         */
+        const val TYPE_VIDEO = "video"
         const val TYPE_URL = "url"
 
         /** Imagem da box copiada para a app (ver ImageImport). */
@@ -49,8 +65,14 @@ data class Wallpaper(val type: String, val value: String) {
         /** A Astronomy Picture of the Day da NASA (ver ApodFeed); [value] é sempre "apod". */
         const val TYPE_NASA = "nasa"
 
-        /** A imagem do dia do Wikimedia Commons; sem rede (ou antes de chegar) vê-se o fundo "Lago" desenhado. */
+        /** Os fundos dos 10 filmes mais vistos da semana no TMDB (ver TmdbFeed); [value] é sempre "trending_week". */
+        const val TYPE_TMDB = "tmdb"
+
+        /** A imagem do dia do Wikimedia Commons; sem rede (ou antes de chegar) vê-se o fundo escuro do ecrã. */
         val DEFAULT = Wallpaper(TYPE_WIKIMEDIA, WikimediaFeed.ID)
+
+        /** As fotos livres da app (ver [TYPE_FREE]). */
+        val FREE = Wallpaper(TYPE_FREE, FreePhotos.ID)
     }
 }
 
@@ -147,6 +169,30 @@ data class AccountSettings(
     val focusColor: String = COLOR_AUTO,
     /** Fundo dos ícones escolhidos com fundo transparente: BG_GRAPHITE, BG_NONE (vê-se o fundo do ecrã) ou "#RRGGBB". */
     val iconBackground: String = BG_GRAPHITE,
+    /** Escurecer o fundo por trás de tudo, para o texto se ler em qualquer foto: um dos [DIM_LEVELS] (0 = nada, 3 = muito). */
+    val wallpaperDim: Int = 0,
+    /** Desfocar o fundo (as fotos; os vídeos só no Android 12 ou mais novo). */
+    val wallpaperBlur: Boolean = false,
+    /** Fundo em vídeo: para enquanto se anda com as setas e continua uns segundos depois da última tecla. */
+    val videoPauseBrowse: Boolean = true,
+    /** Fundo em vídeo: só anda no Início e nas Apps (nas Definições fica parado). */
+    val videoHomeOnly: Boolean = true,
+    /** Apps por linha na grelha (separador Apps e a grelha da Apple TV): um dos [APPS_COLUMNS_OPTIONS]. */
+    val appsColumns: Int = 5,
+    /** Os cantos dos cartões das apps: um dos [CORNERS]. */
+    val cardCorners: String = CORNERS_ROUNDED,
+    /** O tamanho do texto em toda a app: um dos [TEXT_SIZES]. */
+    val textSize: String = TEXT_NORMAL,
+    /** O relógio da barra de cima: um dos [CLOCK_STYLES] (pequeno à direita, grande à esquerda, com segundos). */
+    val clockStyle: String = CLOCK_SMALL,
+    /** Os botões da barra de cima: o do dia/noite e o da rede (o das Definições está sempre). */
+    val showNightButton: Boolean = true,
+    val showNetworkButton: Boolean = true,
+    /**
+     * A chave da API do TMDB do utilizador (fundo "Filmes da semana", ver TmdbFeed). Na conta vai cifrada (ver SecretBox,
+     * "tmdb_key"); uma que não se decifre conta como nenhuma.
+     */
+    val tmdbKey: SecretText? = null,
     val raw: JsonObject = JsonObject(),
 ) {
     fun toJson(): JsonObject = raw.deepCopy().apply {
@@ -175,6 +221,24 @@ data class AccountSettings(
         addProperty("focus_animation", focusAnimation)
         addProperty("focus_color", focusColor)
         addProperty("icon_background", iconBackground)
+        addProperty("wallpaper_dim", wallpaperDim)
+        addProperty("wallpaper_blur", wallpaperBlur)
+        addProperty("video_pause_browse", videoPauseBrowse)
+        addProperty("video_home_only", videoHomeOnly)
+        addProperty("apps_columns", appsColumns)
+        addProperty("card_corners", cardCorners)
+        addProperty("text_size", textSize)
+        addProperty("clock_style", clockStyle)
+        addProperty("show_night_button", showNightButton)
+        addProperty("show_network_button", showNetworkButton)
+        // Cifrada só quando muda: o IV é ao acaso e cifrar de novo a mesma chave mudava a conta a cada gravação.
+        val sealed = raw.get("tmdb_key")?.takeIf { it.isJsonPrimitive }?.asString
+        when {
+            // Uma que esta versão não decifra (de uma app mais nova) fica como está.
+            tmdbKey == null -> if (sealed == null || SecretBox.open(sealed) != null) remove("tmdb_key")
+            sealed != null && SecretBox.open(sealed) == tmdbKey.value -> Unit
+            else -> addProperty("tmdb_key", SecretBox.seal(tmdbKey.value))
+        }
     }
 
     companion object {
@@ -194,8 +258,47 @@ data class AccountSettings(
         const val AMBIENT_PHOTOS = "photos"
         /** Ecrã preto com o relógio a ressaltar nas bordas. */
         const val AMBIENT_BOUNCE = "bounce"
+        /** Ecrã preto com um relógio grande e esbatido, que muda um pouco de sítio a cada minuto. */
+        const val AMBIENT_CLOCK = "clock"
+        /** O fundo com as horas, o tempo de hoje em grande e os próximos cinco dias. */
+        const val AMBIENT_WEATHER = "weather"
         /** Pela ordem em que o OK os percorre nas Definições. */
-        val AMBIENT_STYLES = listOf(AMBIENT_PHOTOS, AMBIENT_BOUNCE)
+        val AMBIENT_STYLES = listOf(AMBIENT_PHOTOS, AMBIENT_CLOCK, AMBIENT_WEATHER, AMBIENT_BOUNCE)
+
+        /** Escurecer o fundo: nada, pouco, médio, muito (ver [dimAlpha]). */
+        val DIM_LEVELS = listOf(0, 1, 2, 3)
+
+        /** O preto por cima do fundo em cada nível de [DIM_LEVELS]. */
+        fun dimAlpha(level: Int): Float = when (level) {
+            1 -> 0.2f
+            2 -> 0.4f
+            3 -> 0.6f
+            else -> 0f
+        }
+
+        val APPS_COLUMNS_OPTIONS = listOf(4, 5, 6)
+
+        const val CORNERS_SQUARE = "square"
+        const val CORNERS_ROUNDED = "rounded"
+        const val CORNERS_ROUND = "round"
+        val CORNERS = listOf(CORNERS_SQUARE, CORNERS_ROUNDED, CORNERS_ROUND)
+
+        const val TEXT_NORMAL = "normal"
+        const val TEXT_LARGE = "large"
+        const val TEXT_LARGER = "larger"
+        val TEXT_SIZES = listOf(TEXT_NORMAL, TEXT_LARGE, TEXT_LARGER)
+
+        /** Quanto cresce o texto em cada um dos [TEXT_SIZES]. */
+        fun textScale(size: String): Float = when (size) {
+            TEXT_LARGE -> 1.15f
+            TEXT_LARGER -> 1.3f
+            else -> 1f
+        }
+
+        const val CLOCK_SMALL = "small"
+        const val CLOCK_LARGE = "large"
+        const val CLOCK_SECONDS = "seconds"
+        val CLOCK_STYLES = listOf(CLOCK_SMALL, CLOCK_LARGE, CLOCK_SECONDS)
 
         /** Modo noite automático sem saber onde a TV está: das 20h às 7h. */
         const val NIGHT_FROM = 20
@@ -261,7 +364,12 @@ data class AccountSettings(
             val type = wp?.str("type")
             val value = wp?.str("value")
             return AccountSettings(
-                wallpaper = if (type != null && type != Wallpaper.LEGACY_TYPE_REDDIT && !value.isNullOrBlank()) Wallpaper(type, value) else Wallpaper.DEFAULT,
+                wallpaper = when {
+                    type == null || type == Wallpaper.LEGACY_TYPE_REDDIT || value.isNullOrBlank() -> Wallpaper.DEFAULT
+                    // Os desenhos da app já não existem: quem tinha um fica com as fotos livres (também sem rede).
+                    type == Wallpaper.LEGACY_TYPE_BUILTIN -> Wallpaper.FREE
+                    else -> Wallpaper(type, value)
+                },
                 clock24h = json.bool("clock_24h") ?: true,
                 showGreeting = json.bool("show_greeting") ?: true,
                 showContinueWatching = json.bool("show_continue_watching") ?: true,
@@ -288,6 +396,17 @@ data class AccountSettings(
                 focusColor = json.str("focus_color")?.takeIf { it.matches(Regex("#[0-9A-Fa-f]{6}")) } ?: COLOR_AUTO,
                 iconBackground = json.str("icon_background")
                     ?.takeIf { it == BG_NONE || it.matches(Regex("#[0-9A-Fa-f]{6}")) } ?: BG_GRAPHITE,
+                wallpaperDim = json.int("wallpaper_dim")?.coerceIn(DIM_LEVELS.first(), DIM_LEVELS.last()) ?: 0,
+                wallpaperBlur = json.bool("wallpaper_blur") ?: false,
+                videoPauseBrowse = json.bool("video_pause_browse") ?: true,
+                videoHomeOnly = json.bool("video_home_only") ?: true,
+                appsColumns = json.int("apps_columns")?.takeIf { it in APPS_COLUMNS_OPTIONS } ?: 5,
+                cardCorners = json.str("card_corners")?.takeIf { it in CORNERS } ?: CORNERS_ROUNDED,
+                textSize = json.str("text_size")?.takeIf { it in TEXT_SIZES } ?: TEXT_NORMAL,
+                clockStyle = json.str("clock_style")?.takeIf { it in CLOCK_STYLES } ?: CLOCK_SMALL,
+                showNightButton = json.bool("show_night_button") ?: true,
+                showNetworkButton = json.bool("show_network_button") ?: true,
+                tmdbKey = json.str("tmdb_key")?.let(SecretBox::open)?.takeIf { it.isNotBlank() }?.let(::SecretText),
                 raw = json,
             )
         }
@@ -307,6 +426,8 @@ data class DeviceSettings(
     val names: Map<String, String> = emptyMap(),
     /** Apps cujo "Continuar a ver" (ou recomendações do YouTube) não aparece no Início. */
     val noContinue: Set<String> = emptySet(),
+    /** Mostrar também as apps sem entrada de TV (só a de telemóvel, ex.: instaladas de um APK), com o ícone. */
+    val otherApps: Boolean = false,
     /**
      * App que abre ao ligar a TV (e, com [autostartWake], ao acordar), [autostartDelay] segundos depois (um dos
      * [AUTOSTART_DELAYS] nas Definições; o site pode gravar outro entre 0 e [AUTOSTART_DELAY_MAX]).
@@ -353,6 +474,7 @@ data class DeviceSettings(
         add("icons", JsonObject().apply { icons.toSortedMap().forEach { (pkg, spec) -> addProperty(pkg, spec) } })
         add("names", JsonObject().apply { names.toSortedMap().forEach { (pkg, name) -> addProperty(pkg, name) } })
         add("no_continue", JsonArray().apply { noContinue.sorted().forEach(::add) })
+        addProperty("other_apps", otherApps)
         if (autostart != null) addProperty("autostart", autostart) else remove("autostart")
         addProperty("autostart_wake", autostartWake)
         addProperty("autostart_delay", autostartDelay)
@@ -406,6 +528,7 @@ data class DeviceSettings(
                 icons = json.stringMap("icons"),
                 names = json.stringMap("names"),
                 noContinue = json.strings("no_continue").toSet(),
+                otherApps = json.bool("other_apps") ?: false,
                 autostart = json.str("autostart")?.takeIf { it.isNotBlank() },
                 autostartWake = json.bool("autostart_wake") ?: false,
                 autostartDelay = json.int("autostart_delay")?.coerceIn(0, AUTOSTART_DELAY_MAX) ?: 5,

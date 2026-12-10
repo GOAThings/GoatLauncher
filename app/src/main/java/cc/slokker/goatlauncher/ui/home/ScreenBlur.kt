@@ -35,26 +35,27 @@ suspend fun captureScreenBlur(view: View): ImageBitmap? {
 }
 
 /**
- * Desfoca [bitmap] (mutável, BLUR_W × BLUR_H) no sítio e devolve-o: 3 passagens de box blur ≈ gaussiano, a
+ * Desfoca [bitmap] (mutável; o vidro usa BLUR_W × BLUR_H) no sítio e devolve-o: 3 passagens de box blur ≈ gaussiano, a
  * desfocagem do vidro da GoatTV. É a mesma para o menu da app e para o vidro das Definições.
  */
-internal fun blurInPlace(bitmap: Bitmap): Bitmap {
-    val work = IntArray(BLUR_W * BLUR_H)
-    val tmp = IntArray(BLUR_W * BLUR_H)
-    bitmap.getPixels(work, 0, BLUR_W, 0, 0, BLUR_W, BLUR_H)
+internal fun blurInPlace(bitmap: Bitmap, radius: Int = RADIUS): Bitmap {
+    val w = bitmap.width
+    val h = bitmap.height
+    val work = IntArray(w * h)
+    val tmp = IntArray(w * h)
+    bitmap.getPixels(work, 0, w, 0, 0, w, h)
     repeat(3) {
-        boxPass(work, tmp, horizontal = true)
-        boxPass(tmp, work, horizontal = false)
+        boxPass(work, tmp, w, h, radius, horizontal = true)
+        boxPass(tmp, work, w, h, radius, horizontal = false)
     }
-    bitmap.setPixels(work, 0, BLUR_W, 0, 0, BLUR_W, BLUR_H)
+    bitmap.setPixels(work, 0, w, 0, 0, w, h)
     return bitmap
 }
 
-private fun boxPass(input: IntArray, output: IntArray, horizontal: Boolean) {
-    val w = BLUR_W
-    val lines = if (horizontal) BLUR_H else w
-    val len = if (horizontal) w else BLUR_H
-    val window = 2 * RADIUS + 1
+private fun boxPass(input: IntArray, output: IntArray, w: Int, h: Int, radius: Int, horizontal: Boolean) {
+    val lines = if (horizontal) h else w
+    val len = if (horizontal) w else h
+    val window = 2 * radius + 1
     for (line in 0 until lines) {
         fun idx(i: Int): Int {
             val c = i.coerceIn(0, len - 1)
@@ -63,7 +64,7 @@ private fun boxPass(input: IntArray, output: IntArray, horizontal: Boolean) {
         var sr = 0
         var sg = 0
         var sb = 0
-        for (i in -RADIUS..RADIUS) {
+        for (i in -radius..radius) {
             val p = input[idx(i)]
             sr += (p shr 16) and 0xFF
             sg += (p shr 8) and 0xFF
@@ -71,8 +72,8 @@ private fun boxPass(input: IntArray, output: IntArray, horizontal: Boolean) {
         }
         for (i in 0 until len) {
             output[idx(i)] = (0xFF shl 24) or ((sr / window) shl 16) or ((sg / window) shl 8) or (sb / window)
-            val add = input[idx(i + RADIUS + 1)]
-            val sub = input[idx(i - RADIUS)]
+            val add = input[idx(i + radius + 1)]
+            val sub = input[idx(i - radius)]
             sr += ((add shr 16) and 0xFF) - ((sub shr 16) and 0xFF)
             sg += ((add shr 8) and 0xFF) - ((sub shr 8) and 0xFF)
             sb += (add and 0xFF) - (sub and 0xFF)

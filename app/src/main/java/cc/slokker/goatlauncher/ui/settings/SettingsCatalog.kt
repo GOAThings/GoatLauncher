@@ -19,14 +19,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.background
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Icon
 import cc.slokker.goatlauncher.HomeGuardService
 import cc.slokker.goatlauncher.data.AccountSettings
 import cc.slokker.goatlauncher.data.ApodFeed
+import cc.slokker.goatlauncher.data.TmdbFeed
 import cc.slokker.goatlauncher.data.DeviceSettings
 import cc.slokker.goatlauncher.data.SystemIntents
 import cc.slokker.goatlauncher.data.Wallpaper
+import cc.slokker.goatlauncher.data.Themes
+import cc.slokker.goatlauncher.data.VideoWallpapers
 import cc.slokker.goatlauncher.data.WikimediaFeed
 import cc.slokker.goatlauncher.ui.LauncherViewModel
 import cc.slokker.goatlauncher.ui.Strings
@@ -35,7 +41,6 @@ import cc.slokker.goatlauncher.ui.common.GoatIcons
 import cc.slokker.goatlauncher.ui.common.Toggle
 import cc.slokker.goatlauncher.ui.home.FocusEffectKind
 import cc.slokker.goatlauncher.ui.home.HomeStyle
-import cc.slokker.goatlauncher.ui.home.Wallpapers
 import cc.slokker.goatlauncher.ui.state.UpdateState
 import cc.slokker.goatlauncher.ui.theme.GoatShapes
 
@@ -316,7 +321,16 @@ internal object SettingsCatalog {
                 action = { if (!SystemIntents.start(context, SystemIntents.androidSettings())) vm.toast(s.cantOpen) }),
         ),
 
-        // ---- Aparência: a disposição, o estilo do "Continuar a ver", o cartão com foco e o ecrã inicial ----
+        // ---- Aparência: os temas, a disposição, o estilo do "Continuar a ver", o cartão com foco e o ecrã inicial ----
+        // Um tema muda várias definições de uma vez; mudar uma delas depois passa a "Personalizado".
+        section(appearance, "themes", Strings::themes),
+    ) + Themes.ALL.map { theme ->
+        choice("theme_${theme.id}", appearance, { s -> themeName(theme.id, s) }, hint = { s -> themeHint(theme.id, s) },
+            selected = { Themes.current(it.account)?.id == theme.id },
+            write = account { a, _ -> theme.apply(a) })
+    } + listOf(
+        choice("theme_custom", appearance, Strings::themeCustom, hint = Strings::themeCustomHint,
+            visible = { Themes.current(it.account) == null }, selected = { true }, write = account { a, _ -> a }),
         section(appearance, "layout", Strings::layout),
         choice("layout_android", appearance, { HomeStyle.ANDROID_TV_NAME }, hint = Strings::layoutAndroidHint,
             selected = { it.account.layout == AccountSettings.LAYOUT_ANDROID },
@@ -352,30 +366,123 @@ internal object SettingsCatalog {
         custom("focus_color", appearance, visible = { effectOf(it).takesColor }) { _ ->
             FocusColorRow(account.focusColor, onPick = { c -> vm.updateAccount { it.copy(focusColor = c) } })
         },
+        // Os cartões das apps: quantos por linha na grelha (Apps) e os cantos (o efeito de foco segue-os).
+        section(appearance, "cards", Strings::cards),
+        cycle("apps_columns", appearance, Strings::appsPerRow, options = { AccountSettings.APPS_COLUMNS_OPTIONS },
+            read = { it.account.appsColumns }, label = { n, _ -> n.toString() },
+            write = account { a, n -> a.copy(appsColumns = n) }),
+        cycle("card_corners", appearance, Strings::cardCorners, options = { AccountSettings.CORNERS },
+            read = { it.account.cardCorners }, label = ::cornersName,
+            write = account { a, c -> a.copy(cardCorners = c) }),
         section(appearance, "home_screen", Strings::homeScreen),
         toggle("clock_24h", appearance, Strings::clock24h, read = { it.account.clock24h }, write = account { a, on -> a.copy(clock24h = on) }),
+        cycle("clock_style", appearance, Strings::clockStyle, options = { AccountSettings.CLOCK_STYLES },
+            read = { it.account.clockStyle }, label = ::clockStyleName,
+            write = account { a, c -> a.copy(clockStyle = c) }),
         toggle("greeting", appearance, Strings::greeting, read = { it.account.showGreeting }, write = account { a, on -> a.copy(showGreeting = on) }),
         toggle("weather", appearance, Strings::weather, read = { it.account.showWeather }, write = account { a, on -> a.copy(showWeather = on) }),
         toggle("app_name", appearance, Strings::showAppName, read = { it.account.showAppName }, write = account { a, on -> a.copy(showAppName = on) }),
+        // Os botões da barra de cima (as Definições ficam sempre).
+        toggle("night_button", appearance, Strings::nightButton, read = { it.account.showNightButton },
+            write = account { a, on -> a.copy(showNightButton = on) }),
+        toggle("network_button", appearance, Strings::networkButton, read = { it.account.showNetworkButton },
+            write = account { a, on -> a.copy(showNetworkButton = on) }),
+        cycle("text_size", appearance, Strings::textSize, options = { AccountSettings.TEXT_SIZES },
+            read = { it.account.textSize }, label = ::textSizeName,
+            write = account { a, t -> a.copy(textSize = t) }),
         custom("icon_background", appearance) { _ ->
             IconBackgroundRow(account.iconBackground, onPick = { spec -> vm.updateAccount { it.copy(iconBackground = spec) } })
         },
-    ) + Wallpapers.ALL.map { wp ->
-        // ---- Fundo: os desenhos da app, as imagens da box, o intervalo e as fotos do dia ----
-        choice(wp.id, wallpaper, wp::name,
-            selected = { it.account.wallpaper.type == Wallpaper.TYPE_BUILTIN && Wallpapers.byId(it.account.wallpaper.value).id == wp.id },
-            write = account { a, _ -> a.copy(wallpaper = Wallpaper(Wallpaper.TYPE_BUILTIN, wp.id)) },
+
+        // ---- Fundo: fotos do dia, as fotos e os vídeos da app, as imagens da box, e como fica por trás ----
+        section(wallpaper, "photos_of_the_day", Strings::photosOfTheDay),
+        choice("wikimedia", wallpaper, { WIKIMEDIA_NAME }, hint = Strings::wikimediaHint,
+            selected = { it.account.wallpaper.type == Wallpaper.TYPE_WIKIMEDIA },
+            write = account { a, _ -> a.copy(wallpaper = Wallpaper(Wallpaper.TYPE_WIKIMEDIA, WikimediaFeed.ID)) }),
+        choice("nasa", wallpaper, { NASA_NAME }, hint = Strings::nasaHint,
+            selected = { it.account.wallpaper.type == Wallpaper.TYPE_NASA },
+            write = account { a, _ -> a.copy(wallpaper = Wallpaper(Wallpaper.TYPE_NASA, ApodFeed.ID)) }),
+        // Os fundos dos filmes mais vistos da semana (TMDB), com a chave do próprio utilizador: sem ela, abre a página da chave.
+        custom("tmdb_movies", wallpaper) { modifier ->
+            val on = account.wallpaper.type == Wallpaper.TYPE_TMDB
+            val hasKey = account.tmdbKey != null
+            GlassRow(
+                title = s.moviesThisWeek,
+                subtitle = if (hasKey) s.moviesThisWeekHint else s.tmdbNeedsKey,
+                onClick = { if (hasKey) vm.setWallpaper(Wallpaper(Wallpaper.TYPE_TMDB, TmdbFeed.ID)) else onPage(Page.TmdbKey) },
+                trailing = { if (on) CheckMark() else if (!hasKey) Chevron() },
+                modifier = modifier,
+            )
+        },
+        custom("tmdb_key", wallpaper, visible = { it.account.tmdbKey != null }) { modifier ->
+            GlassRow(
+                title = s.tmdbKey,
+                subtitle = account.tmdbKey?.hint.orEmpty(),
+                onClick = { onPage(Page.TmdbKey) },
+                trailing = { Chevron() },
+                modifier = modifier,
+            )
+        },
+        // 12 fotos em domínio público ou CC0 (do Wikimedia Commons), que vão trocando.
+        choice("free_photos", wallpaper, Strings::builtinPhotos, hint = Strings::builtinPhotosHint,
+            selected = { it.account.wallpaper.type == Wallpaper.TYPE_FREE },
+            write = account { a, _ -> a.copy(wallpaper = Wallpaper.FREE) }),
+        // OK passa à seguinte: qualquer → Full HD → 2K → 4K → qualquer.
+        cycle("photo_min_width", wallpaper, Strings::minWidth, options = { AccountSettings.PHOTO_MIN_WIDTHS },
+            visible = { it.account.wallpaper.type == Wallpaper.TYPE_WIKIMEDIA || it.account.wallpaper.type == Wallpaper.TYPE_NASA },
+            read = { it.account.photoMinWidth }, label = ::resolutionName,
+            write = account { a, px -> a.copy(photoMinWidth = px) }),
+        // ---- Vídeo: em ciclo, sem som; descarrega-se ao ser escolhido ----
+        section(wallpaper, "video", Strings::videoSection),
+    ) + VideoWallpapers.ALL.map { video ->
+        choice("video_${video.id}", wallpaper, video.title, hint = { "${video.author} · ${video.license}" },
+            selected = { it.account.wallpaper.isVideo && it.account.wallpaper.value == video.id },
+            write = account { a, _ -> a.copy(wallpaper = Wallpaper(Wallpaper.TYPE_VIDEO, video.id)) },
             leading = {
-                Box(
-                    Modifier
+                AsyncImage(
+                    VideoWallpapers.posterUrl(video, 330),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
                         .size(64.dp, 36.dp)
                         .clip(GoatShapes.Small)
-                        .border(1.dp, Color.White.copy(alpha = 0.2f), GoatShapes.Small)
-                        .drawWithCache { onDrawBehind { wp.draw(this) } },
+                        .background(Color.White.copy(alpha = 0.1f))
+                        .border(1.dp, Color.White.copy(alpha = 0.2f), GoatShapes.Small),
                 )
             })
     } + listOf(
-        // Uma imagem da box (copiada para a app), uma pasta inteira, ou do gestor de ficheiros do sistema.
+        custom("box_video", wallpaper) { modifier ->
+            val current = account.wallpaper
+            val isFile = current.isVideo && VideoWallpapers.isFile(current.value)
+            GlassRow(
+                title = s.boxVideo,
+                subtitle = if (isFile) wallpaperName(current, s) else s.boxVideoHint,
+                leading = { Icon(GoatIcons.Folder, null, Modifier.size(20.dp)) },
+                onClick = { onPage(Page.WallpaperVideoFiles) },
+                trailing = { if (isFile) CheckMark() else Chevron() },
+                modifier = modifier,
+            )
+        },
+        custom("video_link", wallpaper) { modifier ->
+            val current = account.wallpaper
+            val isLink = current.isVideo && VideoWallpapers.isLink(current.value)
+            GlassRow(
+                title = s.videoLink,
+                subtitle = if (isLink) wallpaperName(current, s) else s.videoLinkHint,
+                leading = { Icon(GoatIcons.Link, null, Modifier.size(20.dp)) },
+                onClick = { onPage(Page.WallpaperVideoLink) },
+                trailing = { if (isLink) CheckMark() else Chevron() },
+                modifier = modifier,
+            )
+        },
+        toggle("video_pause_browse", wallpaper, Strings::videoPauseBrowse, hint = Strings::videoPauseBrowseHint,
+            visible = { it.account.wallpaper.isVideo }, read = { it.account.videoPauseBrowse },
+            write = account { a, on -> a.copy(videoPauseBrowse = on) }),
+        toggle("video_home_only", wallpaper, Strings::videoHomeOnly, hint = Strings::videoHomeOnlyHint,
+            visible = { it.account.wallpaper.isVideo }, read = { it.account.videoHomeOnly },
+            write = account { a, on -> a.copy(videoHomeOnly = on) }),
+        // ---- As imagens da box: uma imagem (copiada para a app), uma pasta inteira, ou do gestor de ficheiros ----
+        section(wallpaper, "your_images", Strings::yourImages),
         custom("box_images", wallpaper) { modifier ->
             val current = account.wallpaper
             val isImage = current.type == Wallpaper.TYPE_FILE || current.type == Wallpaper.TYPE_URL || current.type == Wallpaper.TYPE_FOLDER
@@ -400,26 +507,23 @@ internal object SettingsCatalog {
                 )
             }
         },
-        // De quanto em quanto tempo muda a foto (fotos do dia e pasta). OK passa ao seguinte: 5 min → … → um dia → 5 min.
+        // ---- Legibilidade: escurecer e desfocar o fundo, para o texto e os cartões se lerem melhor ----
+        section(wallpaper, "legibility", Strings::legibility),
+        cycle("wallpaper_dim", wallpaper, Strings::wallpaperDim, options = { AccountSettings.DIM_LEVELS.toList() },
+            read = { it.account.wallpaperDim }, label = ::dimName,
+            write = account { a, level -> a.copy(wallpaperDim = level) }),
+        toggle("wallpaper_blur", wallpaper, Strings::wallpaperBlur, hint = Strings::wallpaperBlurHint,
+            read = { it.account.wallpaperBlur }, write = account { a, on -> a.copy(wallpaperBlur = on) }),
+        // De quanto em quanto tempo muda a foto (fotos do dia, as da app e pasta). OK passa ao seguinte: 5 min → … → um dia.
         cycle("wallpaper_minutes", wallpaper, Strings::rotateEvery, options = { AccountSettings.WALLPAPER_MINUTES },
+            visible = { !it.account.wallpaper.isVideo && it.account.wallpaper.type != Wallpaper.TYPE_FILE && it.account.wallpaper.type != Wallpaper.TYPE_URL },
             read = { it.account.wallpaperMinutes }, label = { min, s -> s.rotateInterval(min) },
             write = account { a, min -> a.copy(wallpaperMinutes = min) }),
-        // Fotos do dia, sem conta nem chave: a imagem do dia do Wikimedia Commons e a da NASA. A resolução mínima
-        // vale para as duas.
-        section(wallpaper, "photos_of_the_day", Strings::photosOfTheDay),
-        choice("wikimedia", wallpaper, { WIKIMEDIA_NAME }, hint = Strings::wikimediaHint,
-            selected = { it.account.wallpaper.type == Wallpaper.TYPE_WIKIMEDIA },
-            write = account { a, _ -> a.copy(wallpaper = Wallpaper(Wallpaper.TYPE_WIKIMEDIA, WikimediaFeed.ID)) }),
-        choice("nasa", wallpaper, { NASA_NAME }, hint = Strings::nasaHint,
-            selected = { it.account.wallpaper.type == Wallpaper.TYPE_NASA },
-            write = account { a, _ -> a.copy(wallpaper = Wallpaper(Wallpaper.TYPE_NASA, ApodFeed.ID)) }),
-        // OK passa à seguinte: qualquer → Full HD → 2K → 4K → qualquer.
-        cycle("photo_min_width", wallpaper, Strings::minWidth, options = { AccountSettings.PHOTO_MIN_WIDTHS },
-            read = { it.account.photoMinWidth }, label = ::resolutionName,
-            write = account { a, px -> a.copy(photoMinWidth = px) }),
 
         // ---- Apps: as escondidas e "Manter como ecrã inicial" ----
         nav("hidden_apps", apps, Strings::hiddenApps, Page.HiddenApps, subtitle = { s.hiddenCount(device.hidden.size) }),
+        toggle("other_apps", apps, Strings::otherApps, hint = Strings::otherAppsHint,
+            read = { it.device.otherApps }, write = device { d, on -> d.copy(otherApps = on) }),
         // Liga-se nas definições de Acessibilidade do Android (uma app não o pode ligar sozinha).
         custom("home_guard", apps) { modifier ->
             val guard = rememberGuardEnabled()
@@ -444,7 +548,14 @@ internal object SettingsCatalog {
         // As fotos (o fundo com as horas) ou o relógio a ressaltar; vale também para o protetor de ecrã.
         cycle("ambient_style", ambient, Strings::ambientStyle, options = { AccountSettings.AMBIENT_STYLES },
             read = { it.account.ambientStyle },
-            label = { style, s -> if (style == AccountSettings.AMBIENT_BOUNCE) s.ambientBounce else s.ambientPhotos },
+            label = { style, s ->
+                when (style) {
+                    AccountSettings.AMBIENT_BOUNCE -> s.ambientBounce
+                    AccountSettings.AMBIENT_CLOCK -> s.ambientClock
+                    AccountSettings.AMBIENT_WEATHER -> s.ambientWeather
+                    else -> s.ambientPhotos
+                }
+            },
             write = account { a, style -> a.copy(ambientStyle = style) }),
         nav("screensaver", ambient, Strings::screensaver, subtitle = { s.screensaverHint },
             action = { SystemIntents.openScreensaverSettings(context) }),

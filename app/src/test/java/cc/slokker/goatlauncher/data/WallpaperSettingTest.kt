@@ -80,7 +80,9 @@ class WallpaperSettingTest {
 
     @Test
     fun otherChoicesAreKept() {
-        assertEquals(Wallpaper(Wallpaper.TYPE_BUILTIN, "aurora"), read("""{"wallpaper": {"type": "builtin", "value": "aurora"}}""").wallpaper)
+        // Os desenhos da app já não existem: quem tinha um fica com as fotos livres da app.
+        assertEquals(Wallpaper.FREE, read("""{"wallpaper": {"type": "builtin", "value": "aurora"}}""").wallpaper)
+        assertEquals(Wallpaper(Wallpaper.TYPE_VIDEO, "aurora"), read("""{"wallpaper": {"type": "video", "value": "aurora"}}""").wallpaper)
         assertEquals(Wallpaper(Wallpaper.TYPE_FOLDER, "/storage/x"), read("""{"wallpaper": {"type": "folder", "value": "/storage/x"}}""").wallpaper)
     }
 }

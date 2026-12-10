@@ -22,6 +22,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -53,6 +54,7 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import cc.slokker.goatlauncher.data.ImageImport
+import cc.slokker.goatlauncher.data.VideoWallpapers
 import cc.slokker.goatlauncher.ui.LocalStrings
 import cc.slokker.goatlauncher.ui.theme.GoatColors
 import cc.slokker.goatlauncher.ui.theme.GoatShapes
@@ -67,11 +69,22 @@ fun parentFolder(dir: File): File? = if (ImageImport.isRoot(dir)) null else dir.
  * A pasta atual fica com quem chama (Voltar sobe uma pasta: ver [parentFolder]).
  */
 @Composable
-fun ImageBrowser(dir: File?, onDir: (File?) -> Unit, onPick: (File) -> Unit, first: FocusRequester, onPickFolder: ((File) -> Unit)? = null) {
+fun ImageBrowser(
+    dir: File?,
+    onDir: (File?) -> Unit,
+    onPick: (File) -> Unit,
+    first: FocusRequester,
+    onPickFolder: ((File) -> Unit)? = null,
+    videos: Boolean = false,
+) {
     val requested = dir
     val s = LocalStrings.current
     val context = LocalContext.current
-    val permission = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_IMAGES else Manifest.permission.READ_EXTERNAL_STORAGE
+    val permission = when {
+        Build.VERSION.SDK_INT < 33 -> Manifest.permission.READ_EXTERNAL_STORAGE
+        videos -> Manifest.permission.READ_MEDIA_VIDEO
+        else -> Manifest.permission.READ_MEDIA_IMAGES
+    }
     var granted by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED) }
     val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
     LaunchedEffect(Unit) { if (!granted) request.launch(permission) }
@@ -90,14 +103,14 @@ fun ImageBrowser(dir: File?, onDir: (File?) -> Unit, onPick: (File) -> Unit, fir
     // lista ficava vazia enquanto carregava: a linha com foco desaparecia, o foco caía na primeira categoria das
     // Definições e o painel ia atrás dela (saía das imagens a meio de entrar numa pasta).
     var shown by remember { mutableStateOf<Pair<File?, List<File>>?>(null) }
-    LaunchedEffect(requested) { shown = requested to (if (requested == null) ImageImport.roots() else ImageImport.list(requested)) }
+    LaunchedEffect(requested) { shown = requested to (if (requested == null) ImageImport.roots() else ImageImport.list(requested, if (videos) VideoWallpapers.EXTENSIONS else ImageImport.EXTENSIONS)) }
     LaunchedEffect(shown) { if (shown != null) first.focusSoon() }
     val dir = shown?.first
     val entries = shown?.second
 
     Column {
         Text(
-            dir?.path ?: s.boxImagesHint,
+            dir?.path ?: (if (videos) s.boxVideoHint else s.boxImagesHint),
             style = MaterialTheme.typography.bodySmall,
             color = GoatColors.TextFaint,
             maxLines = 1,
@@ -120,7 +133,7 @@ fun ImageBrowser(dir: File?, onDir: (File?) -> Unit, onPick: (File) -> Unit, fir
             }
             // Uma pasta com imagens pode ser o fundo inteira (uma imagem de cada vez, a mudar).
             val images = list.count { it.isFile }
-            if (dir != null && onPickFolder != null && images > 0) {
+            if (dir != null && onPickFolder != null && !videos && images > 0) {
                 item(key = "folder") {
                     GlassRow(
                         title = s.useFolder(images),
@@ -144,6 +157,12 @@ fun ImageBrowser(dir: File?, onDir: (File?) -> Unit, onPick: (File) -> Unit, fir
                         leading = { Icon(GoatIcons.Folder, null, Modifier.size(20.dp)) },
                         onClick = { onDir(f) },
                     )
+                    videos -> GlassRow(
+                        title = f.name,
+                        subtitle = "${f.length() / 1_048_576} MB",
+                        leading = { Icon(GoatIcons.Play, null, Modifier.size(20.dp)) },
+                        onClick = { onPick(f) },
+                    )
                     else -> GlassRow(
                         title = f.name,
                         leading = {
@@ -160,7 +179,7 @@ fun ImageBrowser(dir: File?, onDir: (File?) -> Unit, onPick: (File) -> Unit, fir
                 }
             }
             if (dir != null && list.isEmpty()) {
-                item { Text(s.noImages, color = GoatColors.TextFaint, modifier = Modifier.padding(12.dp)) }
+                item { Text(if (videos) s.noVideos else s.noImages, color = GoatColors.TextFaint, modifier = Modifier.padding(12.dp)) }
             }
         }
     }
@@ -176,6 +195,8 @@ fun TvTextField(
     onDone: (() -> Unit)? = null,
     // ← no início do texto fica no campo (numa subpágina onde ← faz de Voltar, não se sai dela a escrever).
     keepLeft: Boolean = false,
+    // Um endereço web: teclado com / e .com, sem correção automática.
+    url: Boolean = false,
 ) {
     val focusManager = LocalFocusManager.current
     BasicTextField(
@@ -184,7 +205,11 @@ fun TvTextField(
         singleLine = true,
         textStyle = MaterialTheme.typography.bodyLarge.copy(color = GoatColors.Text),
         cursorBrush = SolidColor(GoatColors.Sky),
-        keyboardOptions = KeyboardOptions(imeAction = if (onDone != null) ImeAction.Done else ImeAction.Default),
+        keyboardOptions = KeyboardOptions(
+            keyboardType = if (url) KeyboardType.Uri else KeyboardType.Text,
+            autoCorrectEnabled = !url,
+            imeAction = if (onDone != null) ImeAction.Done else ImeAction.Default,
+        ),
         keyboardActions = KeyboardActions(onDone = { onDone?.invoke() }),
         modifier = modifier
             .onPreviewKeyEvent { e ->

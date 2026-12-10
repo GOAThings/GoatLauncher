@@ -5,6 +5,7 @@ import android.os.PowerManager
 import cc.slokker.goatlauncher.data.AppCatalog
 import cc.slokker.goatlauncher.data.AppIndex
 import cc.slokker.goatlauncher.data.ClientInfo
+import cc.slokker.goatlauncher.data.VideoCache
 import cc.slokker.goatlauncher.data.CustomIcons
 import cc.slokker.goatlauncher.data.DataStoreSettingsDisk
 import cc.slokker.goatlauncher.data.LiveSync
@@ -27,6 +28,9 @@ import com.google.gson.Gson
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
@@ -95,7 +99,7 @@ class AppContainer(context: Context) {
     val parental = ParentalGate(settings, screenTime::timeUp)
     val pinAttempts = PinAttemptStore(context)
     /** As apps instaladas, para o ecrã, o GoatRemote e o site (ver [start]). */
-    val catalog = AppCatalog(context.applicationContext, scope)
+    val catalog = AppCatalog(context.applicationContext, scope) { settings.device.value.otherApps }
     /** As apps desta TV para o site da conta. */
     val appIndex = AppIndex(context, backend, settings.session, catalog, onUnauthorized = settings::rejected)
     val icons = CustomIcons(context)
@@ -127,7 +131,8 @@ class AppContainer(context: Context) {
         }
     }
 
-    val wallpapers = OnlineWallpapers(context, plainHttp, ClientInfo.current.publicUserAgent)
+    val wallpapers = OnlineWallpapers(context, plainHttp, ClientInfo.current.publicUserAgent, tmdbKey = { settings.account.value.tmdbKey?.value })
+    val videos = VideoCache(context, plainHttp, ClientInfo.current.publicUserAgent)
 
     /**
      * O que vive com o processo, com ou sem ecrã (chamado pelo LauncherApp): as mudanças nas apps instaladas, o índice
@@ -136,6 +141,8 @@ class AppContainer(context: Context) {
     fun start() {
         catalog.start()
         scope.launch { catalog.loads.collect { appIndex.upload(it) } }
+        // "Mostrar outras apps" (Definições → Apps): a lista volta a ler-se com ou sem elas.
+        scope.launch { settings.device.map { it.otherApps }.distinctUntilChanged().drop(1).collect { catalog.settingChanged() } }
         phoneApps.start()
         liveSync.start()
     }

@@ -68,6 +68,7 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import cc.slokker.goatlauncher.ui.LocalStrings
 import cc.slokker.goatlauncher.ui.theme.GoatColors
+import cc.slokker.goatlauncher.ui.home.LocalAccent
 import cc.slokker.goatlauncher.ui.theme.GoatShapes
 import kotlin.math.roundToInt
 
@@ -308,10 +309,10 @@ fun Toggle(checked: Boolean, modifier: Modifier = Modifier) {
             .size(width = 40.dp, height = 22.dp)
             .clip(CircleShape)
             // Desligado: a cor do texto da linha, translúcida (escura na linha com foco, que é branca).
-            .background(if (checked) GoatColors.Accent else SolidColor(LocalContentColor.current.copy(alpha = 0.25f))),
+            .background(if (checked) LocalAccent.current.brush else SolidColor(LocalContentColor.current.copy(alpha = 0.25f))),
         contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart,
     ) {
-        Box(Modifier.padding(3.dp).size(16.dp).clip(CircleShape).background(Color.White))
+        Box(Modifier.padding(3.dp).size(16.dp).clip(CircleShape).background(if (checked) LocalAccent.current.on else Color.White))
     }
 }
 

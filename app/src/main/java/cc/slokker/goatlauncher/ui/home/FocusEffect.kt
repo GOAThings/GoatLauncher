@@ -46,9 +46,11 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import cc.slokker.goatlauncher.data.AccountSettings
@@ -96,6 +98,60 @@ fun parseColor(spec: String): Color? =
 fun colorSpec(color: Color?): String =
     color?.let { "#%06X".format(it.toArgb() and 0xFFFFFF) } ?: AccountSettings.COLOR_AUTO
 
+/** O canto dos cartões das apps (Definições → Aparência → Cantos): o efeito de foco segue-o. */
+val LocalTileCorner = staticCompositionLocalOf { ControlRadius }
+
+fun tileCorner(spec: String): Dp = when (spec) {
+    AccountSettings.CORNERS_SQUARE -> 2.dp
+    AccountSettings.CORNERS_ROUND -> 16.dp
+    else -> ControlRadius
+}
+
+/**
+ * A cor de destaque da interface (interruptores ligados, o separador aberto, as barras de progresso): a cor do foco
+ * escolhida; na automática, a do fundo ([fromWallpaper]) ou, num fundo sem cor, o gradiente GOAT de sempre.
+ */
+@Immutable
+data class Accent(val color: Color?) {
+    val brush: Brush get() = color?.let { SolidColor(it) } ?: GoatColors.Accent
+
+    /** Para o que só pode ter uma cor (as barras de progresso). */
+    val solid: Color get() = color ?: GoatColors.FocusRing
+
+    /** O que se desenha por cima da cor (a bolinha do interruptor): escuro numa cor clara, para se ver. */
+    val on: Color get() = if (color != null && color.luminance() > 0.6f) Color.Black else Color.White
+}
+
+val LocalAccent = staticCompositionLocalOf { Accent(null) }
+
+fun accentOf(spec: String, fromWallpaper: Color? = null): Accent = Accent(parseColor(spec) ?: fromWallpaper)
+
+/**
+ * Uma cor viva tirada de uma imagem (a miniatura do fundo): a média das cores, pesada pela saturação, e depois
+ * clareada e avivada para se ver sobre o escuro. null se a imagem não tem cor (cinzentos, preto e branco).
+ */
+fun vividColor(pixels: IntArray): Color? {
+    var r = 0.0
+    var g = 0.0
+    var b = 0.0
+    var weight = 0.0
+    val hsv = FloatArray(3)
+    for (p in pixels) {
+        android.graphics.Color.colorToHSV(p, hsv)
+        val w = (hsv[1] * hsv[2]).toDouble().let { it * it }
+        r += (p shr 16 and 0xFF) * w
+        g += (p shr 8 and 0xFF) * w
+        b += (p and 0xFF) * w
+        weight += w
+    }
+    if (weight < pixels.size * 0.01) return null
+    android.graphics.Color.RGBToHSV((r / weight).toInt(), (g / weight).toInt(), (b / weight).toInt(), hsv)
+    if (hsv[1] < 0.15f) return null
+    hsv[1] = hsv[1].coerceIn(0.45f, 0.75f)
+    hsv[2] = 0.95f
+    return Color(android.graphics.Color.HSVToColor(hsv))
+}
+
 /** Quanto o cartão com foco cresce. */
 const val FocusScale = 1.1f
 
@@ -137,7 +193,7 @@ fun Modifier.focusEffect(
     focused: Boolean,
     appColor: Color,
     moving: Boolean = false,
-    corner: Dp = ControlRadius,
+    corner: Dp = LocalTileCorner.current,
     style: FocusStyle = LocalFocusStyle.current,
 ): Modifier {
     val shown by animateFloatAsState(if (focused) 1f else 0f, FocusSpring, label = "focus")

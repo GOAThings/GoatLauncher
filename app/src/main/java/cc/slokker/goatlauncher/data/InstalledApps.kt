@@ -44,17 +44,21 @@ suspend fun List<LauncherApp>.asChosen(
     icons[app.packageName]?.let { load(it) }?.let(named::withBanner) ?: named
 }
 
-/** As apps com entrada no launcher da TV (categoria LEANBACK_LAUNCHER), menos este launcher. */
+/** As apps com entrada no launcher da TV (categoria LEANBACK_LAUNCHER) e, se pedido, as outras; menos este launcher. */
 class InstalledApps(private val context: Context) {
     private val pm = context.packageManager
 
     /** Os banners só se voltam a desenhar quando a app é atualizada (o caminho do APK muda a cada instalação). */
     private val cache = HashMap<String, Pair<String, LauncherApp>>()
 
-    /** Ordenadas pelo nome. */
-    suspend fun load(): List<LauncherApp> = withContext(Dispatchers.IO) {
-        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER)
-        val infos = runCatching { pm.queryIntentActivities(intent, 0) }.getOrElse { emptyList() }
+    /**
+     * Ordenadas pelo nome (as de TV antes das outras). Com [includeOther], também as que só têm entrada de telemóvel (CATEGORY_LAUNCHER, ex.:
+     * instaladas de um APK): sem banner, o cartão mostra o ícone. Uma app com as duas conta como de TV.
+     */
+    suspend fun load(includeOther: Boolean = false): List<LauncherApp> = withContext(Dispatchers.IO) {
+        val tv = query(Intent.CATEGORY_LEANBACK_LAUNCHER)
+        val tvPackages = tv.mapTo(HashSet()) { it.activityInfo.packageName }
+        val infos = tv + if (includeOther) query(Intent.CATEGORY_LAUNCHER) else emptyList()
         synchronized(cache) {
             val apps = infos
                 .distinctBy { it.activityInfo.packageName }
@@ -69,9 +73,14 @@ class InstalledApps(private val context: Context) {
                             ?.also { cache[pkg] = stamp to it }
                 }
             cache.keys.retainAll(apps.map { it.packageName }.toSet())
-            apps.sortedBy { it.label.lowercase() }
+            // As de TV primeiro: as que ainda não têm lugar na fila vão para o fim por esta ordem, e uma app de
+            // telemóvel nunca tira o lugar a uma de TV nos favoritos de uma TV nova.
+            apps.sortedWith(compareBy({ it.packageName !in tvPackages }, { it.label.lowercase() }))
         }
     }
+
+    private fun query(category: String): List<ResolveInfo> =
+        runCatching { pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(category), 0) }.getOrElse { emptyList() }
 
     private fun build(info: ResolveInfo): LauncherApp {
         val activity = info.activityInfo

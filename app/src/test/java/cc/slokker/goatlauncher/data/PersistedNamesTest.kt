@@ -42,13 +42,13 @@ class PersistedNamesTest {
             with(YouTubeSource.Prefs) { listOf(FILE, REFRESH, ACCESS, ACCESS_UNTIL, CLIENT_ID, CLIENT_SECRET, CLIENT_AT, CLIENT_VERSION, DEVICE_ID) },
         )
         assertEquals(
-            listOf("weather", "temp", "code", "day", "lat", "lon", "city", "loc_at"),
-            with(WeatherSource.Prefs) { listOf(FILE, TEMP, CODE, DAY, LAT, LON, CITY, LOC_AT) },
+            listOf("weather", "temp", "code", "day", "lat", "lon", "city", "loc_at", "forecast"),
+            with(WeatherSource.Prefs) { listOf(FILE, TEMP, CODE, DAY, LAT, LON, CITY, LOC_AT, FORECAST) },
         )
         // As fotos do fundo: um ficheiro por fonte, chaves "<id>.<chave>" (o id é "potd" ou "apod").
         assertEquals(
-            listOf("wikimedia_wallpapers", "nasa_wallpapers", "reddit_wallpapers"),
-            listOf(OnlineWallpapers.WIKIMEDIA_PREFS, OnlineWallpapers.NASA_PREFS, OnlineWallpapers.OLD_REDDIT_PREFS),
+            listOf("wikimedia_wallpapers", "nasa_wallpapers", "free_wallpapers", "tmdb_wallpapers", "reddit_wallpapers"),
+            listOf(OnlineWallpapers.WIKIMEDIA_PREFS, OnlineWallpapers.NASA_PREFS, OnlineWallpapers.FREE_PREFS, OnlineWallpapers.TMDB_PREFS, OnlineWallpapers.OLD_REDDIT_PREFS),
         )
         assertEquals(
             listOf("shown_url", "shown_at", "list", "fetched_at"),

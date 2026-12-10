@@ -5,6 +5,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
@@ -42,6 +43,8 @@ internal fun TabCrossfade(
     modifier: Modifier = Modifier,
     onFadeStart: (Screen) -> Unit = {},
     /** Os separadores a construir antes da primeira visita (ver [BuildThenFade]). */
+    /** Onde começa, em cada separador, a parte que recebe o foco (ver [BuildThenFade]). */
+    contentTop: (Screen) -> Dp = { 0.dp },
     prebuild: List<Screen> = emptyList(),
     canPrebuild: () -> Boolean = { true },
     content: @Composable (Screen) -> Unit,
@@ -56,6 +59,7 @@ internal fun TabCrossfade(
     // Início, Apps e Definições ficam construídos depois da primeira visita: trocar é só o fade (na SHIELD construir
     // um separador levava 40–100 ms num frame).
     keepAlive = 2,
+    contentTop = contentTop,
     prebuild = prebuild,
     canPrebuild = canPrebuild,
     content = content,
@@ -96,6 +100,11 @@ internal fun <T> BuildThenFade(
     slideInFraction: Float = 0f,
     /** O que sai vai-se deslocando até esta fração da largura dele, ao ritmo do fade de saída. */
     slideOutFraction: Float = 0f,
+    /**
+     * Onde começa a parte do conteúdo que recebe o foco (e onde o conteúdo começa); por cima fica só a camada (ex.: as
+     * Definições desenham-se também atrás da barra de cima, os outros separadores começam por baixo dela).
+     */
+    contentTop: (T) -> Dp = { 0.dp },
     content: @Composable (T) -> Unit,
 ) {
     val slides = slide != 0.dp || slideInFraction != 0f
@@ -189,17 +198,31 @@ internal fun <T> BuildThenFade(
                                 slot.warming -> WARM_ALPHA
                                 else -> 0f
                             }
+                            // Os guardados ficam também longe do ecrã: a procura do foco (↑ ↓ ‹ ›) compara os
+                            // separadores pela posição e, com o mesmo tamanho, ganhava o primeiro da lista (um
+                            // guardado), que recusa o foco: a tecla não fazia nada.
+                            val parked = !isCurrent && !isLeaving && !slot.warming
                             translationX = when {
                                 isCurrent -> (1f - inPlace.value) * (slidePx + slideInFraction * size.width)
                                 isLeaving -> (1f - outAlpha.value) * slideOutFraction * size.width
+                                parked -> -PARKED_SCREENS * size.width
                                 else -> 0f
                             }
-                        }
-                        // Só o atual recebe o foco (senão ele saltava para o que sai e perdia-se no fim do fade).
-                        .focusProperties { onEnter = { if (!isCurrent) cancelFocusChange() } }
-                        .focusGroup(),
+                            translationY = if (parked) PARKED_SCREENS * size.height else 0f
+                        },
                 ) {
-                    CompositionLocalProvider(LocalFadeSlotActive provides (isCurrent && parentActive)) { content(shown) }
+                    // A camada tem a caixa toda (o fade não corta nada); o foco só o que fica abaixo de [contentTop].
+                    // Uma caixa de foco que começa à altura da barra de cima não está "abaixo" dela: o ↓ dos
+                    // separadores não encontrava nada.
+                    Box(
+                        Modifier
+                            .padding(top = contentTop(slot.value))
+                            // Só o atual recebe o foco (senão ele saltava para o que sai e perdia-se no fim do fade).
+                            .focusProperties { onEnter = { if (!isCurrent) cancelFocusChange() } }
+                            .focusGroup(),
+                    ) {
+                        CompositionLocalProvider(LocalFadeSlotActive provides (isCurrent && parentActive)) { content(shown) }
+                    }
                 }
             }
         }
@@ -220,6 +243,9 @@ private class Slot<T>(val value: T) {
 
 /** Quase transparente (1/255): a GPU desenha (compila os shaders), o olho não vê. */
 private const val WARM_ALPHA = 1f / 255f
+
+/** A que distância (em ecrãs, para baixo e para a esquerda) ficam os guardados: nunca o mais perto numa procura do foco. */
+private const val PARKED_SCREENS = 4f
 private const val WARM_FRAMES = 3
 
 /** Construir antes: começa este tempo depois de aparecer, espera assim entre tentativas e dá este intervalo entre um e outro. */

@@ -57,7 +57,9 @@ class AllowedValuesTest {
         assertEquals(0, AccountSettings.IDLE_MINUTES.after(15))
         assertEquals(AccountSettings.YT_CONTINUE, AccountSettings.YOUTUBE_FEEDS.after(AccountSettings.YT_BOTH))
         assertEquals(AccountSettings.YT_BOTH, AccountSettings.YOUTUBE_FEEDS.after(AccountSettings.YT_RECOMMENDED))
-        assertEquals(AccountSettings.AMBIENT_BOUNCE, AccountSettings.AMBIENT_STYLES.after(AccountSettings.AMBIENT_PHOTOS))
+        assertEquals(AccountSettings.AMBIENT_CLOCK, AccountSettings.AMBIENT_STYLES.after(AccountSettings.AMBIENT_PHOTOS))
+        assertEquals(AccountSettings.AMBIENT_WEATHER, AccountSettings.AMBIENT_STYLES.after(AccountSettings.AMBIENT_CLOCK))
+        assertEquals(AccountSettings.AMBIENT_BOUNCE, AccountSettings.AMBIENT_STYLES.after(AccountSettings.AMBIENT_WEATHER))
         assertEquals(AccountSettings.AMBIENT_PHOTOS, AccountSettings.AMBIENT_STYLES.after(AccountSettings.AMBIENT_BOUNCE))
     }
 

@@ -39,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import cc.slokker.goatlauncher.data.AccountSettings
 import cc.slokker.goatlauncher.data.NetworkKind
 import androidx.compose.ui.focus.onFocusChanged
 import cc.slokker.goatlauncher.data.WeatherNow
@@ -91,6 +92,10 @@ internal fun TopBar(
     showGreeting: Boolean,
     weather: WeatherNow?,
     network: NetworkKind,
+    /** Relógio pequeno, grande (à esquerda) ou com segundos (AccountSettings.CLOCK_*). */
+    clockStyle: String,
+    showNightButton: Boolean,
+    showNetworkButton: Boolean,
     onHome: () -> Unit,
     onApps: () -> Unit,
     onSettings: () -> Unit,
@@ -131,7 +136,11 @@ internal fun TopBar(
                 }
             },
     ) {
-        TopGreeting(showGreeting, weather, Modifier.align(Alignment.CenterStart))
+        if (clockStyle == AccountSettings.CLOCK_LARGE) {
+            TopBigClock(clock24h, showGreeting, weather, Modifier.align(Alignment.CenterStart))
+        } else {
+            TopGreeting(showGreeting, weather, Modifier.align(Alignment.CenterStart))
+        }
         // Barra translúcida, sem contorno; o separador aberto é um botão mais claro lá dentro (cantos como os da GoatTV).
         // Esse destaque é um só e desliza (com mola) para o separador aberto ou com foco; com foco fica branco.
         // Ao subir para os separadores, o foco cai no separador aberto.
@@ -151,7 +160,17 @@ internal fun TopBar(
         val pillWState = animateFloatAsState(bounds[target].second, PillSpring, label = "tabW")
         val pillX by pillXState
         val pillW by pillWState
-        val pillColor by animateColorAsState(if (focusedTab >= 0) Color.White else Color.White.copy(alpha = 0.2f), tween(180), label = "tabColor")
+        // O separador aberto fica na cor de destaque escolhida (na automática sem cor, branco translúcido como sempre).
+        val accent = LocalAccent.current.color
+        val pillColor by animateColorAsState(
+            when {
+                focusedTab >= 0 -> Color.White
+                accent != null -> accent.copy(alpha = 0.45f)
+                else -> Color.White.copy(alpha = 0.2f)
+            },
+            tween(180),
+            label = "tabColor",
+        )
         // Só um separador (Apple TV: não há Apps, e as Definições são o botão da roda): não há barra de separadores.
         if (entries.size > 1) {
         Box(
@@ -260,8 +279,8 @@ internal fun TopBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            // Dia/noite: OK troca entre fundo claro e fundo escurecido (e fotos do tom certo).
-            TopButton(onClick = onNight) {
+            // Dia/noite: OK troca entre fundo claro e fundo escurecido (e fotos do tom certo). Pode-se esconder.
+            if (showNightButton) TopButton(onClick = onNight) {
                 // O sol e a lua trocam a crescer e a aparecer, em vez de saltar.
                 AnimatedContent(
                     targetState = night,
@@ -278,8 +297,8 @@ internal fun TopBar(
                     )
                 }
             }
-            // Estado da rede (Wi-Fi, cabo ou sem rede); OK abre as definições de rede.
-            TopButton(onClick = onNetwork) {
+            // Estado da rede (Wi-Fi, cabo ou sem rede); OK abre as definições de rede. Pode-se esconder.
+            if (showNetworkButton) TopButton(onClick = onNetwork) {
                 Icon(
                     when (network) {
                         NetworkKind.ETHERNET -> GoatIcons.Ethernet
@@ -294,7 +313,7 @@ internal fun TopBar(
             TopButton(onClick = onSettings) {
                 Icon(GoatIcons.Settings, contentDescription = s.settings, modifier = Modifier.size(18.dp))
             }
-            TopClock(clock24h)
+            if (clockStyle != AccountSettings.CLOCK_LARGE) TopClock(clock24h, seconds = clockStyle == AccountSettings.CLOCK_SECONDS)
         }
     }
 }

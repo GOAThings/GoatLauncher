@@ -183,6 +183,8 @@ data class HomeKeyContext(
     /** A mover: a posição da app na lista das apps, e quantas há. */
     val movingIndex: Int = -1,
     val appCount: Int = 0,
+    /** Apps por linha na grelha (Definições → Aparência): ↑ ↓ a mover andam uma linha destas. */
+    val columns: Int = APPS_COLUMNS,
 )
 
 /**
@@ -196,8 +198,8 @@ fun homeKey(key: HomeKey, down: Boolean, up: Boolean, c: HomeKeyContext): HomeAc
             val delta = when (key) {
                 HomeKey.Left -> -1
                 HomeKey.Right -> 1
-                HomeKey.Up -> -APPS_COLUMNS
-                else -> APPS_COLUMNS
+                HomeKey.Up -> -c.columns
+                else -> c.columns
             }
             // Na Apple TV a doca e a grelha de baixo são uma só lista: anda-se por todas.
             val allowed = c.onApps || c.appleTv || (abs(delta) == 1 && c.movingIndex + delta in 0 until minOf(FavoriteCount, c.appCount))
@@ -219,5 +221,5 @@ fun homeKey(key: HomeKey, down: Boolean, up: Boolean, c: HomeKeyContext): HomeAc
     else -> HomeAction.Pass
 }
 
-/** Colunas da grelha do separador Apps (a primeira linha são os favoritos, alinhada com o Início). */
+/** Colunas da grelha do separador Apps por defeito (a primeira linha são os favoritos, alinhada com o Início). */
 const val APPS_COLUMNS = 5

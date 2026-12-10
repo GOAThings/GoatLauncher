@@ -17,6 +17,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.Lifecycle
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import cc.slokker.goatlauncher.ui.home.LocalTileCorner
+import cc.slokker.goatlauncher.ui.home.LocalAccent
+import cc.slokker.goatlauncher.ui.home.tileCorner
+import cc.slokker.goatlauncher.ui.home.accentOf
+import cc.slokker.goatlauncher.ui.home.rememberWallpaperAccent
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.runtime.collectAsState
+import cc.slokker.goatlauncher.data.AccountSettings
 import cc.slokker.goatlauncher.LauncherApp
 import cc.slokker.goatlauncher.ui.activation.ActivationScreen
 import cc.slokker.goatlauncher.ui.home.HomeScreen
@@ -41,14 +52,37 @@ fun LauncherRoot(vm: LauncherViewModel) {
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
     val strings = remember(configuration) { Strings(context) }
-    CompositionLocalProvider(LocalStrings provides strings) {
+    // Tamanho do texto (Definições → Aparência): só as letras crescem, o resto do ecrã fica igual.
+    val density = LocalDensity.current
+    val textScale = AccountSettings.textScale(account.textSize)
+    CompositionLocalProvider(
+        LocalStrings provides strings,
+        LocalDensity provides remember(density, textScale) { Density(density.density, density.fontScale * textScale) },
+        LocalTileCorner provides tileCorner(account.cardCorners),
+        LocalAccent provides accentOf(account.focusColor, rememberWallpaperAccent(account.wallpaper, wallpaperImage)),
+    ) {
         Box(Modifier.fillMaxSize().semanticsOnlyForScreenReaders().background(GoatColors.Background)) {
             // Até ler a cópia local das definições (milissegundos), só o fundo escuro: evita piscar o fundo por defeito.
             if (!ready) return@Box
-            WallpaperView(account.wallpaper, wallpaperImage)
-            // Modo noite: o fundo escurece (a interface por cima fica igual).
+            // O vídeo liberta o descodificador quando o launcher deixa de se ver (ver VideoWallpaper) e só
+            // anda no Início e nas Apps (com "Só no ecrã inicial") e com o comando parado (com "Parar ao navegar").
+            val video by vm.wallpaperVideo.collectAsStateWithLifecycle()
+            val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
+            val browsing by vm.browsing.collectAsStateWithLifecycle()
+            val playing = lifecycleState.isAtLeast(Lifecycle.State.RESUMED) && !browsing &&
+                !(account.videoHomeOnly && screen == Screen.Settings)
+            WallpaperView(
+                account.wallpaper,
+                wallpaperImage,
+                video = video,
+                playing = playing,
+                blur = account.wallpaperBlur,
+            )
+            // Modo noite e "Escurecer o fundo": o fundo escurece (a interface por cima fica igual). Os dois juntam-se.
             val night by vm.night.collectAsStateWithLifecycle()
-            val dim by animateFloatAsState(if (night) NightClock.DIM else 0f, tween(600), label = "night")
+            val nightDim = if (night) NightClock.DIM else 0f
+            val userDim = AccountSettings.dimAlpha(account.wallpaperDim)
+            val dim by animateFloatAsState(1f - (1f - nightDim) * (1f - userDim), tween(600), label = "night")
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = dim }.background(Color.Black))
             // Um só relógio ao minuto para as horas, o "a dar agora" e os cartões (em vez de um por cartão).
             ProvideMinute {

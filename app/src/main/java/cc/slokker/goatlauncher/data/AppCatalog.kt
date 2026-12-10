@@ -32,7 +32,12 @@ import java.io.ByteArrayOutputStream
  * Também guarda o PNG da imagem de cada app ([png]), feito uma vez por versão da app e partilhado pelo GoatRemote e pelo
  * site (antes cada um codificava o seu).
  */
-class AppCatalog(private val context: Context, private val scope: CoroutineScope) {
+class AppCatalog(
+    private val context: Context,
+    private val scope: CoroutineScope,
+    /** Mostrar também as apps sem entrada de TV (DeviceSettings.otherApps); ao mudar, chama-se [settingChanged]. */
+    private val includeOther: () -> Boolean = { false },
+) {
     private val installed = InstalledApps(context)
 
     private val _apps = MutableStateFlow<List<LauncherApp>?>(null)
@@ -83,6 +88,11 @@ class AppCatalog(private val context: Context, private val scope: CoroutineScope
         requests.trySend(Unit)
     }
 
+    /** Mudou o que entra na lista: volta a lê-la, se alguém já a pediu (senão lê-se como deve na primeira vez). */
+    fun settingChanged() {
+        if (wanted) requests.trySend(Unit)
+    }
+
     /** A lista de agora; na primeira vez, espera pela leitura. */
     suspend fun current(): List<LauncherApp> {
         _apps.value?.let { return it }
@@ -91,7 +101,7 @@ class AppCatalog(private val context: Context, private val scope: CoroutineScope
     }
 
     private suspend fun reload() {
-        val list = installed.load()
+        val list = installed.load(includeOther())
         // Os PNG das apps que saíram vão com elas.
         pngs.retain(list.map { it.packageName })
         _apps.value = list

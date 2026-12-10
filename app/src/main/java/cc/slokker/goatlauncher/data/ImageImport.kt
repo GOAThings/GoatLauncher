@@ -14,7 +14,7 @@ import java.io.InputStream
 
 /** Imagens da box: as pastas e discos que se podem percorrer, e a cópia de uma imagem escolhida para a app. */
 object ImageImport {
-    private val EXTENSIONS = setOf("jpg", "jpeg", "png", "webp", "gif", "bmp")
+    val EXTENSIONS = setOf("jpg", "jpeg", "png", "webp", "gif", "bmp")
 
     /** Onde começar: o armazenamento interno e os discos montados em /storage (USB, rede). */
     fun roots(): List<File> {
@@ -26,11 +26,11 @@ object ImageImport {
         return listOf(internal) + others
     }
 
-    /** Subpastas e imagens de [dir] (sem ficheiros escondidos), pastas primeiro. */
-    suspend fun list(dir: File): List<File> = withContext(Dispatchers.IO) {
+    /** Subpastas e imagens (ou outros ficheiros com [extensions]) de [dir] (sem ficheiros escondidos), pastas primeiro. */
+    suspend fun list(dir: File, extensions: Set<String> = EXTENSIONS): List<File> = withContext(Dispatchers.IO) {
         val files = dir.listFiles().orEmpty().filterNot { it.name.startsWith(".") }
         files.filter { it.isDirectory }.sortedBy { it.name.lowercase() } +
-            files.filter { it.isFile && it.extension.lowercase() in EXTENSIONS }.sortedBy { it.name.lowercase() }
+            files.filter { it.isFile && it.extension.lowercase() in extensions }.sortedBy { it.name.lowercase() }
     }
 
     fun isRoot(dir: File) = roots().any { it.path == dir.path }
