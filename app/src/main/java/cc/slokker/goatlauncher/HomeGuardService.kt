@@ -165,7 +165,13 @@ class HomeGuardService : AccessibilityService() {
     }
 
     /** A app anterior: a última que esteve à frente sem ser a de agora (no launcher, a última que esteve aberta). */
-    private fun previousApp(): String? = recentApps.firstOrNull { it != foreground }
+    fun previousApp(): String? = recentApps.firstOrNull { it != foreground }
+
+    /** A app à frente agora (o pacote; o do launcher no ecrã inicial), para o GoatRemote fora de casa. */
+    val currentApp: String? get() = foreground
+
+    /** Põe a TV a dormir, como o botão Dormir (Android 9 ou mais novo). */
+    fun sleep(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN)
 
     /**
      * O tempo de ecrã por dia do controlo parental: a cada [SCREEN_TIME_TICK_MS], com uma app à frente (não o launcher)

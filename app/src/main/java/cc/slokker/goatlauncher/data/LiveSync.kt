@@ -32,6 +32,8 @@ class LiveSync(
     /** A TV está acordada (com o ecrã ligado; o protetor de ecrã conta como acordada). */
     private val awake: () -> Boolean,
     private val capture: suspend () -> ScreenPicture,
+    /** Um pedido do GoatRemote fora de casa (id, nome, argumentos), ver RemoteCommands. */
+    private val command: suspend (String, String, JsonObject?) -> Unit = { _, _, _ -> },
     private val random: () -> Double = { Random.nextDouble() },
 ) {
     private var job: Job? = null
@@ -66,10 +68,20 @@ class LiveSync(
                 LiveWait.Next.CHANGED -> {
                     failures = 0
                     val request = body?.get("screenshot_request")?.takeIf { it.isJsonPrimitive }?.asString
-                    val fresh = request != null && request !in answered
+                    var fresh = request != null && request !in answered
                     if (fresh) {
                         remember(request!!)
                         scope.launch { answer(request) }
+                    }
+                    // Um pedido do GoatRemote (um por resposta; pede-se logo outra vez, pode haver mais).
+                    val remote = body?.get("remote_command")?.takeIf { it.isJsonObject }?.asJsonObject
+                    val remoteId = remote?.get("id")?.takeIf { it.isJsonPrimitive }?.asString
+                    val remoteName = remote?.get("name")?.takeIf { it.isJsonPrimitive }?.asString
+                    if (remoteId != null && remoteName != null && remoteId !in answered) {
+                        remember(remoteId)
+                        fresh = true
+                        val args = remote.get("args")?.takeIf { it.isJsonObject }?.asJsonObject
+                        scope.launch { command(remoteId, remoteName, args) }
                     }
                     val changed = body.long("account_rev") != revs.first || body.long("device_rev") != revs.second
                     if (changed) settings.sync()

@@ -29,8 +29,17 @@
     <!-- Fundo em vídeo a partir de um ficheiro da box. -->
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
 
+    <!-- O GoatTV (mesma assinatura): canais e trocar de canal para o GoatRemote fora de casa (RemoteCommands). Uma
+         permissão por versão do GoatTV (a de cada uma é dela, para poderem estar instaladas lado a lado). -->
+    <uses-permission android:name="cc.slokker.itv.permission.LAUNCHER_BRIDGE" />
+    <uses-permission android:name="cc.slokker.itv.debug.permission.LAUNCHER_BRIDGE" />
+    <uses-permission android:name="cc.slokker.itv.staging.permission.LAUNCHER_BRIDGE" />
+
     <!-- Android 11+: sem isto, o sistema esconde as outras apps instaladas e o TvProvider. -->
     <queries>
+        <provider android:authorities="cc.slokker.itv.launcher" />
+        <provider android:authorities="cc.slokker.itv.debug.launcher" />
+        <provider android:authorities="cc.slokker.itv.staging.launcher" />
         <!-- Os outros launchers (ecrã inicial): ver HomeGuardService. -->
         <intent>
             <action android:name="android.intent.action.MAIN" />

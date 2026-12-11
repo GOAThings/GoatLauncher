@@ -3,6 +3,7 @@ package cc.slokker.goatlauncher.data
 import android.content.Context
 import android.media.AudioManager
 import android.util.Log
+import com.google.gson.JsonObject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -40,6 +41,7 @@ class PhoneApps(
     apps: AppCatalog,
     opener: AppOpener,
     private val scope: CoroutineScope,
+    commands: (suspend (name: String, args: JsonObject?) -> CommandResult)? = null,
     chosen: suspend (List<LauncherApp>) -> List<LauncherApp> = { it },
 ) {
     private val audio = context.getSystemService(AudioManager::class.java)
@@ -54,6 +56,7 @@ class PhoneApps(
         },
         opener = opener,
         pngs = apps.pngs,
+        commands = commands,
     )
 
     /** Só desta porta (mais um para esperar ligações): nunca ocupa os threads do Dispatchers.IO do resto da app. */

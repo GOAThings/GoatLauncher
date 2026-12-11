@@ -87,7 +87,21 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private val _screen = MutableStateFlow<Screen>(Screen.Home)
     val screen: StateFlow<Screen> = _screen.asStateFlow()
 
-    val account: StateFlow<AccountSettings> = settings.account
+    /**
+     * Só na versão de debug, para testar no emulador: a disposição e o estilo do Início sem os guardar (nem passar à
+     * conta e às outras TVs dela). Ver MainActivity (extras debug_layout e debug_style).
+     */
+    private val debugLook = MutableStateFlow<Pair<String, String>?>(null)
+
+    val account: StateFlow<AccountSettings> = if (!BuildConfig.DEBUG) settings.account else {
+        combine(settings.account, debugLook) { a, look -> look?.let { a.copy(layout = it.first, continueStyle = it.second) } ?: a }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, settings.account.value)
+    }
+
+    /** Ver [debugLook]; [layout] null volta às definições guardadas. */
+    fun setDebugLook(layout: String?, style: String?) {
+        if (BuildConfig.DEBUG) debugLook.value = layout?.let { it to (style ?: AccountSettings.STYLE_ROW) }
+    }
     val device: StateFlow<DeviceSettings> = settings.device
     val session: StateFlow<SessionStore.Session?> = settings.session
     val ready: StateFlow<Boolean> = settings.ready

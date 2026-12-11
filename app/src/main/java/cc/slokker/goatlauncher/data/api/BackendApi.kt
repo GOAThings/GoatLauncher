@@ -94,6 +94,17 @@ interface BackendApi {
         @Header("X-Goat-Screenshot") unavailable: String?,
         @Body body: RequestBody,
     ): Response<JsonObject>
+
+    /**
+     * A resposta a um pedido do GoatRemote fora de casa ([request]: o id do `remote_command`, só serve uma vez): JSON até
+     * 256 KB, JPEG até 300 KB, ou o corpo vazio com [failed] (`failed; reason=<a-z0-9_>`). 410: expirou ou já foi usado.
+     */
+    @PUT("api/launcher/command")
+    suspend fun putCommand(
+        @Query("request") request: String,
+        @Header("X-Goat-Command") failed: String?,
+        @Body body: RequestBody,
+    ): Response<JsonObject>
 }
 
 // Todos os campos são anuláveis: o Gson não respeita a nulidade do Kotlin.

@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toArgb
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
+import java.net.URLDecoder
 
 /** Uma resposta da porta [PhoneApps.PORT]: sempre com o tamanho, sem cache e a fechar a ligação. */
 internal class LanReply(val status: String, val type: String, val body: ByteArray) {
@@ -53,6 +54,8 @@ internal class PhoneRoutes(
     private val volume: Volume,
     private val opener: AppOpener,
     internal val pngs: PerAppCache<ImageBitmap, ByteArray>,
+    /** The GoatRemote commands (RemoteCommands.run), the same as away from home; null: no `/command/`. */
+    private val commands: (suspend (name: String, args: JsonObject?) -> CommandResult)? = null,
 ) {
     /**
      * Cada parte como uma função, como no PhoneApiTest: [png] faz a imagem de uma app em PNG, [canOpen] diz se a app tem
@@ -88,6 +91,7 @@ internal class PhoneRoutes(
         Route("/icon/") { _, pkg -> icon(pkg) },
         Route("/volume/") { method, what -> volume(method, what) },
         Route("/open/") { method, pkg -> open(method, pkg) },
+        Route("/command/") { method, rest -> command(method, rest) },
     )
 
     suspend fun reply(request: LanRequest): LanReply {
@@ -126,6 +130,32 @@ internal class PhoneRoutes(
         return LanReply.text("200 OK", "ok")
     }
 
+    /**
+     * `POST /command/<name>?arg=value&…`: a GoatRemote command (see RemoteCommands), the same as away from home. 200
+     * with JSON or a JPEG; 409 with the reason (`[a-z0-9_]`) when it can't be done; 404 for an unknown one.
+     */
+    private suspend fun command(method: String, rest: String): LanReply {
+        val run = commands
+        if (method != "POST" || run == null) return LanReply.text("404 Not Found", "não há")
+        val name = rest.substringBefore('?')
+        if (!COMMAND.matches(name)) return LanReply.text("404 Not Found", "não há")
+        val query = rest.substringAfter('?', "")
+        val args = if (query.isEmpty()) null else JsonObject().apply {
+            for (pair in query.split('&')) {
+                if (pair.isEmpty()) continue
+                val key = runCatching { URLDecoder.decode(pair.substringBefore('='), "UTF-8") }.getOrNull() ?: continue
+                val value = runCatching { URLDecoder.decode(pair.substringAfter('=', ""), "UTF-8") }.getOrNull() ?: continue
+                addProperty(key, value)
+            }
+        }
+        return when (val result = run(name, args)) {
+            is CommandResult.Json -> LanReply.ok("application/json", result.text.toByteArray())
+            is CommandResult.Jpeg -> LanReply.ok("image/jpeg", result.bytes)
+            is CommandResult.Failed ->
+                if (result.reason == "unknown") LanReply.text("404 Not Found", "não há") else LanReply.text("409 Conflict", result.reason)
+        }
+    }
+
     /** `POST /open/<pacote>`: abre-a com o controlo parental; 409 sem o serviço de acessibilidade. */
     private fun open(method: String, pkg: String): LanReply {
         if (method != "POST") return LanReply.text("404 Not Found", "não há")
@@ -147,3 +177,6 @@ internal fun LauncherApp.summary(): JsonObject = JsonObject().apply {
     addProperty("banner", banner != null)
     addProperty("color", String.format("#%06X", color.toArgb() and 0xFFFFFF))
 }
+
+/** A command name in `/command/<name>`. */
+private val COMMAND = Regex("[a-z_]{1,32}")

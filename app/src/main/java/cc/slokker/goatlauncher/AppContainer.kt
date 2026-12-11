@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.PowerManager
 import cc.slokker.goatlauncher.data.AppCatalog
 import cc.slokker.goatlauncher.data.AppIndex
+import cc.slokker.goatlauncher.data.RemoteCommands
 import cc.slokker.goatlauncher.data.ClientInfo
 import cc.slokker.goatlauncher.data.VideoCache
 import cc.slokker.goatlauncher.data.CustomIcons
@@ -17,6 +18,7 @@ import cc.slokker.goatlauncher.data.PinAttemptStore
 import cc.slokker.goatlauncher.data.OnlineWallpapers
 import cc.slokker.goatlauncher.data.SessionStore
 import cc.slokker.goatlauncher.data.SettingsRepository
+import cc.slokker.goatlauncher.data.SleepTimer
 import cc.slokker.goatlauncher.data.Updater
 import cc.slokker.goatlauncher.data.WeatherSource
 import cc.slokker.goatlauncher.data.YouTubeSource
@@ -32,6 +34,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
@@ -92,6 +95,7 @@ class AppContainer(context: Context) {
         scope = scope,
         awake = { context.getSystemService(PowerManager::class.java)?.isInteractive != false },
         capture = { ScreenCapture.take(context.applicationContext) },
+        command = { id, name, args -> remoteCommands.answer(id, name, args) },
     )
     /** Se uma app, as Definições ou o controlo parental pedem o código (sempre com as definições lidas). */
     /** O tempo de ecrã de hoje (só nesta TV), para o limite por dia do controlo parental. */
@@ -100,11 +104,32 @@ class AppContainer(context: Context) {
     val pinAttempts = PinAttemptStore(context)
     /** As apps instaladas, para o ecrã, o GoatRemote e o site (ver [start]). */
     val catalog = AppCatalog(context.applicationContext, scope) { settings.device.value.otherApps }
+    /** Os pedidos do GoatRemote fora de casa (pela conta; ver LiveSync). */
+    private val remoteCommands by lazy {
+        RemoteCommands(
+            context.applicationContext, backend, launchable = { catalog.launchIntent(it) != null },
+            capture = { ScreenCapture.take(context.applicationContext) },
+            watchNext = { watchNext.load().orEmpty().values.flatten().sortedByDescending { it.lastEngagement } },
+            http = plainHttp,
+            device = { settings.device.value },
+            usedMs = screenTime::usedMs,
+            appLocked = { parental.appLocked(it) },
+            sleepTimer = sleepTimer,
+        )
+    }
+    /** GoatRemote's sleep timer (the TV sleeps through the accessibility service). */
+    val sleepTimer = SleepTimer(context.applicationContext, scope, sleep = {
+        val guard = HomeGuardService.instance
+        guard != null && withContext(Dispatchers.Main) { guard.sleep() }
+    })
     /** As apps desta TV para o site da conta. */
     val appIndex = AppIndex(context, backend, settings.session, catalog, onUnauthorized = settings::rejected)
     val icons = CustomIcons(context)
     /** A lista de apps para o GoatRemote (o comando no telemóvel), na rede de casa, com os nomes e ícones escolhidos. */
-    val phoneApps = PhoneApps(context.applicationContext, catalog, AutoStart.opener(context.applicationContext, catalog), scope) { apps ->
+    val phoneApps = PhoneApps(
+        context.applicationContext, catalog, AutoStart.opener(context.applicationContext, catalog), scope,
+        commands = { name, args -> remoteCommands.run(name, args) },
+    ) { apps ->
         val device = settings.device.value
         apps.asChosen(device.names, device.icons, icons::load)
     }
@@ -145,6 +170,7 @@ class AppContainer(context: Context) {
         scope.launch { settings.device.map { it.otherApps }.distinctUntilChanged().drop(1).collect { catalog.settingChanged() } }
         phoneApps.start()
         liveSync.start()
+        sleepTimer.start()
     }
 
     /**

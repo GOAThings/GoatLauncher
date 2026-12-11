@@ -21,6 +21,11 @@ object ParentalLock {
     @Volatile
     private var unlockedUntil = 0L
 
+    /** "Lock the TV now" from GoatRemote: every app asks for the code until it is entered again (see [lockNow]). */
+    @Volatile
+    var lockedNow = false
+        private set
+
     fun encode(pin: String): String {
         val salt = ByteArray(8).also { SecureRandom().nextBytes(it) }.toHex()
         return "$salt:${hash(salt, pin)}"
@@ -34,6 +39,13 @@ object ParentalLock {
     /** O código foi acertado: nos próximos minutos não se pede outra vez. */
     fun grant() {
         unlockedUntil = SystemClock.elapsedRealtime() + GRACE_MS
+        lockedNow = false
+    }
+
+    /** GoatRemote's "Lock the TV now": forgets a recent code and makes every app ask for it (only with a code set). */
+    fun lockNow() {
+        unlockedUntil = 0L
+        lockedNow = true
     }
 
     /** O código foi acertado há pouco (nos últimos [GRACE_MS]). */
@@ -45,7 +57,7 @@ object ParentalLock {
      */
     fun appLocked(device: DeviceSettings, pkg: String, timeUp: Boolean = false): Boolean =
         device.pin != null && !unlocked() && (
-            timeUp || pkg in device.locked && inWindow(device.lockFrom, device.lockTo, Calendar.getInstance().get(Calendar.HOUR_OF_DAY))
+            lockedNow || timeUp || pkg in device.locked && inWindow(device.lockFrom, device.lockTo, Calendar.getInstance().get(Calendar.HOUR_OF_DAY))
             )
 
     /** Já se gastou o tempo de ecrã de hoje ([usedMs])? Sem código ou sem limite, nunca. */

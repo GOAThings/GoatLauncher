@@ -49,6 +49,7 @@ class MainActivity : AppCompatActivity() {
         // mesmo, e pedir o código ou abrir a app outra vez seria um engano.
         if (savedInstanceState == null) {
             if (BuildConfig.DEBUG && intent.getBooleanExtra("demo_watch_next", false)) vm.enableDemoWatchNext()
+            debugLook(intent)
             unlockRequest(intent)
             settingsRequest(intent)
         }
@@ -96,6 +97,14 @@ class MainActivity : AppCompatActivity() {
         if (intent.hasCategory(Intent.CATEGORY_HOME)) vm.onHomePressed()
         unlockRequest(intent)
         settingsRequest(intent)
+        debugLook(intent)
+    }
+
+    /** Só na versão de debug: --es debug_layout appletv --es debug_style shelf (sem guardar; "saved" volta ao guardado). */
+    private fun debugLook(intent: Intent) {
+        if (!BuildConfig.DEBUG) return
+        val layout = intent.getStringExtra("debug_layout") ?: return
+        vm.setDebugLook(layout.takeIf { it != "saved" }, intent.getStringExtra("debug_style"))
     }
 
     /** Um botão do comando pediu as Definições (ver HomeGuardService). Um pedido antigo não conta (como no código). */
