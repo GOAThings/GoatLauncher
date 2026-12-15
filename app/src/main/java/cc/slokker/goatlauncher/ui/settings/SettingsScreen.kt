@@ -47,6 +47,7 @@ import cc.slokker.goatlauncher.data.Wallpaper
 import cc.slokker.goatlauncher.ui.LauncherViewModel
 import cc.slokker.goatlauncher.ui.LocalStrings
 import cc.slokker.goatlauncher.ui.common.GoatIcons
+import cc.slokker.goatlauncher.ui.common.lightGlass
 import cc.slokker.goatlauncher.ui.common.ImageBrowser
 import cc.slokker.goatlauncher.ui.common.LocalSlidingFocus
 import cc.slokker.goatlauncher.ui.common.SlidingFocus
@@ -231,7 +232,7 @@ fun SettingsScreen(
                 Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .background(GoatColors.ControlFill, PaneShape)
+                    .lightGlass(PaneShape)
                     .onFocusChanged { paneFocused = it.hasFocus }
                     // → das categorias entra sempre na primeira linha da página (a procura pelo lado caía a meio).
                     // Se a lista tinha descido (numa visita anterior), a primeira linha já não está composta: a página

@@ -154,3 +154,28 @@ fun rememberWallpaperAccent(wallpaper: Wallpaper, rotating: Any?): Color? {
     }
     return color
 }
+
+/**
+ * A grelha de brilhos (ver measureLuma) de [image] (o que enche o fundo agora: o papel de parede
+ * ou a imagem do destaque), para o véu do vidro. null sem imagem ou enquanto carrega.
+ */
+@Composable
+fun rememberLumaGrid(image: Any?): FloatArray? {
+    val context = LocalContext.current
+    val grid by produceState<FloatArray?>(null, image) {
+        value = image?.let {
+            val request = ImageRequest.Builder(context).data(it).size(LUMA_W, LUMA_H).scale(Scale.FILL).allowHardware(false).build()
+            val loaded = (context.imageLoader.execute(request) as? SuccessResult)?.image?.toBitmap() ?: return@let null
+            withContext(Dispatchers.Default) {
+                val small = Bitmap.createScaledBitmap(loaded, LUMA_W, LUMA_H, true)
+                val pixels = IntArray(LUMA_W * LUMA_H)
+                small.getPixels(pixels, 0, LUMA_W, 0, 0, LUMA_W, LUMA_H)
+                cc.slokker.goatlauncher.ui.common.measureLuma(pixels, LUMA_W, LUMA_H)
+            }
+        }
+    }
+    return grid
+}
+
+private const val LUMA_W = 32
+private const val LUMA_H = 18

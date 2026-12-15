@@ -70,31 +70,163 @@ import cc.slokker.goatlauncher.ui.LocalStrings
 import cc.slokker.goatlauncher.ui.theme.GoatColors
 import cc.slokker.goatlauncher.ui.home.LocalAccent
 import cc.slokker.goatlauncher.ui.theme.GoatShapes
+import android.graphics.Bitmap
+import android.graphics.BlurMaskFilter
+import androidx.compose.ui.graphics.asAndroidPath
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.layer.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
 import kotlin.math.roundToInt
 
 /**
- * Vidro fumado: véu escuro translúcido, reflexo de luz no topo e contorno fino.
- * Sem desfocagem do fundo (o Android só a tem nativa a partir do 12; a SHIELD está no 11).
+ * Vidro limpo (o "Clear" da GoatTV), sem desfocagem: um véu translúcido que se ajusta ao brilho do que está por trás
+ * (ver [GlassScene]), um reflexo de luz no topo, um contorno fino e, nos painéis grandes, uma sombra suave por fora. O
+ * vidro fica numa camada própria, que só se volta a desenhar quando o fundo, a posição ou o tamanho mudam: não copia o
+ * ecrã nem desfoca nada, por isso é leve mesmo nas boxes mais fracas.
  */
-fun Modifier.glass(shape: Shape = GoatShapes.Panel, tint: Color = GoatColors.GlassTint): Modifier = drawWithCache {
-    val outline = shape.createOutline(size, layoutDirection, this)
-    val path = Path().apply { addOutline(outline) }
-    val highlight = Brush.verticalGradient(
-        0f to Color.White.copy(alpha = 0.14f),
-        0.3f to Color.White.copy(alpha = 0.04f),
-        1f to Color.Transparent,
-    )
-    val rim = Brush.verticalGradient(
-        listOf(Color.White.copy(alpha = 0.36f), Color.White.copy(alpha = 0.06f), Color.White.copy(alpha = 0.14f)),
-    )
-    val stroke = Stroke(width = 1.2.dp.toPx())
-    onDrawBehind {
-        clipPath(path) {
-            drawRect(tint)
-            drawRect(highlight)
+fun Modifier.glass(shape: Shape = GoatShapes.Panel, tint: Color = GoatColors.GlassTint): Modifier = composed {
+    clearGlass(LocalGlassScene.current, shape, tint, light = false)
+}
+
+/**
+ * O vidro claro das Definições: o branco translúcido de sempre (14%), um pouco mais claro sobre fundos escuros e, sobre
+ * fundos claros, com um véu escuro por baixo para o texto branco se ler; com a sombra e o contorno do [glass].
+ */
+fun Modifier.lightGlass(shape: Shape): Modifier = composed {
+    clearGlass(LocalGlassScene.current, shape, GoatColors.GlassTint, light = true)
+}
+
+/**
+ * O que está por trás do vidro: o brilho do fundo do ecrã inteiro numa grelha [LUMA_COLS]×[LUMA_ROWS] (do papel de
+ * parede ou da imagem do destaque; ver GlassLumaSource no ecrã inicial). Sem ela, o véu fica no valor de base.
+ */
+@Stable
+class GlassScene {
+    var luma by mutableStateOf<FloatArray?>(null)
+
+    /** O escurecimento por cima do fundo (0–1): nas Apps e nas Definições o fundo leva um véu preto de 60%. */
+    var dim by mutableStateOf(0f)
+}
+
+val LocalGlassScene = staticCompositionLocalOf<GlassScene?> { null }
+
+const val LUMA_COLS = 16
+const val LUMA_ROWS = 9
+
+/** O véu conforme o brilho por trás (o da GoatTV): nunca passa de [base]; numa cena escura fica até 0.15 mais leve. */
+fun adaptiveVeil(base: Float, luma: Float): Float {
+    if (base >= 0.95f) return base
+    return (base + (luma - VEIL_PIVOT) * VEIL_GAIN).coerceIn(base - 0.15f, base)
+}
+
+private const val VEIL_PIVOT = 0.35f
+private const val VEIL_GAIN = 0.5f
+private val SHADOW_BLUR = 14.dp
+private const val SHADOW_ALPHA = 0.45f
+private val SHADOW_MIN = 120.dp
+
+private fun Modifier.clearGlass(scene: GlassScene?, shape: Shape, tint: Color, light: Boolean): Modifier = composed {
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    val view = LocalView.current
+    this
+        .onGloballyPositioned { origin = it.positionInWindow() }
+        .drawWithCache {
+            val outline = shape.createOutline(size, layoutDirection, this)
+            val path = Path().apply { addOutline(outline) }
+            val highlight = Brush.verticalGradient(
+                0f to Color.White.copy(alpha = 0.2f),
+                0.25f to Color.White.copy(alpha = 0.05f),
+                1f to Color.Transparent,
+            )
+            val rim = Brush.verticalGradient(
+                listOf(Color.White.copy(alpha = 0.24f), Color.White.copy(alpha = 0.04f), Color.White.copy(alpha = 0.12f)),
+            )
+            val stroke = Stroke(width = 1.dp.toPx())
+            val shadowPad = SHADOW_BLUR.toPx() * 2
+            val shadow = if (minOf(size.width, size.height) < SHADOW_MIN.toPx()) null else
+                panelShadow(path, size, shadowPad, SHADOW_BLUR.toPx(), drop = 3.dp.toPx())
+            val layer = obtainGraphicsLayer().apply { compositingStrategy = CompositingStrategy.Offscreen }
+            var recorded: List<Any?>? = null
+            onDrawBehind {
+                if (shadow != null) drawImage(shadow, Offset(-shadowPad, -shadowPad))
+                val luma = scene?.luma
+                val dim = scene?.dim ?: 0f
+                val key = listOf(luma, origin, size, tint, dim)
+                if (key != recorded) {
+                    recorded = key
+                    val behind = lumaBehind(luma, origin, size, view.width.toFloat(), view.height.toFloat()) * (1f - dim)
+                    val veil = tint.copy(alpha = adaptiveVeil(tint.alpha, behind))
+                    layer.record(IntSize(size.width.roundToInt(), size.height.roundToInt())) {
+                        clipPath(path) {
+                            if (light) {
+                                // O vidro claro de sempre (branco a 14%): um pouco mais claro sobre fundos escuros; sobre fundos
+                                // claros, um véu escuro por baixo para o texto branco se ler.
+                                drawRect(Color.Black.copy(alpha = ((behind - VEIL_PIVOT) * 0.5f).coerceIn(0f, 0.2f)))
+                                drawRect(Color.White.copy(alpha = 0.14f + ((VEIL_PIVOT - behind) * 0.1f).coerceIn(0f, 0.04f)))
+                            } else {
+                                drawRect(veil)
+                                drawRect(highlight)
+                            }
+                        }
+                        drawOutline(outline, rim, style = stroke)
+                    }
+                }
+                drawLayer(layer)
+            }
         }
-        drawOutline(outline, rim, style = stroke)
+        .graphicsLayer()
+}
+
+/** O brilho médio da parte do fundo (do ecrã inteiro, [w]×[h]) que está por trás do painel; sem grelha, um valor do meio. */
+private fun lumaBehind(luma: FloatArray?, origin: Offset, size: Size, w: Float, h: Float): Float {
+    if (luma == null || luma.size != LUMA_COLS * LUMA_ROWS || w <= 0f || h <= 0f) return VEIL_PIVOT
+    fun col(x: Float) = (x / w * LUMA_COLS).toInt().coerceIn(0, LUMA_COLS - 1)
+    fun row(y: Float) = (y / h * LUMA_ROWS).toInt().coerceIn(0, LUMA_ROWS - 1)
+    val c0 = col(origin.x)
+    val c1 = col(origin.x + size.width - 1)
+    val r0 = row(origin.y)
+    val r1 = row(origin.y + size.height - 1)
+    var sum = 0f
+    for (r in r0..r1) for (c in c0..c1) sum += luma[r * LUMA_COLS + c]
+    return sum / ((r1 - r0 + 1) * (c1 - c0 + 1))
+}
+
+/** A sombra do painel, já desfocada, com [pad] de margem; o sítio do painel fica vazio (o vidro é translúcido). */
+private fun panelShadow(panel: Path, size: Size, pad: Float, blur: Float, drop: Float): ImageBitmap {
+    val bitmap = Bitmap.createBitmap((size.width + 2 * pad).toInt(), (size.height + 2 * pad).toInt(), Bitmap.Config.ARGB_8888)
+    val canvas = android.graphics.Canvas(bitmap)
+    val outline = panel.asAndroidPath()
+    canvas.save()
+    canvas.translate(pad, pad + drop)
+    canvas.drawPath(outline, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.argb((SHADOW_ALPHA * 255).toInt(), 0, 0, 0)
+        maskFilter = BlurMaskFilter(blur, BlurMaskFilter.Blur.NORMAL)
+    })
+    canvas.restore()
+    canvas.translate(pad, pad)
+    canvas.drawPath(outline, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR)
+    })
+    return bitmap.asImageBitmap()
+}
+
+/** Mede [pixels] (w×h) numa grelha [LUMA_COLS]×[LUMA_ROWS] de brilhos (0–1). */
+fun measureLuma(pixels: IntArray, w: Int, h: Int): FloatArray {
+    val out = FloatArray(LUMA_COLS * LUMA_ROWS)
+    for (gr in 0 until LUMA_ROWS) for (gc in 0 until LUMA_COLS) {
+        var sum = 0f
+        var n = 0
+        for (y in gr * h / LUMA_ROWS until maxOf((gr + 1) * h / LUMA_ROWS, gr * h / LUMA_ROWS + 1)) {
+            for (x in gc * w / LUMA_COLS until maxOf((gc + 1) * w / LUMA_COLS, gc * w / LUMA_COLS + 1)) {
+                val p = pixels[y.coerceIn(0, h - 1) * w + x.coerceIn(0, w - 1)]
+                sum += (0.2126f * ((p shr 16) and 0xFF) + 0.7152f * ((p shr 8) and 0xFF) + 0.0722f * (p and 0xFF)) / 255f
+                n++
+            }
+        }
+        out[gr * LUMA_COLS + gc] = sum / n
     }
+    return out
 }
 
 /**

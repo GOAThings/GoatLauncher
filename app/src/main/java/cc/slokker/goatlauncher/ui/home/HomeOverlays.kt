@@ -13,7 +13,7 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import cc.slokker.goatlauncher.ui.common.GoatIcons
-import cc.slokker.goatlauncher.ui.common.frostedGlass
+import cc.slokker.goatlauncher.ui.common.glass
 import androidx.compose.ui.graphics.ImageBitmap
 import cc.slokker.goatlauncher.ui.common.PinPad
 import androidx.compose.runtime.mutableLongStateOf
@@ -120,8 +120,6 @@ internal fun HomeSetupDialog(onTurnOn: () -> Unit, onLater: () -> Unit) {
 internal fun AppMenu(
     app: LauncherApp,
     anchor: Rect?,
-    /** O ecrã por trás desfocado, para o vidro do menu (ver captureScreenBlur). */
-    backdrop: ImageBitmap,
     onMove: () -> Unit,
     /** A app está nos favoritos; null = sem a opção. */
     favorite: Boolean?,
@@ -152,8 +150,9 @@ internal fun AppMenu(
             Modifier
                 .placeNear(anchor)
                 .width(MENU_WIDTH)
-                // O vidro líquido da GoatTV: o ecrã por trás desfocado, o véu dela, o reflexo e o contorno.
-                .frostedGlass(backdrop, MenuShape)
+                // Vidro limpo, sem desfocagem (não copia o ecrã ao abrir): um véu mais forte que o dos painéis, porque por
+                // trás há texto grande (o título do destaque), que de outro modo se lia através do menu.
+                .glass(MenuShape, tint = MenuTint)
                 .padding(8.dp)
                 .focusProperties { onExit = { cancelFocusChange() } }
                 .focusGroup(),
@@ -235,6 +234,9 @@ private fun Modifier.placeNear(anchor: Rect?): Modifier = layout { measurable, c
 
 private val MENU_WIDTH = 300.dp
 private val MenuShape = RoundedCornerShape(26.dp)
+
+/** O véu do menu (ver AppMenu). */
+private val MenuTint = Color(0xFF0A0D16).copy(alpha = 0.8f)
 private val MENU_MARGIN = 24.dp
 private val MENU_GAP = 12.dp
 /** Quanto o menu entra para dentro do banner, a partir da esquerda (como um balão a sair dele). */

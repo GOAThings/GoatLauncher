@@ -3,6 +3,8 @@ package cc.slokker.goatlauncher.ui.home
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import cc.slokker.goatlauncher.ui.common.OkKeys
+import cc.slokker.goatlauncher.ui.common.GlassScene
+import cc.slokker.goatlauncher.ui.common.LocalGlassScene
 import cc.slokker.goatlauncher.ui.common.focusSoon
 import cc.slokker.goatlauncher.ui.home.HomeMetrics.TileWidth
 import cc.slokker.goatlauncher.ui.home.HomeMetrics.TileGap
@@ -160,17 +162,11 @@ fun HomeScreen(vm: LauncherViewModel) {
 
     // Onde está o banner de cada app no ecrã (o menu da app abre junto dele). Não é estado: só se lê ao abrir.
     val tileBounds = remember { HashMap<String, androidx.compose.ui.geometry.Rect>() }
-    // O fundo desfocado para o vidro do menu da app.
+    // O papel de parede de agora: desfocado para o vidro do ícone, e o brilho dele para o véu do vidro (GlassLumaSource).
     val menuWallpaper by vm.wallpaperImage.collectAsStateWithLifecycle()
     val wallpaperBlur = rememberWallpaperBlur(account.wallpaper, menuWallpaper)
     // A app com foco, para onde o foco vai, o "mover" e o que está por cima (menu, código…): ver HomeState.
     val state = remember { HomeState(vm.focusedPackage, pinShown = { vm.pinPrompt.value != null }) }
-    // O ecrã de agora (banners incluídos) desfocado, tirado ao abrir o menu; sem ele, só o fundo.
-    var screenBlur by remember { mutableStateOf<ImageBitmap?>(null) }
-    val menuView = LocalView.current
-    val menuOpen = state.menu != null
-    LaunchedEffect(menuOpen) { if (menuOpen) screenBlur = captureScreenBlur(menuView) }
-    val menuBackdrop = screenBlur ?: wallpaperBlur
     // O "Continuar a ver" só muda quando o foco assenta num favorito: a correr pela fila não carrega cada um.
     // O foco é lido num snapshotFlow (não na composição): mudar de app não volta a compor o ecrã todo.
     // Só os favoritos têm "Continuar a ver": numa das outras apps (a grelha por baixo da doca na Apple TV, o separador
@@ -409,7 +405,11 @@ fun HomeScreen(vm: LauncherViewModel) {
     // A grelha das apps (separador Apps e a de baixo da Apple TV): N por linha na mesma largura da fila dos favoritos.
     val columns = account.appsColumns
     val gridTileWidth = (TilesRowWidth - TileGap * (columns - 1)) / columns
+    // O vidro dos painéis e do menu ajusta o véu ao brilho do fundo (ver GlassScene e GlassLumaSource).
+    val glassScene = remember { GlassScene() }
+    glassScene.dim = if (onApps || onSettings) 0.6f else 0f
     CompositionLocalProvider(
+        LocalGlassScene provides glassScene,
         LocalFocusStyle provides focusStyle,
         LocalIconBackground provides account.iconBackground,
         LocalFocusDim provides remember { FocusDim() },
@@ -474,6 +474,7 @@ fun HomeScreen(vm: LauncherViewModel) {
                     },
             ) {
                 TabBackdrop(backdrop, hero = shelfItem != null, columnLayout = columnLayout, tab = fadeScreen)
+                GlassLumaSource(glassScene, backdrop, shelfItem?.imageUri, wallpaperImage(LocalContext.current, account.wallpaper, menuWallpaper))
 
                 Column(Modifier.fillMaxSize().padding(TvSafePadding)) {
                     // Nas Definições (página inteira) a barra de cima esconde-se, ao ritmo do fade da página, e o foco
@@ -636,7 +637,6 @@ fun HomeScreen(vm: LauncherViewModel) {
                     AppMenu(
                         app = app,
                         anchor = tileBounds[app.packageName],
-                        backdrop = menuBackdrop,
                         onMove = {
                             closeMenu()
                             state.startMove(app.packageName)
@@ -776,6 +776,17 @@ fun HomeScreen(vm: LauncherViewModel) {
             }
         }
     }
+}
+
+/**
+ * O brilho do que enche o fundo agora, para o véu do vidro ([scene]): a imagem do destaque, se ela enche o ecrã, senão
+ * o papel de parede. Lê o estado do destaque só aqui (o ecrã todo não volta a compor quando ele carrega).
+ */
+@Composable
+private fun GlassLumaSource(scene: GlassScene, backdropState: State<HeroBackdrop>, heroImage: Any?, wallpaper: Any?) {
+    val source = if (backdropState.value.fullBleed && heroImage != null) heroImage else wallpaper
+    val grid = rememberLumaGrid(source)
+    LaunchedEffect(grid) { if (grid != null) scene.luma = grid }
 }
 
 /**
