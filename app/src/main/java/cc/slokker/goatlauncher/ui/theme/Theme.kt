@@ -65,16 +65,16 @@ object GoatColors {
 /** Margens de segurança de TV (overscan). */
 val TvSafePadding = PaddingValues(horizontal = 48.dp, vertical = 27.dp)
 
-/** Adwaita Sans (derivada do Inter, OFL): a fonte livre mais próxima do SF Pro. */
+/** Inter 4 (OFL): the free font closest to SF Pro, the font of every Goat app. */
 private fun weight(w: Int) = Font(
-    R.font.adwaita_sans,
+    R.font.inter,
     weight = FontWeight(w),
     variationSettings = FontVariation.Settings(FontVariation.weight(w)),
 )
 
 val GoatFont = FontFamily(weight(300), weight(400), weight(500), weight(600), weight(700), weight(800))
 
-/** Algarismos todos da mesma largura ("tnum"), para horas que mudam: na Adwaita Sans o "1" é mais estreito e o
+/** Algarismos todos da mesma largura ("tnum"), para horas que mudam: no Inter o "1" é mais estreito e o
  * texto à volta mexia-se. Não vai no relógio grande do modo ambiente, onde os buracos à volta do "1" se notam. */
 val TextStyle.tabular: TextStyle get() = copy(fontFeatureSettings = "tnum")
 

@@ -69,4 +69,4 @@ GoatLauncher is free software under the [GNU General Public License v3.0](LICENS
 The license covers the code only. The names "GOAT" and "GoatLauncher" and their logos are not licensed: forks
 must use their own name and artwork.
 
-Third-party: [Adwaita Sans](third_party/adwaita-sans-OFL.txt) (SIL Open Font License 1.1).
+Third-party: [Inter](third_party/inter-OFL.txt) (SIL Open Font License 1.1).
