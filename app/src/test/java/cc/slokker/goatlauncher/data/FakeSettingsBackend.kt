@@ -86,7 +86,6 @@ internal class FakeSettingsBackend : BackendApi {
     override suspend fun waitChanges(accountRev: Long, deviceRev: Long): Response<JsonObject> = error("não usado")
     override suspend fun putScreenshot(request: String, unavailable: String?, body: RequestBody): Response<JsonObject> = error("não usado")
 
-    override suspend fun putCommand(request: String, failed: String?, body: RequestBody): Response<JsonObject> = error("não usado")
 
     companion object {
         fun ok(json: String, etag: String? = null): Response<JsonObject> {

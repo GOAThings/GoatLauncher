@@ -5,19 +5,14 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
-import android.util.Log
 import cc.slokker.goatlauncher.AutoStart
 import cc.slokker.goatlauncher.HomeGuardService
-import cc.slokker.goatlauncher.data.api.BackendApi
 import com.google.gson.JsonObject
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
@@ -32,27 +27,17 @@ sealed interface CommandResult {
 }
 
 /**
- * Os pedidos do GoatRemote fora de casa, que chegam pela espera longa da conta (`remote_command` em
- * /api/launcher/wait, ver LiveSync) e se respondem com PUT /api/launcher/command. Só os da conta desta TV (o servidor
- * só os entrega a ela). O que a TV faz:
- * - status: a app à frente e, no GoatTV, o canal e o programa;
- * - channels: a lista de canais do GoatTV (a mesma que o telemóvel vê em casa);
- * - play {key}: um canal do GoatTV (abre o GoatTV primeiro, se for preciso);
- * - open_app {package}: uma app instalada (com o controlo parental, como os botões);
- * - sleep: põe a TV a dormir;
- * - screenshot: a imagem do ecrã inicial (só do launcher, como no site).
+ * GoatRemote's requests on the home network, on port 6470 (`POST /command/<name>?arg=value`, see PhoneRoutes):
+ * - status: the app in front and, in GoatTV, the channel and programme (through GoatTV's LauncherBridge);
  * - previous_app: back to the app that was in front before this one;
  * - continue: the launcher's "Continue watching" row; continue_image {id}: its picture; open_continue {id}: opens it;
  * - sleep_timer {minutes}: the TV sleeps in that many minutes (0 cancels);
  * - open_url {url}: an http(s) link (YouTube…) in the TV app that opens it;
  * - family: today's screen time and the parental code state; lock_now: every app asks for the code.
- * The same commands answer at home on port 6470 (`POST /command/<name>?arg=value`, see PhoneRoutes).
  */
 class RemoteCommands(
     private val context: Context,
-    private val api: BackendApi,
     private val launchable: (String) -> Boolean,
-    private val capture: suspend () -> ScreenPicture,
     private val watchNext: suspend () -> List<WatchNextItem> = { emptyList() },
     private val http: OkHttpClient? = null,
     private val device: () -> DeviceSettings = { DeviceSettings() },
@@ -60,40 +45,8 @@ class RemoteCommands(
     private val appLocked: suspend (String) -> Boolean = { false },
     private val sleepTimer: SleepTimer? = null,
 ) {
-    suspend fun answer(id: String, name: String, args: JsonObject?) {
-        val result = runCatching { run(name, args) }.getOrElse {
-            if (it is CancellationException) throw it
-            Log.w(TAG, "$name: ${it.javaClass.simpleName}")
-            CommandResult.Failed("error")
-        }
-        val code = try {
-            when (result) {
-                is CommandResult.Json -> api.putCommand(id, null, result.text.toRequestBody(JSON))
-                is CommandResult.Jpeg -> api.putCommand(id, null, result.bytes.toRequestBody(JPEG))
-                is CommandResult.Failed -> api.putCommand(id, "failed; reason=${result.reason}", ByteArray(0).toRequestBody(null))
-            }.code()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.w(TAG, "$name: ${e.message}")
-            return
-        }
-        Log.i(TAG, "$name (${(result as? CommandResult.Failed)?.reason ?: "ok"}): $code")
-    }
-
     internal suspend fun run(name: String, args: JsonObject?): CommandResult = when (name) {
         "status" -> status()
-        "channels" -> bridge(CHANNELS, null)
-        "play" -> play(args?.string("key"))
-        "open_app" -> openApp(args?.string("package"))
-        "sleep" -> {
-            val guard = HomeGuardService.instance ?: return CommandResult.Failed("no_accessibility")
-            if (withContext(Dispatchers.Main) { guard.sleep() }) ok() else CommandResult.Failed("cant_sleep")
-        }
-        "screenshot" -> when (val picture = capture()) {
-            is ScreenPicture.Jpeg -> CommandResult.Jpeg(picture.bytes)
-            is ScreenPicture.Unavailable -> CommandResult.Failed(picture.reason)
-        }
         "previous_app" -> previousApp()
         "continue" -> continueList()
         "continue_image" -> continueImage(args?.string("id"))
@@ -292,23 +245,6 @@ class RemoteCommands(
         return CommandResult.Json(o.toString())
     }
 
-    /** Troca o canal; com o GoatTV atrás de outra app (ou fechado), abre-o e tenta outra vez até ~12 s. */
-    private suspend fun play(key: String?): CommandResult {
-        if (key.isNullOrEmpty() || key.length > 1000) return CommandResult.Failed("bad_key")
-        val arg = JSONObject().put("key", key).toString()
-        var result = bridge(PLAY, key)
-        if ((result as? CommandResult.Failed)?.reason !in setOf("not_in_front", "no_list")) return result
-        val goatTv = goatTv() ?: return CommandResult.Failed("no_goattv")
-        AutoStart.open(context, goatTv)
-        repeat(8) {
-            delay(1_500)
-            result = bridge(PLAY, key)
-            if ((result as? CommandResult.Failed)?.reason !in setOf("not_in_front", "no_list")) return result
-        }
-        Log.i(TAG, "play: GoatTV not ready ($arg)")
-        return result
-    }
-
     private suspend fun openApp(pkg: String?): CommandResult {
         if (pkg.isNullOrEmpty() || pkg.length > 255 || !launchable(pkg)) return CommandResult.Failed("no_app")
         withContext(Dispatchers.Main) { AutoStart.open(context, pkg) }
@@ -345,11 +281,8 @@ class RemoteCommands(
     private fun JsonObject.string(key: String): String? = get(key)?.takeIf { it.isJsonPrimitive }?.asString
 
     companion object {
-        private const val TAG = "RemoteCommands"
         private val PREFERRED = listOf("cc.slokker.itv", "cc.slokker.itv.staging", "cc.slokker.itv.debug")
         private const val STATUS = "status"
-        private const val CHANNELS = "channels"
-        private const val PLAY = "play"
         private val REASON = Regex("[a-z0-9_]{1,32}")
         private val MAC = Regex("[0-9a-f]{2}(:[0-9a-f]{2}){5}")
         private const val MAX_CONTINUE = 20
@@ -361,7 +294,5 @@ class RemoteCommands(
             "com.google.android.youtube.tv", "com.amazon.firetv.youtube",
             "com.teamsmart.videomanager.tv", "com.liskovsoft.smarttubetv.beta",
         )
-        private val JSON = "application/json".toMediaType()
-        private val JPEG = "image/jpeg".toMediaType()
     }
 }

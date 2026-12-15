@@ -2,11 +2,11 @@ package cc.slokker.goatlauncher
 
 import android.content.Context
 import android.os.PowerManager
-import cc.slokker.goatlauncher.data.AerialCache
 import cc.slokker.goatlauncher.data.AppCatalog
 import cc.slokker.goatlauncher.data.AppIndex
 import cc.slokker.goatlauncher.data.RemoteCommands
 import cc.slokker.goatlauncher.data.ClientInfo
+import cc.slokker.goatlauncher.data.AerialCache
 import cc.slokker.goatlauncher.data.VideoCache
 import cc.slokker.goatlauncher.data.CustomIcons
 import cc.slokker.goatlauncher.data.DataStoreSettingsDisk
@@ -96,7 +96,6 @@ class AppContainer(context: Context) {
         scope = scope,
         awake = { context.getSystemService(PowerManager::class.java)?.isInteractive != false },
         capture = { ScreenCapture.take(context.applicationContext) },
-        command = { id, name, args -> remoteCommands.answer(id, name, args) },
     )
     /** Se uma app, as Definições ou o controlo parental pedem o código (sempre com as definições lidas). */
     /** O tempo de ecrã de hoje (só nesta TV), para o limite por dia do controlo parental. */
@@ -105,11 +104,10 @@ class AppContainer(context: Context) {
     val pinAttempts = PinAttemptStore(context)
     /** As apps instaladas, para o ecrã, o GoatRemote e o site (ver [start]). */
     val catalog = AppCatalog(context.applicationContext, scope) { settings.device.value.otherApps }
-    /** Os pedidos do GoatRemote fora de casa (pela conta; ver LiveSync). */
+    /** GoatRemote's requests on the home network (port 6470, see PhoneRoutes). */
     private val remoteCommands by lazy {
         RemoteCommands(
-            context.applicationContext, backend, launchable = { catalog.launchIntent(it) != null },
-            capture = { ScreenCapture.take(context.applicationContext) },
+            context.applicationContext, launchable = { catalog.launchIntent(it) != null },
             watchNext = { watchNext.load().orEmpty().values.flatten().sortedByDescending { it.lastEngagement } },
             http = plainHttp,
             device = { settings.device.value },
