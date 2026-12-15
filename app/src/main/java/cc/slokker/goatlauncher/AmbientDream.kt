@@ -23,6 +23,10 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import cc.slokker.goatlauncher.data.AccountSettings
+import cc.slokker.goatlauncher.data.AerialVideos
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import cc.slokker.goatlauncher.ui.home.AerialBackdrop
 import cc.slokker.goatlauncher.data.ImageImport
 import cc.slokker.goatlauncher.data.OnlinePhoto
 import cc.slokker.goatlauncher.data.Wallpaper
@@ -112,8 +116,11 @@ private fun DreamContent(c: AppContainer) {
         NightClock(c.settings.account, c.settings.device.map { d -> d.location?.let { it.lat to it.lon } ?: c.weather.cachedLocation() })
     }
     val night by nightClock.night.collectAsState(false)
+    val aerial = account.ambientStyle == AccountSettings.AMBIENT_AERIAL
+    var clip by remember { mutableStateOf<VideoWallpapers.Entry?>(null) }
     CompositionLocalProvider(LocalStrings provides strings) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
+            if (aerial) AerialBackdrop(c.aerial, onClip = { clip = it })
             if (account.ambientStyle == AccountSettings.AMBIENT_PHOTOS || account.ambientStyle == AccountSettings.AMBIENT_WEATHER) {
                 WallpaperView(account.wallpaper, rotating, blur = account.wallpaperBlur)
                 val nightDim = if (night) NightClock.DIM else 0f
@@ -126,8 +133,8 @@ private fun DreamContent(c: AppContainer) {
                 weather = c.weather.cached().takeIf { account.showWeather || account.ambientStyle == AccountSettings.AMBIENT_WEATHER },
                 nowPlaying = nowPlaying(watchNext),
                 // O título e o crédito: a atribuição tem de aparecer onde a foto aparece.
-                caption = photo?.title?.ifBlank { null },
-                credit = photo?.credit,
+                caption = if (aerial) clip?.title?.invoke(strings) else photo?.title?.ifBlank { null },
+                credit = if (aerial) clip?.let { AerialVideos.credit(it) } else photo?.credit,
             )
         }
     }

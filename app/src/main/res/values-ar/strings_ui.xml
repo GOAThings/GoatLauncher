@@ -29,6 +29,7 @@
     <string name="ambient_style">نمط الوضع المحيطي</string>
     <string name="ambient_photos">الخلفية مع الوقت والطقس والقناة</string>
     <string name="ambient_bounce">شعار DVD يقفز على الأسود</string>
+    <string name="ambient_aerial">مشاهد جوية من العالم</string>
     <string name="screensaver">شاشة توقف أندرويد</string>
     <string name="screensaver_hint">إعدادات أندرويد ← شاشة التوقف ← GoatLauncher</string>
     <string name="use_folder">استخدام هذا المجلد (%1$d صور)</string>

@@ -289,6 +289,15 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     val wallpaperImage: StateFlow<Any?> = combine(onlinePhoto, folderImage, videoPoster) { photo, folder, poster -> photo?.url ?: folder ?: poster }
         .stateIn(viewModelScope, SharingStarted.Eagerly, onlinePhoto.value?.url ?: folderImage.value)
 
+    /** Os vídeos do modo ambiente "Vistas aéreas" (ver AerialBackdrop). */
+    val aerial get() = c.aerial
+
+    /**
+     * As vistas aéreas estão no ecrã (o modo ambiente tapa o ecrã inicial): o vídeo do fundo para por baixo delas, para
+     * não haver dois vídeos a descodificar.
+     */
+    val aerialShowing = MutableStateFlow(false)
+
     private val _browsing = MutableStateFlow(false)
 
     /** Andou-se com o comando há pouco (o fundo em vídeo para enquanto isto for true, ver [onUserKey]). */

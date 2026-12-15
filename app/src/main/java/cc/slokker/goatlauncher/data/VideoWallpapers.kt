@@ -58,9 +58,12 @@ object VideoWallpapers {
     /** O aumento extra de [file] (ver Entry.zoom); 1 para os que não são da app. */
     fun zoomOf(file: File): Float = entryOf(file)?.zoom ?: 1f
 
-    /** O vídeo da app que [file] é, se for um dos guardados na box (`wallpaper_videos/<id>.webm`). */
-    private fun entryOf(file: File): Entry? =
-        if (file.parentFile?.name != VideoCache.DIR) null else ALL.firstOrNull { file.name == "${it.id}.webm" }
+    /** O vídeo da app que [file] é, se for um dos guardados na box (`wallpaper_videos/<id>.webm` ou `aerial_videos/<id>.webm`). */
+    private fun entryOf(file: File): Entry? = when (file.parentFile?.name) {
+        VideoCache.DIR -> ALL.firstOrNull { file.name == "${it.id}.webm" }
+        AerialCache.DIR -> AerialVideos.ALL.firstOrNull { file.name == "${it.id}.webm" }
+        else -> null
+    }
 
     /** Um ficheiro da box (o valor é o caminho) em vez de um dos da app. */
     fun isFile(value: String) = value.startsWith("/")

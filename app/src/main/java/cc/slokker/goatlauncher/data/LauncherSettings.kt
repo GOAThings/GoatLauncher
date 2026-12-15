@@ -262,8 +262,10 @@ data class AccountSettings(
         const val AMBIENT_CLOCK = "clock"
         /** O fundo com as horas, o tempo de hoje em grande e os próximos cinco dias. */
         const val AMBIENT_WEATHER = "weather"
+        /** Vídeos filmados do ar a rodar, com as horas, o sítio e o autor (ver AerialVideos). */
+        const val AMBIENT_AERIAL = "aerial"
         /** Pela ordem em que o OK os percorre nas Definições. */
-        val AMBIENT_STYLES = listOf(AMBIENT_PHOTOS, AMBIENT_CLOCK, AMBIENT_WEATHER, AMBIENT_BOUNCE)
+        val AMBIENT_STYLES = listOf(AMBIENT_PHOTOS, AMBIENT_AERIAL, AMBIENT_CLOCK, AMBIENT_WEATHER, AMBIENT_BOUNCE)
 
         /** Escurecer o fundo: nada, pouco, médio, muito (ver [dimAlpha]). */
         val DIM_LEVELS = listOf(0, 1, 2, 3)

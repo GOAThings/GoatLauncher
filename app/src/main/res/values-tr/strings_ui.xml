@@ -29,6 +29,7 @@
     <string name="ambient_style">Ortam modu stili</string>
     <string name="ambient_photos">Saat, hava durumu ve kanal ile duvar kâğıdı</string>
     <string name="ambient_bounce">Siyah üzerinde zıplayan DVD logosu</string>
+    <string name="ambient_aerial">Dünyadan havadan görüntüler</string>
     <string name="screensaver">Android ekran koruyucusu</string>
     <string name="screensaver_hint">Android ayarları → Ekran koruyucu → GoatLauncher</string>
     <string name="use_folder">Bu klasörü kullan (%1$d görsel)</string>

@@ -52,6 +52,7 @@ class Strings(context: Context) {
     val ambientStyle get() = s(R.string.ambient_style)
     val ambientPhotos get() = s(R.string.ambient_photos)
     val ambientBounce get() = s(R.string.ambient_bounce)
+    val ambientAerial get() = s(R.string.ambient_aerial)
     val screensaver get() = s(R.string.screensaver)
     val screensaverHint get() = s(R.string.screensaver_hint)
     fun useFolder(count: Int) = s(R.string.use_folder, count)

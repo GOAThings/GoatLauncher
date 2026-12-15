@@ -29,6 +29,7 @@
     <string name="ambient_style">Stil des Umgebungsmodus</string>
     <string name="ambient_photos">Hintergrund mit Uhrzeit, Wetter und Sender</string>
     <string name="ambient_bounce">Hüpfendes DVD-Logo auf Schwarz</string>
+    <string name="ambient_aerial">Luftaufnahmen aus aller Welt</string>
     <string name="screensaver">Android-Bildschirmschoner</string>
     <string name="screensaver_hint">Android-Einstellungen → Bildschirmschoner → GoatLauncher</string>
     <string name="use_folder">Diesen Ordner verwenden (%1$d Bilder)</string>

@@ -11,6 +11,8 @@ import cc.slokker.goatlauncher.ui.home.HomeMetrics.ColumnTileWidth
 import cc.slokker.goatlauncher.ui.PinPrompt
 import cc.slokker.goatlauncher.data.AccountSettings
 import cc.slokker.goatlauncher.data.AppGrid
+import cc.slokker.goatlauncher.data.AerialVideos
+import cc.slokker.goatlauncher.data.VideoWallpapers
 import android.content.pm.ApplicationInfo
 import android.os.SystemClock
 import androidx.compose.runtime.DisposableEffect
@@ -754,14 +756,22 @@ fun HomeScreen(vm: LauncherViewModel) {
                     )
                 }
             }
+            val aerial = account.ambientStyle == AccountSettings.AMBIENT_AERIAL
+            // Com as vistas aéreas por cima, o vídeo do fundo para (ver LauncherRoot).
+            LaunchedEffect(idle, aerial) { vm.aerialShowing.value = idle && aerial }
+            // Escolheu-se outro modo ambiente: os vídeos aéreos guardados (até 3) saem da box.
+            LaunchedEffect(aerial) { if (!aerial) vm.aerial.clear() }
             AnimatedVisibility(visible = idle, enter = fadeIn(tween(AMBIENT_FADE_MS)), exit = fadeOut(tween(250))) {
+                var clip by remember { mutableStateOf<VideoWallpapers.Entry?>(null) }
+                if (aerial) AerialBackdrop(vm.aerial, onClip = { clip = it })
                 AmbientScene(
                     style = account.ambientStyle,
                     clock24h = account.clock24h,
                     weather = weather?.takeIf { account.showWeather || account.ambientStyle == AccountSettings.AMBIENT_WEATHER },
                     nowPlaying = nowPlaying(watchNext),
-                    caption = photo?.title?.ifBlank { null },
-                    credit = photo?.credit,
+                    // Nas vistas aéreas: o sítio e o autor do vídeo; nas fotos: o título e o crédito da foto.
+                    caption = if (aerial) clip?.title?.invoke(LocalStrings.current) else photo?.title?.ifBlank { null },
+                    credit = if (aerial) clip?.let { AerialVideos.credit(it) } else photo?.credit,
                 )
             }
         }

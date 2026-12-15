@@ -29,6 +29,7 @@
     <string name="ambient_style">Estilo do modo ambiente</string>
     <string name="ambient_photos">Fundo com as horas, o tempo e o canal</string>
     <string name="ambient_bounce">Logótipo DVD a saltar sobre preto</string>
+    <string name="ambient_aerial">Vistas aéreas do mundo</string>
     <string name="screensaver">Proteção de ecrã do Android</string>
     <string name="screensaver_hint">Definições do Android → Proteção de ecrã → GoatLauncher</string>
     <string name="use_folder">Usar esta pasta (%1$d imagens)</string>

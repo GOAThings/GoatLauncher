@@ -29,6 +29,7 @@
     <string name="ambient_style">앰비언트 모드 스타일</string>
     <string name="ambient_photos">시간, 날씨, 채널이 있는 배경화면</string>
     <string name="ambient_bounce">검은 화면에서 튀는 DVD 로고</string>
+    <string name="ambient_aerial">세계의 항공 영상</string>
     <string name="screensaver">Android 화면 보호기</string>
     <string name="screensaver_hint">Android 설정 → 화면 보호기 → GoatLauncher</string>
     <string name="use_folder">이 폴더 사용 (이미지 %1$d개)</string>

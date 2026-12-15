@@ -69,7 +69,8 @@ fun LauncherRoot(vm: LauncherViewModel) {
             val video by vm.wallpaperVideo.collectAsStateWithLifecycle()
             val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
             val browsing by vm.browsing.collectAsStateWithLifecycle()
-            val playing = lifecycleState.isAtLeast(Lifecycle.State.RESUMED) && !browsing &&
+            val aerialShowing by vm.aerialShowing.collectAsStateWithLifecycle()
+            val playing = lifecycleState.isAtLeast(Lifecycle.State.RESUMED) && !browsing && !aerialShowing &&
                 !(account.videoHomeOnly && screen == Screen.Settings)
             WallpaperView(
                 account.wallpaper,

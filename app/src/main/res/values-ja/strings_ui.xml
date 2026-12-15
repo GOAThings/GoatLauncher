@@ -29,6 +29,7 @@
     <string name="ambient_style">アンビエントモードのスタイル</string>
     <string name="ambient_photos">時刻・天気・チャンネル付きの壁紙</string>
     <string name="ambient_bounce">黒地に跳ね回る DVD ロゴ</string>
+    <string name="ambient_aerial">世界の空撮映像</string>
     <string name="screensaver">Android のスクリーンセーバー</string>
     <string name="screensaver_hint">Android の設定 → スクリーンセーバー → GoatLauncher</string>
     <string name="use_folder">このフォルダを使う（%1$d 枚）</string>

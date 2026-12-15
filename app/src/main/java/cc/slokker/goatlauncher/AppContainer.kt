@@ -2,6 +2,7 @@ package cc.slokker.goatlauncher
 
 import android.content.Context
 import android.os.PowerManager
+import cc.slokker.goatlauncher.data.AerialCache
 import cc.slokker.goatlauncher.data.AppCatalog
 import cc.slokker.goatlauncher.data.AppIndex
 import cc.slokker.goatlauncher.data.RemoteCommands
@@ -158,6 +159,7 @@ class AppContainer(context: Context) {
 
     val wallpapers = OnlineWallpapers(context, plainHttp, ClientInfo.current.publicUserAgent, tmdbKey = { settings.account.value.tmdbKey?.value })
     val videos = VideoCache(context, plainHttp, ClientInfo.current.publicUserAgent)
+    val aerial = AerialCache(context, plainHttp, ClientInfo.current.publicUserAgent)
 
     /**
      * O que vive com o processo, com ou sem ecrã (chamado pelo LauncherApp): as mudanças nas apps instaladas, o índice

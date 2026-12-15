@@ -29,6 +29,7 @@
     <string name="ambient_style">环境模式样式</string>
     <string name="ambient_photos">带时间、天气和频道的壁纸</string>
     <string name="ambient_bounce">黑色背景上弹跳的 DVD 标志</string>
+    <string name="ambient_aerial">世界各地的航拍</string>
     <string name="screensaver">Android 屏幕保护程序</string>
     <string name="screensaver_hint">Android 设置 → 屏幕保护程序 → GoatLauncher</string>
     <string name="use_folder">使用此文件夹（%1$d 张图片）</string>

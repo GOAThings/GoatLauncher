@@ -553,6 +553,7 @@ internal object SettingsCatalog {
                     AccountSettings.AMBIENT_BOUNCE -> s.ambientBounce
                     AccountSettings.AMBIENT_CLOCK -> s.ambientClock
                     AccountSettings.AMBIENT_WEATHER -> s.ambientWeather
+                    AccountSettings.AMBIENT_AERIAL -> s.ambientAerial
                     else -> s.ambientPhotos
                 }
             },
