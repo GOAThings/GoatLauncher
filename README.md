@@ -15,12 +15,13 @@ A home screen for Android TV and Google TV.
 | ![Apps tab](docs/screenshots/apps-tab.jpg) | ![Settings](docs/screenshots/settings.jpg) |
 | ![Settings, wallpaper](docs/screenshots/settings-wallpaper.jpg) | ![Appearance, Android TV style](docs/screenshots/appearance-android-tv.jpg) |
 | ![Appearance, tvOS style](docs/screenshots/appearance-tvos.jpg) | ![Aurora focus effect](docs/screenshots/effect-aurora.jpg) |
-| ![Floating ring focus effect](docs/screenshots/effect-floating-ring.jpg) | |
+| ![Floating ring focus effect](docs/screenshots/effect-floating-ring.jpg) | ![App menu](docs/screenshots/app-menu.jpg) |
+| ![App menu on a bright wallpaper](docs/screenshots/app-menu-bright.jpg) | |
 
 Continue watching from a Jellyfin client (RealJF) with open movies: Big Buck Bunny, Sintel, Tears of Steel and Cosmos
 Laundromat (© Blender Foundation, CC BY 3.0/4.0, [blender.org](https://studio.blender.org/films/)) and Sita Sings the
 Blues (Nina Paley, CC0, [sitasingstheblues.com](https://www.sitasingstheblues.com/)); and from GoatTV with a demo
-playlist (made-up channels). Wallpaper: "Marmolada, Italy" by Marco Bonomo (CC0, Wikimedia Commons).
+playlist (made-up channels). Wallpapers: "Marmolada, Italy" by Marco Bonomo (CC0, Wikimedia Commons); in the Settings and app menu shots, the "Northern lights" (NASA SVS, public domain) and "Morning fog on a lake" (Alabama Extension, CC0) videos.
 
 ## Install
 
