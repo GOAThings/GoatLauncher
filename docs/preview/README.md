@@ -15,5 +15,9 @@ Settings for every shot unless listed: `layout=android`, `continue_style=spotlig
 | home-bright.jpg | home | `{"type":"video","value":"fog"}` (Morning fog on a lake) |
 | app-menu-bright.jpg | app menu | Morning fog on a lake |
 | settings-wallpaper-bright.jpg | Settings → Wallpaper | Morning fog on a lake |
+| up-next.jpg | home with the Up next box (GoatTV entry with 4 more items), released 0.15.0 | Northern lights, covered by the entry's picture |
+| up-next-bright.jpg | the same with a bright snow picture behind the box | Morning fog on a lake, covered by the entry's picture |
+
+In Spotlight the focused entry's picture fills the whole screen, so the wallpaper does not show behind the Up next box. The bright shot uses a bright demo picture (snow) instead, to show the box on a bright background. The demo pictures come from picsum.photos.
 
 On the Apps tab and in Settings, the wallpaper gets a 60% black veil. The app menu's veil is 80% `#0A0D16`. The Settings pane is 14% white, with up to 20% black underneath on bright wallpapers.
