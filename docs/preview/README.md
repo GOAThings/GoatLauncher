@@ -2,7 +2,7 @@
 
 Screenshots from the Android TV emulator (1920×1080). The build is GoatLauncher `main` at 909c4a8, after 0.14.1, which is not released yet. It shows the new clear glass: the app menu, Settings and the panels have no blur. Instead each has a see-through veil that follows the brightness behind it, a thin edge and a soft shadow. Settings keeps its light white glass.
 
-The demo "Continue watching" entry is shown on the first favourites (GoatTV). Wallpapers are free videos: *Northern lights* (NASA SVS, public domain) and *Morning fog on a lake* (Alabama Extension, CC0).
+Favourites row: GoatTV, RealJF, YouTube, Google Play Store, Eclipse (the same apps as the README shots). The demo "Continue watching" entry is on GoatTV. Wallpapers are free videos: *Northern lights* (NASA SVS, public domain) and *Morning fog on a lake* (Alabama Extension, CC0).
 
 Settings for every shot unless listed: `layout=android`, `continue_style=spotlight` (Spotlight + next), `focus_effect=border`, `focus_animation=shine`, `focus_color=#FFFFFF`, `card_corners=rounded`, `icon_background=graphite`, `text_size=normal`, `clock_style=small`, `clock_24h=true`, `show_weather=true`, `show_night_button=true`, `show_network_button=true`, `wallpaper_dim=0`, `wallpaper_blur=false`. Glass has no setting: it is the same for everyone.
 
