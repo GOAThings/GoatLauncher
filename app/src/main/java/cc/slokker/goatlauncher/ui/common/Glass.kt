@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -230,52 +231,46 @@ fun measureLuma(pixels: IntArray, w: Int, h: Int): FloatArray {
 }
 
 /**
- * Vidro fosco, como o das Definições da GoatTV: o fundo do ecrã ([backdrop], uma miniatura do tamanho do ecrã
- * esticada, que fica desfocada) com as cores mais vivas, um véu escuro, o reflexo de luz no topo e o contorno fino.
+ * O vidro de todas as janelas por cima do ecrã (menu da app, mudar o nome, mudar o ícone, o código, configurar o
+ * Home): o mesmo vidro limpo, véu, cantos e fundo escurecido ([PopupBackdrop]) em todas.
  */
-fun Modifier.frostedGlass(backdrop: ImageBitmap, shape: Shape = GoatShapes.Panel, tint: Color = FrostTint): Modifier = composed {
-    var origin by remember { mutableStateOf(Offset.Zero) }
-    val view = LocalView.current
-    this
-        .onGloballyPositioned { origin = it.positionInWindow() }
-        .drawWithCache {
-            val outline = shape.createOutline(size, layoutDirection, this)
-            val path = Path().apply { addOutline(outline) }
-            val highlight = Brush.verticalGradient(
-                0f to Color.White.copy(alpha = 0.16f),
-                0.3f to Color.White.copy(alpha = 0.04f),
-                1f to Color.Transparent,
-            )
-            val rim = Brush.verticalGradient(
-                listOf(Color.White.copy(alpha = 0.42f), Color.White.copy(alpha = 0.06f), Color.White.copy(alpha = 0.16f)),
-            )
-            val stroke = Stroke(width = 1.2.dp.toPx())
-            onDrawBehind {
-                clipPath(path) {
-                    drawImage(
-                        image = backdrop,
-                        srcSize = IntSize(backdrop.width, backdrop.height),
-                        dstOffset = IntOffset(-origin.x.roundToInt(), -origin.y.roundToInt()),
-                        dstSize = IntSize(view.width, view.height),
-                        filterQuality = FilterQuality.Low,
-                        colorFilter = Vibrancy,
-                    )
-                    drawRect(tint)
-                    drawRect(highlight)
-                }
-                drawOutline(outline, rim, style = stroke)
-            }
-        }
+fun Modifier.popupGlass(): Modifier = glass(PopupShape, tint = PopupTint)
+
+/** O painel de uma janela por cima do ecrã, com [width] de largura (ver [popupGlass]). */
+fun Modifier.dialogPanel(width: Dp): Modifier = width(width).popupGlass()
+
+val PopupShape = androidx.compose.foundation.shape.RoundedCornerShape(26.dp)
+
+/** Um véu forte: por trás pode haver texto grande (o título do destaque), que de outro modo se lia através da janela. */
+private val PopupTint = Color(0xFF0A0D16).copy(alpha = 0.8f)
+
+/** Quanto se escurece o ecrã por trás de uma janela. */
+private const val POPUP_SCRIM = 0.4f
+
+/**
+ * O fundo de uma janela: o ecrã inteiro escurecido por igual em todas; o vidro lá dentro sabe que o fundo ficou mais
+ * escuro (o véu adapta-se ao que vê).
+ */
+@Composable
+fun PopupBackdrop(
+    modifier: Modifier = Modifier,
+    contentAlignment: Alignment = Alignment.TopStart,
+    content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit,
+) {
+    val parent = LocalGlassScene.current
+    val scene = remember { GlassScene() }
+    androidx.compose.runtime.SideEffect {
+        scene.luma = parent?.luma
+        scene.dim = 1f - (1f - (parent?.dim ?: 0f)) * (1f - POPUP_SCRIM)
+    }
+    androidx.compose.runtime.CompositionLocalProvider(LocalGlassScene provides scene) {
+        Box(
+            Modifier.fillMaxSize().background(Color.Black.copy(alpha = POPUP_SCRIM)).then(modifier),
+            contentAlignment = contentAlignment,
+            content = content,
+        )
+    }
 }
-
-/** O véu escuro do vidro fosco (o da GoatTV, com a opacidade por defeito dela). */
-private val FrostTint = Color(0xFF0A0D16).copy(alpha = 0.6f)
-
-/** Cores mais vivas por trás do vidro ("vibrancy"). */
-private val Vibrancy = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(1.7f) })
-
-/** O painel de vidro das janelas pequenas por cima do ecrã (menu da app, mudar o nome, o código): [width] de largura. */
-fun Modifier.dialogPanel(width: Dp): Modifier = width(width).glass(GoatShapes.Panel, tint = GoatColors.PanelTint)
 
 /** Botão só com texto: fundo claro translúcido; com foco fica branco com texto escuro. */
 @Composable

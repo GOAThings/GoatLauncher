@@ -162,9 +162,8 @@ fun HomeScreen(vm: LauncherViewModel) {
 
     // Onde está o banner de cada app no ecrã (o menu da app abre junto dele). Não é estado: só se lê ao abrir.
     val tileBounds = remember { HashMap<String, androidx.compose.ui.geometry.Rect>() }
-    // O papel de parede de agora: desfocado para o vidro do ícone, e o brilho dele para o véu do vidro (GlassLumaSource).
+    // O papel de parede de agora: o brilho dele é o do véu do vidro (GlassLumaSource).
     val menuWallpaper by vm.wallpaperImage.collectAsStateWithLifecycle()
-    val wallpaperBlur = rememberWallpaperBlur(account.wallpaper, menuWallpaper)
     // A app com foco, para onde o foco vai, o "mover" e o que está por cima (menu, código…): ver HomeState.
     val state = remember { HomeState(vm.focusedPackage, pinShown = { vm.pinPrompt.value != null }) }
     // O "Continuar a ver" só muda quando o foco assenta num favorito: a correr pela fila não carrega cada um.
@@ -733,7 +732,7 @@ fun HomeScreen(vm: LauncherViewModel) {
                 }
 
                 state.choosingIcon?.let { app ->
-                    IconPicker(app, current = device.icons[app.packageName], vm = vm, backdrop = wallpaperBlur, onDone = { state.close(Overlay.Icon(app)) })
+                    IconPicker(app, current = device.icons[app.packageName], vm = vm, onDone = { state.close(Overlay.Icon(app)) })
                 }
 
                 // Da primeira vez, se o Home ainda abre o ecrã inicial do Android (quem instala sem adb): um bocado

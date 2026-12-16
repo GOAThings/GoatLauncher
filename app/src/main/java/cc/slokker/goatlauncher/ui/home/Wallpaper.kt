@@ -99,23 +99,6 @@ fun wallpaperImage(context: Context, wallpaper: Wallpaper, rotating: Any?): Any?
     else -> rotating.takeIf { wallpaper.isOnlinePhotos }
 }
 
-/**
- * O fundo em miniatura (128×72) e desfocado, para o vidro das Definições: esticado por trás do painel, como o
- * vidro da GoatTV sobre o vídeo (o Android só tem desfocagem nativa a partir do 12, e a SHIELD está no 11).
- * Sem imagem, ou enquanto ela carrega, é a cor do fundo do ecrã.
- */
-@Composable
-fun rememberWallpaperBlur(wallpaper: Wallpaper, rotating: Any?): ImageBitmap {
-    val context = LocalContext.current
-    val image = wallpaperImage(context, wallpaper, rotating)
-    val plain = remember {
-        Bitmap.createBitmap(BLUR_W, BLUR_H, Bitmap.Config.ARGB_8888).apply { eraseColor(GoatColors.Background.toArgb()) }.asImageBitmap()
-    }
-    // A miniatura é a do vidro da GoatTV (128×72) e é desfocada como lá. Antes era só reduzida a 64×36 e esticada:
-    // sem desfocar, viam-se os quadrados.
-    return rememberBlurredImage(image, BLUR_W, BLUR_H) ?: plain
-}
-
 /** [image] reduzida a [w]×[h] e desfocada (ver blurInPlace); null sem imagem ou enquanto carrega. */
 @Composable
 private fun rememberBlurredImage(image: Any?, w: Int, h: Int, radius: Int = 3): ImageBitmap? {

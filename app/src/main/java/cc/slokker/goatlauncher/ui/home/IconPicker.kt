@@ -76,7 +76,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import cc.slokker.goatlauncher.ui.common.frostedGlass
+import cc.slokker.goatlauncher.ui.common.PopupBackdrop
+import cc.slokker.goatlauncher.ui.common.popupGlass
 import cc.slokker.goatlauncher.ui.common.LocalSlidingFocus
 import cc.slokker.goatlauncher.ui.common.SlidingFocus
 import cc.slokker.goatlauncher.ui.common.slidingFocusHost
@@ -84,7 +85,6 @@ import cc.slokker.goatlauncher.ui.settings.Group
 import cc.slokker.goatlauncher.ui.settings.IconTile
 import cc.slokker.goatlauncher.ui.settings.ImageTile
 import cc.slokker.goatlauncher.ui.settings.NavRow
-import cc.slokker.goatlauncher.ui.settings.PaneShape
 import cc.slokker.goatlauncher.ui.settings.fadeEdges
 import java.io.File
 
@@ -99,7 +99,7 @@ private sealed interface PickerPage {
  * do próprio pack), de uma imagem da box (pastas, discos USB ou de rede) ou do gestor de ficheiros do sistema.
  */
 @Composable
-fun IconPicker(app: LauncherApp, current: String?, vm: LauncherViewModel, backdrop: ImageBitmap, onDone: () -> Unit) {
+fun IconPicker(app: LauncherApp, current: String?, vm: LauncherViewModel, onDone: () -> Unit) {
     val s = LocalStrings.current
     val context = LocalContext.current
     val pkg = app.packageName
@@ -141,14 +141,11 @@ fun IconPicker(app: LauncherApp, current: String?, vm: LauncherViewModel, backdr
         }
     }
 
-    // Um painel por cima do ecrã inicial com o aspeto do das Definições: o vidro claro sobre o fundo desfocado (sem
-    // os banners por trás), o ícone de agora ao lado do título, as linhas em cartões com o ícone num quadrado, um só
-    // destaque que desliza de linha em linha e as pontas da lista a desvanecer.
+    // Uma janela com o vidro de todas as outras (ver popupGlass): o ícone de agora ao lado do título, as linhas em
+    // cartões com o ícone num quadrado, um só destaque que desliza de linha em linha e as pontas da lista a desvanecer.
     Dialog(onDismissRequest = onDone, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(
+        PopupBackdrop(
             Modifier
-                .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.5f))
                 .padding(TvSafePadding)
                 .onBackKey {
                     back()
@@ -161,7 +158,7 @@ fun IconPicker(app: LauncherApp, current: String?, vm: LauncherViewModel, backdr
                         .width(400.dp)
                         // Só tão alto como as linhas; a grelha do pack e as pastas usam a altura toda.
                         .then(if (page == PickerPage.Sources) Modifier else Modifier.fillMaxHeight())
-                        .frostedGlass(backdrop, PaneShape, tint = PaneTint)
+                        .popupGlass()
                         // Nas subpáginas (pack, pastas) ← também volta, como nas Definições.
                         .leftGoesBack(enabled = page != PickerPage.Sources) { back() }
                         .padding(horizontal = 16.dp, vertical = 18.dp),
@@ -410,4 +407,3 @@ private fun PackIconCell(spec: String, vm: LauncherViewModel, onClick: () -> Uni
  * O véu do painel: o fundo desfocado fica como no painel das Definições, que é branco a 14% por cima do fundo
  * escurecido pelo véu delas (preto a 60%). Numa só cor: 34% do fundo e 14% de branco.
  */
-private val PaneTint = Color(0.21f, 0.21f, 0.21f, 0.66f)

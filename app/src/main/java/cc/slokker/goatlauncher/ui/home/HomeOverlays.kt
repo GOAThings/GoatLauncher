@@ -55,6 +55,8 @@ import cc.slokker.goatlauncher.data.LauncherApp
 import cc.slokker.goatlauncher.ui.LocalStrings
 import cc.slokker.goatlauncher.ui.common.GlassRow
 import cc.slokker.goatlauncher.ui.common.dialogPanel
+import cc.slokker.goatlauncher.ui.common.PopupBackdrop
+import cc.slokker.goatlauncher.ui.common.popupGlass
 import cc.slokker.goatlauncher.ui.theme.GoatColors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -65,19 +67,21 @@ internal fun RenameDialog(app: LauncherApp, custom: Boolean, onSave: (String?) -
     val s = LocalStrings.current
     val field = remember { FocusRequester() }
     var text by remember { mutableStateOf(app.label) }
-    Dialog(onDismissRequest = onDismiss) {
-        Column(
-            Modifier
-                .dialogPanel(460.dp)
-                .padding(20.dp),
-        ) {
-            Text(s.rename, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 12.dp))
-            TvTextField(text, { text = it }, s.nameHint, Modifier.fillMaxWidth().focusRequester(field), onDone = { onSave(text) })
-            Spacer(Modifier.height(16.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                GlassButton(s.save, onClick = { onSave(text) })
-                if (custom) GlassButton(s.restoreName, onClick = { onSave(null) })
-                GlassButton(s.cancel, onClick = onDismiss)
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        PopupBackdrop(contentAlignment = Alignment.Center) {
+            Column(
+                Modifier
+                    .dialogPanel(460.dp)
+                    .padding(20.dp),
+            ) {
+                Text(s.rename, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 12.dp))
+                TvTextField(text, { text = it }, s.nameHint, Modifier.fillMaxWidth().focusRequester(field), onDone = { onSave(text) })
+                Spacer(Modifier.height(16.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    GlassButton(s.save, onClick = { onSave(text) })
+                    if (custom) GlassButton(s.restoreName, onClick = { onSave(null) })
+                    GlassButton(s.cancel, onClick = onDismiss)
+                }
             }
         }
         LaunchedEffect(Unit) { field.focusSoon() }
@@ -94,17 +98,19 @@ internal fun HomeSetupDialog(onTurnOn: () -> Unit, onLater: () -> Unit) {
     val s = LocalStrings.current
     val first = remember { FocusRequester() }
     Dialog(onDismissRequest = onLater, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(
-            Modifier
-                .dialogPanel(640.dp)
-                .padding(20.dp),
-        ) {
-            Text(s.homeSetupTitle, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 8.dp))
-            Text(s.homeSetupText, style = MaterialTheme.typography.bodyMedium, color = GoatColors.TextDim)
-            Spacer(Modifier.height(16.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                GlassButton(s.homeSetupTurnOn, onClick = onTurnOn, modifier = Modifier.focusRequester(first))
-                GlassButton(s.homeSetupLater, onClick = onLater)
+        PopupBackdrop(contentAlignment = Alignment.Center) {
+            Column(
+                Modifier
+                    .dialogPanel(640.dp)
+                    .padding(20.dp),
+            ) {
+                Text(s.homeSetupTitle, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 8.dp))
+                Text(s.homeSetupText, style = MaterialTheme.typography.bodyMedium, color = GoatColors.TextDim)
+                Spacer(Modifier.height(16.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    GlassButton(s.homeSetupTurnOn, onClick = onTurnOn, modifier = Modifier.focusRequester(first))
+                    GlassButton(s.homeSetupLater, onClick = onLater)
+                }
             }
         }
         LaunchedEffect(Unit) { first.focusSoon() }
@@ -141,18 +147,13 @@ internal fun AppMenu(
     val firstMore = remember { FocusRequester() }
     var more by remember(app.packageName) { mutableStateOf(false) }
     // Voltar é tratado no ecrã (fecha o menu); aqui só se escurece um pouco o fundo e se prende o foco ao menu.
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.15f)),
-    ) {
+    PopupBackdrop {
         Column(
             Modifier
                 .placeNear(anchor)
                 .width(MENU_WIDTH)
-                // Vidro limpo, sem desfocagem (não copia o ecrã ao abrir): um véu mais forte que o dos painéis, porque por
-                // trás há texto grande (o título do destaque), que de outro modo se lia através do menu.
-                .glass(MenuShape, tint = MenuTint)
+                // O vidro de todas as janelas (sem desfocagem: não copia o ecrã ao abrir).
+                .popupGlass()
                 .padding(8.dp)
                 .focusProperties { onExit = { cancelFocusChange() } }
                 .focusGroup(),
@@ -233,10 +234,6 @@ private fun Modifier.placeNear(anchor: Rect?): Modifier = layout { measurable, c
 }
 
 private val MENU_WIDTH = 300.dp
-private val MenuShape = RoundedCornerShape(26.dp)
-
-/** O véu do menu (ver AppMenu). */
-private val MenuTint = Color(0xFF0A0D16).copy(alpha = 0.8f)
 private val MENU_MARGIN = 24.dp
 private val MENU_GAP = 12.dp
 /** Quanto o menu entra para dentro do banner, a partir da esquerda (como um balão a sair dele). */
@@ -259,7 +256,7 @@ internal fun PinOverlay(title: String, waitMs: () -> Long, onPin: (String) -> Bo
             if (wait == 0L) error = null
         }
     }
-    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)), contentAlignment = Alignment.Center) {
+    PopupBackdrop(contentAlignment = Alignment.Center) {
         Column(
             Modifier
                 .dialogPanel(440.dp)
