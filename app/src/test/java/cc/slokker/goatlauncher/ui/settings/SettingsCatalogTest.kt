@@ -64,7 +64,7 @@ class SettingsCatalogTest {
     @Test
     fun catalogPagesAndKeys() {
         assertEquals(
-            setOf(Page.Main, Page.Appearance, Page.Wallpaper, Page.Apps, Page.Ambient, Page.Startup, Page.General, Page.Parental),
+            setOf(Page.Main, Page.Appearance, Page.TopBar, Page.Wallpaper, Page.Apps, Page.Ambient, Page.Startup, Page.General, Page.Parental),
             SettingsCatalog.all.map { it.page }.toSet(),
         )
         // As chaves são as das linhas da lista: não se podem repetir numa página (nem dentro de um cartão).

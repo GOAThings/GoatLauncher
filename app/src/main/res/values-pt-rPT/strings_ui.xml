@@ -342,6 +342,7 @@
     <string name="corners_square">Retos</string>
     <string name="corners_rounded">Arredondados</string>
     <string name="corners_round">Redondos</string>
+    <string name="top_bar">Relógio e barra de cima</string>
     <string name="clock_style">Relógio</string>
     <string name="clock_small">Pequeno</string>
     <string name="clock_large">Grande</string>

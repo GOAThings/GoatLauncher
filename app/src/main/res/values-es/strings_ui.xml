@@ -342,6 +342,7 @@
     <string name="corners_square">Rectas</string>
     <string name="corners_rounded">Redondeadas</string>
     <string name="corners_round">Muy redondeadas</string>
+    <string name="top_bar">Reloj y barra superior</string>
     <string name="clock_style">Reloj</string>
     <string name="clock_small">Pequeño</string>
     <string name="clock_large">Grande</string>

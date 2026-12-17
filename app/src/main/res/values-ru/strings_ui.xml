@@ -344,6 +344,7 @@
     <string name="corners_square">Прямые</string>
     <string name="corners_rounded">Скруглённые</string>
     <string name="corners_round">Круглые</string>
+    <string name="top_bar">Часы и верхняя панель</string>
     <string name="clock_style">Часы</string>
     <string name="clock_small">Маленькие</string>
     <string name="clock_large">Большие</string>

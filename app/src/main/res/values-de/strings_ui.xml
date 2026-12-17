@@ -340,6 +340,7 @@
     <string name="corners_square">Eckig</string>
     <string name="corners_rounded">Abgerundet</string>
     <string name="corners_round">Rund</string>
+    <string name="top_bar">Uhr und obere Leiste</string>
     <string name="clock_style">Uhr</string>
     <string name="clock_small">Klein</string>
     <string name="clock_large">Groß</string>

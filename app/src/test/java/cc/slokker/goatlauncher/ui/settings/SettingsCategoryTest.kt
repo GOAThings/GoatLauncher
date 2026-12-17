@@ -7,7 +7,7 @@ import org.junit.Test
 class SettingsCategoryTest {
     @Test
     fun aCategoryIsItsOwnCategory() {
-        for (p in listOf(Page.Appearance, Page.Wallpaper, Page.Apps, Page.Ambient, Page.Startup, Page.Buttons, Page.General, Page.Account, Page.Report)) {
+        for (p in listOf(Page.Appearance, Page.TopBar, Page.Wallpaper, Page.Apps, Page.Ambient, Page.Startup, Page.Buttons, Page.General, Page.Account, Page.Report)) {
             assertEquals(p, p.category(hasPin = true))
         }
     }

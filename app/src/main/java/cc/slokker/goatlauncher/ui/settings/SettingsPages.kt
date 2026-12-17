@@ -13,6 +13,8 @@ internal data class PageArgs(val buttonKey: Pair<Int, Int>? = null)
 internal enum class Page(private val parentOf: (hasPin: Boolean) -> Page?, private val titleOf: (Strings, PageArgs) -> String) {
     Main({ null }, { s, _ -> s.settings }),
     Appearance({ Page.Main }, { s, _ -> s.appearance }),
+    /** O relógio, a saudação, o tempo e os botões da barra de cima do ecrã inicial. */
+    TopBar({ Page.Main }, { s, _ -> s.topBar }),
     Wallpaper({ Page.Main }, { s, _ -> s.wallpaper }),
     WallpaperFiles({ Page.Wallpaper }, { s, _ -> s.boxImages }),
     WallpaperVideoFiles({ Page.Wallpaper }, { s, _ -> s.boxVideo }),

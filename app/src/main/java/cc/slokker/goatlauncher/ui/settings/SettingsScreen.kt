@@ -333,7 +333,7 @@ private fun PaneContent(
             // Ao lado das linhas, o que elas mudam: o ecrã inicial na Aparência. (O fundo já está por trás das
             // Definições; uma cópia dele aqui custava ~0,5 s na primeira visita à página Fundo, na SHIELD.)
             when (page) {
-                Page.Appearance -> AppearancePreview(vm, Modifier.width(PreviewWidth).padding(top = 8.dp))
+                Page.Appearance, Page.TopBar -> AppearancePreview(vm, Modifier.width(PreviewWidth).padding(top = 8.dp))
                 else -> Unit
             }
         }
@@ -355,7 +355,7 @@ private fun PageBody(
     val s = LocalStrings.current
     when (page) {
         Page.Main -> SettingsList(vm, page, first, open, spacing = 4.dp)
-        Page.Appearance, Page.Wallpaper, Page.Apps, Page.Ambient, Page.Startup, Page.General, Page.Parental ->
+        Page.Appearance, Page.TopBar, Page.Wallpaper, Page.Apps, Page.Ambient, Page.Startup, Page.General, Page.Parental ->
             SettingsList(vm, page, first, open)
         Page.WallpaperFiles -> ImageBrowser(
             dir = dir,
@@ -461,7 +461,7 @@ private const val SCROLL_TOP_AFTER_FRAMES = 4
 private const val PANE_KEEP = 12
 
 /** As categorias a construir antes, invisíveis (o Controlo parental pede o código: fica de fora). */
-private val PanePrebuild = listOf(Page.Appearance, Page.Wallpaper, Page.Apps, Page.Ambient, Page.Startup, Page.Buttons, Page.General, Page.Account)
+private val PanePrebuild = listOf(Page.Appearance, Page.TopBar, Page.Wallpaper, Page.Apps, Page.Ambient, Page.Startup, Page.Buttons, Page.General, Page.Account)
 private const val PANE_PREBUILD_IDLE_MS = 1_200L
 
 /** Pede o foco e diz se o conseguiu (false se o elemento não estiver composto, ex.: fora do ecrã numa lista). */

@@ -340,6 +340,7 @@
     <string name="corners_square">Köşeli</string>
     <string name="corners_rounded">Yuvarlatılmış</string>
     <string name="corners_round">Yuvarlak</string>
+    <string name="top_bar">Saat ve üst çubuk</string>
     <string name="clock_style">Saat</string>
     <string name="clock_small">Küçük</string>
     <string name="clock_large">Büyük</string>

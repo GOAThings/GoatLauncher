@@ -338,6 +338,7 @@
     <string name="corners_square">Persegi</string>
     <string name="corners_rounded">Membulat</string>
     <string name="corners_round">Bulat</string>
+    <string name="top_bar">Jam dan bilah atas</string>
     <string name="clock_style">Jam</string>
     <string name="clock_small">Kecil</string>
     <string name="clock_large">Besar</string>

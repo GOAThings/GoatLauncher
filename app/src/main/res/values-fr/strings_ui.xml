@@ -342,6 +342,7 @@
     <string name="corners_square">Carrés</string>
     <string name="corners_rounded">Arrondis</string>
     <string name="corners_round">Ronds</string>
+    <string name="top_bar">Horloge et barre du haut</string>
     <string name="clock_style">Horloge</string>
     <string name="clock_small">Petite</string>
     <string name="clock_large">Grande</string>

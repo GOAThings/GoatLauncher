@@ -260,6 +260,7 @@ internal fun SettingsScope.autostartLabel(): String {
 internal object SettingsCatalog {
     private val main = Page.Main
     private val appearance = Page.Appearance
+    private val topBar = Page.TopBar
     private val wallpaper = Page.Wallpaper
     private val apps = Page.Apps
     private val ambient = Page.Ambient
@@ -278,6 +279,7 @@ internal object SettingsCatalog {
         section(main, "home_screen", Strings::homeScreen),
         group(
             main, "group_home",
+            nav("top_bar", main, Strings::topBar, Page.TopBar, icon = { GoatIcons.Sun }, subtitle = { "${s.clockStyle}: ${clockStyleName(account.clockStyle, s)}" }),
             nav("wallpaper", main, Strings::wallpaper, Page.Wallpaper, icon = { GoatIcons.Image },
                 subtitle = { wallpaperName(account.wallpaper, s) }),
             nav("apps", main, Strings::apps, Page.Apps, icon = { GoatIcons.Apps }, subtitle = { s.hiddenCount(device.hidden.size) }),
@@ -374,18 +376,19 @@ internal object SettingsCatalog {
         cycle("card_corners", appearance, Strings::cardCorners, options = { AccountSettings.CORNERS },
             read = { it.account.cardCorners }, label = ::cornersName,
             write = account { a, c -> a.copy(cardCorners = c) }),
+        // Os outros (relógio, saudação, tempo, botões da barra de cima) estão na página Relógio e barra de cima.
         section(appearance, "home_screen", Strings::homeScreen),
-        toggle("clock_24h", appearance, Strings::clock24h, read = { it.account.clock24h }, write = account { a, on -> a.copy(clock24h = on) }),
-        cycle("clock_style", appearance, Strings::clockStyle, options = { AccountSettings.CLOCK_STYLES },
+        toggle("clock_24h", topBar, Strings::clock24h, read = { it.account.clock24h }, write = account { a, on -> a.copy(clock24h = on) }),
+        cycle("clock_style", topBar, Strings::clockStyle, options = { AccountSettings.CLOCK_STYLES },
             read = { it.account.clockStyle }, label = ::clockStyleName,
             write = account { a, c -> a.copy(clockStyle = c) }),
-        toggle("greeting", appearance, Strings::greeting, read = { it.account.showGreeting }, write = account { a, on -> a.copy(showGreeting = on) }),
-        toggle("weather", appearance, Strings::weather, read = { it.account.showWeather }, write = account { a, on -> a.copy(showWeather = on) }),
+        toggle("greeting", topBar, Strings::greeting, read = { it.account.showGreeting }, write = account { a, on -> a.copy(showGreeting = on) }),
+        toggle("weather", topBar, Strings::weather, read = { it.account.showWeather }, write = account { a, on -> a.copy(showWeather = on) }),
         toggle("app_name", appearance, Strings::showAppName, read = { it.account.showAppName }, write = account { a, on -> a.copy(showAppName = on) }),
         // Os botões da barra de cima (as Definições ficam sempre).
-        toggle("night_button", appearance, Strings::nightButton, read = { it.account.showNightButton },
+        toggle("night_button", topBar, Strings::nightButton, read = { it.account.showNightButton },
             write = account { a, on -> a.copy(showNightButton = on) }),
-        toggle("network_button", appearance, Strings::networkButton, read = { it.account.showNetworkButton },
+        toggle("network_button", topBar, Strings::networkButton, read = { it.account.showNetworkButton },
             write = account { a, on -> a.copy(showNetworkButton = on) }),
         cycle("text_size", appearance, Strings::textSize, options = { AccountSettings.TEXT_SIZES },
             read = { it.account.textSize }, label = ::textSizeName,

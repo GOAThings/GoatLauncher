@@ -348,6 +348,7 @@
     <string name="corners_square">مربعة</string>
     <string name="corners_rounded">مستديرة قليلًا</string>
     <string name="corners_round">مستديرة</string>
+    <string name="top_bar">الساعة والشريط العلوي</string>
     <string name="clock_style">الساعة</string>
     <string name="clock_small">صغيرة</string>
     <string name="clock_large">كبيرة</string>

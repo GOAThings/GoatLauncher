@@ -342,6 +342,7 @@
     <string name="corners_square">Squadrati</string>
     <string name="corners_rounded">Arrotondati</string>
     <string name="corners_round">Tondi</string>
+    <string name="top_bar">Orologio e barra in alto</string>
     <string name="clock_style">Orologio</string>
     <string name="clock_small">Piccolo</string>
     <string name="clock_large">Grande</string>

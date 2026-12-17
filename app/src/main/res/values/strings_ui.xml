@@ -340,6 +340,7 @@
     <string name="corners_square">Square</string>
     <string name="corners_rounded">Rounded</string>
     <string name="corners_round">Round</string>
+    <string name="top_bar">Clock and top bar</string>
     <string name="clock_style">Clock</string>
     <string name="clock_small">Small</string>
     <string name="clock_large">Large</string>

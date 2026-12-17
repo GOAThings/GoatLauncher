@@ -338,6 +338,7 @@
     <string name="corners_square">각진</string>
     <string name="corners_rounded">둥근</string>
     <string name="corners_round">매우 둥근</string>
+    <string name="top_bar">시계 및 상단 바</string>
     <string name="clock_style">시계</string>
     <string name="clock_small">작게</string>
     <string name="clock_large">크게</string>
