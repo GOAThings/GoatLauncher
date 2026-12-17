@@ -48,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -146,11 +147,11 @@ private fun Modifier.clearGlass(scene: GlassScene?, shape: Shape, tint: Color, l
             val stroke = Stroke(width = 1.dp.toPx())
             val shadowPad = SHADOW_BLUR.toPx() * 2
             val shadow = if (minOf(size.width, size.height) < SHADOW_MIN.toPx()) null else
-                panelShadow(path, size, shadowPad, SHADOW_BLUR.toPx(), drop = 3.dp.toPx())
+                panelShadow(shape, path, size, shadowPad, SHADOW_BLUR.toPx(), drop = 3.dp.toPx())
             val layer = obtainGraphicsLayer().apply { compositingStrategy = CompositingStrategy.Offscreen }
             var recorded: List<Any?>? = null
             onDrawBehind {
-                if (shadow != null) drawImage(shadow, Offset(-shadowPad, -shadowPad))
+                if (shadow != null) drawPanelShadow(shadow, path, shadowPad)
                 val luma = scene?.luma
                 val dim = scene?.dim ?: 0f
                 val key = listOf(luma, origin, size, tint, dim)
@@ -193,23 +194,52 @@ private fun lumaBehind(luma: FloatArray?, origin: Offset, size: Size, w: Float, 
     return sum / ((r1 - r0 + 1) * (c1 - c0 + 1))
 }
 
-/** A sombra do painel, já desfocada, com [pad] de margem; o sítio do painel fica vazio (o vidro é translúcido). */
-private fun panelShadow(panel: Path, size: Size, pad: Float, blur: Float, drop: Float): ImageBitmap {
-    val bitmap = Bitmap.createBitmap((size.width + 2 * pad).toInt(), (size.height + 2 * pad).toInt(), Bitmap.Config.ARGB_8888)
+/**
+ * A sombra do painel, já desfocada, com [pad] de margem, feita a metade da resolução (é uma mancha desfocada: não se
+ * nota) e guardada: abrir outra vez a mesma janela (o menu da app, sempre do mesmo tamanho) não a refaz. Na SHIELD, a
+ * 4K, desfocar no CPU a sombra inteira a cada abertura era um frame perdido. O sítio do painel não se apaga aqui:
+ * corta-se ao desenhar (ver [drawPanelShadow]).
+ */
+private fun panelShadow(shape: Shape, panel: Path, size: Size, pad: Float, blur: Float, drop: Float): ImageBitmap {
+    val key = ShadowKey(shape, size.width.roundToInt(), size.height.roundToInt(), pad, blur, drop)
+    synchronized(shadowCache) { shadowCache[key]?.let { return it } }
+    val k = SHADOW_SCALE
+    val bitmap = Bitmap.createBitmap(
+        ((size.width + 2 * pad) * k).roundToInt().coerceAtLeast(1),
+        ((size.height + 2 * pad) * k).roundToInt().coerceAtLeast(1),
+        Bitmap.Config.ARGB_8888,
+    )
     val canvas = android.graphics.Canvas(bitmap)
-    val outline = panel.asAndroidPath()
-    canvas.save()
+    canvas.scale(k, k)
     canvas.translate(pad, pad + drop)
-    canvas.drawPath(outline, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+    canvas.drawPath(panel.asAndroidPath(), android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
         color = android.graphics.Color.argb((SHADOW_ALPHA * 255).toInt(), 0, 0, 0)
-        maskFilter = BlurMaskFilter(blur, BlurMaskFilter.Blur.NORMAL)
+        maskFilter = BlurMaskFilter(blur * k, BlurMaskFilter.Blur.NORMAL)
     })
-    canvas.restore()
-    canvas.translate(pad, pad)
-    canvas.drawPath(outline, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-        xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR)
-    })
-    return bitmap.asImageBitmap()
+    val image = bitmap.asImageBitmap()
+    synchronized(shadowCache) { shadowCache[key] = image }
+    return image
+}
+
+/** Desenha a [shadow] do painel ([path]) à volta dele, sem tocar no sítio do painel (o vidro é translúcido). */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawPanelShadow(shadow: ImageBitmap, path: Path, pad: Float) {
+    clipPath(path, androidx.compose.ui.graphics.ClipOp.Difference) {
+        drawImage(
+            shadow,
+            dstOffset = IntOffset(-pad.roundToInt(), -pad.roundToInt()),
+            dstSize = IntSize((size.width + 2 * pad).roundToInt(), (size.height + 2 * pad).roundToInt()),
+            filterQuality = FilterQuality.Low,
+        )
+    }
+}
+
+private data class ShadowKey(val shape: Shape, val w: Int, val h: Int, val pad: Float, val blur: Float, val drop: Float)
+
+private const val SHADOW_SCALE = 0.5f
+
+/** As últimas sombras feitas (poucas janelas e painéis, de poucos tamanhos). */
+private val shadowCache = object : LinkedHashMap<ShadowKey, ImageBitmap>(16, 0.75f, true) {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<ShadowKey, ImageBitmap>?) = size > 12
 }
 
 /** Mede [pixels] (w×h) numa grelha [LUMA_COLS]×[LUMA_ROWS] de brilhos (0–1). */
@@ -249,12 +279,15 @@ private const val POPUP_SCRIM = 0.4f
 
 /**
  * O fundo de uma janela: o ecrã inteiro escurecido por igual em todas; o vidro lá dentro sabe que o fundo ficou mais
- * escuro (o véu adapta-se ao que vê).
+ * escuro (o véu adapta-se ao que vê). [alpha] (lido só ao desenhar) faz aparecer o escurecimento sem uma camada do
+ * tamanho do ecrã: quem a usa dá a mesma ao seu painel (ver [fadeAlpha]). Com o fade de uma camada inteira por cima, a
+ * SHIELD a 4K compunha o ecrã todo duas vezes em cada frame do abrir e fechar do menu.
  */
 @Composable
 fun PopupBackdrop(
     modifier: Modifier = Modifier,
     contentAlignment: Alignment = Alignment.TopStart,
+    alpha: () -> Float = { 1f },
     content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit,
 ) {
     val parent = LocalGlassScene.current
@@ -265,7 +298,7 @@ fun PopupBackdrop(
     }
     androidx.compose.runtime.CompositionLocalProvider(LocalGlassScene provides scene) {
         Box(
-            Modifier.fillMaxSize().background(Color.Black.copy(alpha = POPUP_SCRIM)).then(modifier),
+            Modifier.fillMaxSize().drawBehind { drawRect(Color.Black, alpha = POPUP_SCRIM * alpha()) }.then(modifier),
             contentAlignment = contentAlignment,
             content = content,
         )
@@ -463,4 +496,12 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
         style = MaterialTheme.typography.labelSmall,
         color = GoatColors.TextFaint,
     )
+}
+
+/** A transparência [alpha] (lida só ao desenhar) num painel, na camada dele: para o fade das janelas (ver [PopupBackdrop]). */
+// ModulateAlpha: a transparência vai a cada desenho, sem pôr o painel numa camada à parte (que cortaria a sombra, por fora
+// dele). Nos 120 ms do fade nota-se o vidro por cima da sombra; parado (alpha 1) não muda nada.
+fun Modifier.fadeAlpha(alpha: () -> Float): Modifier = graphicsLayer {
+    this.alpha = alpha()
+    compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
 }

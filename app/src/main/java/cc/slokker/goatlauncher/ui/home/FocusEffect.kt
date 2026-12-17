@@ -4,13 +4,8 @@ import android.graphics.Matrix
 import android.graphics.SweepGradient
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.lerp
 import kotlinx.coroutines.delay
@@ -214,19 +209,24 @@ fun Modifier.focusEffect(
     val visible = focused && !moving && LocalFadeSlotActive.current
     val animation = effect.animationOf(style.animation)
     // Pulsar, respirar e a luz a rodar: começam depois de o ecrã acabar de mudar para o cartão novo (ver ANIM_START_MS);
-    // até lá o efeito fica como no início da volta (sem salto quando começa).
+    // até lá o efeito fica como no início da volta (sem salto quando começa). Não correm para sempre: ~ANIM_RUN_MS e
+    // acabam a volta em que vão (a fase 1 desenha-se como a 0). Parado no ecrã inicial, a launcher deixa de pedir
+    // frames (a SHIELD contava 360 em 10 s sem nada a mexer); a tecla seguinte que mude o foco recomeça-as.
     val animating = visible && animation != AccountSettings.ANIM_NONE
-    var started by remember(animating) { mutableStateOf(false) }
-    if (animating) LaunchedEffect(Unit) { delay(ANIM_START_MS); started = true }
-    val phaseState = if (animating && started) {
-        rememberInfiniteTransition(label = "focusAnim").animateFloat(
-            0f, 1f, infiniteRepeatable(tween(effect.period(animation), easing = LinearEasing), RepeatMode.Restart), label = "phase",
-        )
-    } else {
-        null
+    val phase = remember { Animatable(0f) }
+    LaunchedEffect(animating, animation) {
+        phase.snapTo(0f)
+        if (!animating) return@LaunchedEffect
+        delay(ANIM_START_MS)
+        val period = effect.period(animation)
+        repeat(((ANIM_RUN_MS + period - 1) / period).coerceAtLeast(1)) {
+            phase.snapTo(0f)
+            phase.animateTo(1f, tween(period, easing = LinearEasing))
+        }
+        phase.snapTo(0f)
     }
-    // O vidro tem sempre uma faixa de luz que o atravessa. Entre passagens não há nada a mexer: espera sem pedir
-    // frames (o ecrã fica parado), como a Apple TV.
+    // O vidro tem uma faixa de luz que o atravessa [GLASS_PASSES] vezes quando o foco chega, e depois fica parado,
+    // como a Apple TV. Entre passagens e no fim não há nada a mexer: não se pedem frames.
     val sweeping = visible && effect.alwaysAnimated
     val sweep = remember { Animatable(1f) }
     LaunchedEffect(sweeping) {
@@ -235,10 +235,10 @@ fun Modifier.focusEffect(
             return@LaunchedEffect
         }
         delay(GLASS_FIRST_MS)
-        while (true) {
+        repeat(GLASS_PASSES) { i ->
+            if (i > 0) delay(GLASS_REST_MS)
             sweep.snapTo(0f)
             sweep.animateTo(1f, tween(GLASS_SWEEP_MS, easing = LinearEasing))
-            delay(GLASS_REST_MS)
         }
     }
     return drawWithCache {
@@ -260,9 +260,9 @@ fun Modifier.focusEffect(
                 drawRoundRect(GoatColors.Accent, Offset(stroke / 2, stroke / 2), edge, corners, style = Stroke(stroke), alpha = a)
                 return@onDrawWithContent
             }
-            val phase = phaseState?.value ?: 0f
+            val p = phase.value
             // Intensidade da animação, de 0 a 1 (o pulsar nunca apaga de todo; o respirar quase).
-            val wave = 0.5f - 0.5f * cos(2f * PI.toFloat() * phase)
+            val wave = 0.5f - 0.5f * cos(2f * PI.toFloat() * p)
             val k = when (animation) {
                 AccountSettings.ANIM_PULSE -> 0.55f + 0.45f * wave
                 AccountSettings.ANIM_BREATH -> 0.15f + 0.85f * wave
@@ -301,7 +301,7 @@ fun Modifier.focusEffect(
                 }
                 FocusEffectKind.AURORA -> {
                     // Na aurora, a "luz a rodar" é o próprio gradiente a girar.
-                    val angle = if (shine) AURORA_ANGLE + phase * 360f else AURORA_ANGLE
+                    val angle = if (shine) AURORA_ANGLE + p * 360f else AURORA_ANGLE
                     drawAurora(auroraColors(style.color), angle, stroke, radius, a * (0.4f + 0.6f * k))
                 }
                 FocusEffectKind.VIEWFINDER -> drawViewfinder(color, a * k)
@@ -325,8 +325,8 @@ fun Modifier.focusEffect(
                 val light = if (effect == FocusEffectKind.GLOW) lerp(glowColor(style.color, appColor), Color.White, 0.6f) else Color.White
                 when (effect) {
                     FocusEffectKind.BORDER, FocusEffectKind.GLOW, FocusEffectKind.REFLECTION ->
-                        drawShine(light, phase * 360f, stroke, radius, a)
-                    FocusEffectKind.RING -> drawShine(light, phase * 360f, stroke, radius, a, grow = RING_GAP.toPx() + stroke / 2)
+                        drawShine(light, p * 360f, stroke, radius, a)
+                    FocusEffectKind.RING -> drawShine(light, p * 360f, stroke, radius, a, grow = RING_GAP.toPx() + stroke / 2)
                     // Na aurora a luz é o gradiente a rodar (acima); os outros não aceitam esta animação.
                     FocusEffectKind.GLASS, FocusEffectKind.AURORA, FocusEffectKind.VIEWFINDER, FocusEffectKind.UNDERLINE,
                     FocusEffectKind.DIM, FocusEffectKind.SHADOW,
@@ -343,6 +343,9 @@ fun Modifier.focusEffect(
  * e com a animação a correr via-se a luz parar um instante.
  */
 private const val ANIM_START_MS = 1100L
+
+/** Quanto tempo correm pulsar, respirar e a luz a rodar depois de o foco chegar (acabam a volta em que vão). */
+private const val ANIM_RUN_MS = 12_000
 
 /** A luz que dá a volta ao contorno do cartão ([angle] em graus); [grow] afasta-a do cartão (o anel flutuante). */
 private fun DrawScope.drawShine(color: Color, angle: Float, stroke: Float, corner: Float, alpha: Float, grow: Float = 0f) {
@@ -511,6 +514,9 @@ private fun DrawScope.drawGlassSweep(t: Float, corner: Float, alpha: Float) {
 private const val GLASS_FIRST_MS = 1100L
 private const val GLASS_SWEEP_MS = 2000
 private const val GLASS_REST_MS = 1600L
+
+/** Quantas vezes a faixa do vidro passa quando o foco chega a um cartão. */
+private const val GLASS_PASSES = 3
 
 /** Quatro cantos em L à volta do cartão, como no visor de uma câmara. */
 private fun DrawScope.drawViewfinder(color: Color, alpha: Float) {

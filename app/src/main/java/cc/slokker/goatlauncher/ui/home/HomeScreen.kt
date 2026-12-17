@@ -25,6 +25,10 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -624,7 +628,15 @@ fun HomeScreen(vm: LauncherViewModel) {
                 // Guarda a última app para o fade de saída não ficar vazio.
                 var menuShown by remember { mutableStateOf<LauncherApp?>(null) }
                 state.menu?.let { menuShown = it }
-                AnimatedVisibility(visible = state.menu != null, enter = fadeIn(tween(MENU_MS, delayMillis = MENU_BUILD_MS)), exit = fadeOut(tween(MENU_MS))) {
+                // O fade não é o do AnimatedVisibility (uma camada do ecrã inteiro, que na SHIELD a 4K se compunha a
+                // cada frame): o escurecimento e o painel do menu leem a transparência ao desenhar (ver PopupBackdrop).
+                AnimatedVisibility(visible = state.menu != null, enter = EnterTransition.None, exit = ExitTransition.None) {
+                    val menuAlpha by transition.animateFloat(
+                        transitionSpec = {
+                            if (targetState == EnterExitState.Visible) tween(MENU_MS, delayMillis = MENU_BUILD_MS) else tween(MENU_MS)
+                        },
+                        label = "menuAlpha",
+                    ) { if (it == EnterExitState.Visible) 1f else 0f }
                     val app = menuShown ?: return@AnimatedVisibility
                     val isFavorite = favorites.any { it.packageName == app.packageName }
                     // As apps do sistema não se desinstalam (o Android só ofereceria desinstalar as atualizações).
@@ -698,6 +710,7 @@ fun HomeScreen(vm: LauncherViewModel) {
                             val lock = app.packageName !in device.locked
                             vm.withParentalUnlocked { vm.setLocked(app.packageName, lock) }
                         },
+                        alpha = { menuAlpha },
                     )
                 }
 

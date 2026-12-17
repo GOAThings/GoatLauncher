@@ -57,6 +57,7 @@ import cc.slokker.goatlauncher.ui.common.GlassRow
 import cc.slokker.goatlauncher.ui.common.dialogPanel
 import cc.slokker.goatlauncher.ui.common.PopupBackdrop
 import cc.slokker.goatlauncher.ui.common.popupGlass
+import cc.slokker.goatlauncher.ui.common.fadeAlpha
 import cc.slokker.goatlauncher.ui.theme.GoatColors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -141,17 +142,20 @@ internal fun AppMenu(
     onToggleLock: () -> Unit,
     /** null nas apps do sistema. */
     onUninstall: (() -> Unit)?,
+    /** A transparência do fade de abrir e fechar (lida só ao desenhar). */
+    alpha: () -> Float = { 1f },
 ) {
     val s = LocalStrings.current
     val first = remember { FocusRequester() }
     val firstMore = remember { FocusRequester() }
     var more by remember(app.packageName) { mutableStateOf(false) }
     // Voltar é tratado no ecrã (fecha o menu); aqui só se escurece um pouco o fundo e se prende o foco ao menu.
-    PopupBackdrop {
+    PopupBackdrop(alpha = alpha) {
         Column(
             Modifier
                 .placeNear(anchor)
                 .width(MENU_WIDTH)
+                .fadeAlpha(alpha)
                 // O vidro de todas as janelas (sem desfocagem: não copia o ecrã ao abrir).
                 .popupGlass()
                 .padding(8.dp)
