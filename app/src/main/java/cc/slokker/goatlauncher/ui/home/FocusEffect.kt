@@ -1,5 +1,12 @@
 package cc.slokker.goatlauncher.ui.home
 
+import kotlin.math.roundToInt
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ColorFilter
 import android.graphics.Matrix
 import android.graphics.SweepGradient
 import androidx.compose.animation.core.Animatable
@@ -430,19 +437,58 @@ private fun glowColor(chosen: Color?, appColor: Color): Color {
 /**
  * Halo à volta do cartão: retângulos arredondados cada vez maiores e mais transparentes, por baixo do cartão
  * (as sombras do Canvas, setShadowLayer, não aparecem aqui com a aceleração por hardware).
+ * Os retângulos pintam-se uma vez numa imagem branca (a metade da resolução: é uma mancha suave), guardada por tamanho,
+ * e cada frame desenha só essa imagem, na cor e transparência do momento. Antes eram 12 retângulos do tamanho do cartão
+ * em cada frame, 24 no vidro (sombra e halo), em dois cartões a meio de cada movimento: na SHIELD a 4K isso levava a GPU
+ * aos 14–16 ms por frame, no limite dos 60 fps.
  */
 private fun DrawScope.drawGlow(color: Color, blur: Float, corner: Float, alpha: Float, dy: Float = 0f) {
     if (alpha <= 0f || blur <= 0f) return
-    val layer = color.copy(alpha = color.alpha * (alpha.coerceIn(0f, 1f) * GLOW_LAYER_ALPHA))
+    // O halo do "brilho" muda de tamanho ao pulsar: em passos de 2 px, para a cache não crescer a cada frame.
+    val b = (blur / 2f).roundToInt().coerceAtLeast(1) * 2f
+    val image = glowImage(size.width.roundToInt(), size.height.roundToInt(), b, corner)
+    drawImage(
+        image,
+        dstOffset = IntOffset((-b).roundToInt(), (-b + dy).roundToInt()),
+        dstSize = IntSize((size.width + 2 * b).roundToInt(), (size.height + 2 * b).roundToInt()),
+        alpha = (color.alpha * alpha).coerceIn(0f, 1f),
+        colorFilter = ColorFilter.tint(color.copy(alpha = 1f), BlendMode.SrcIn),
+        filterQuality = FilterQuality.Low,
+    )
+}
+
+/** O halo branco de um cartão [w]×[h] (com [blur] de margem à volta), feito uma vez e guardado (ver [drawGlow]). */
+private fun glowImage(w: Int, h: Int, blur: Float, corner: Float): ImageBitmap {
+    val key = GlowKey(w, h, blur, corner)
+    synchronized(glowCache) { glowCache[key]?.let { return it } }
+    val k = GLOW_SCALE
+    val bitmap = android.graphics.Bitmap.createBitmap(
+        ((w + 2 * blur) * k).roundToInt().coerceAtLeast(1),
+        ((h + 2 * blur) * k).roundToInt().coerceAtLeast(1),
+        android.graphics.Bitmap.Config.ARGB_8888,
+    )
+    val canvas = android.graphics.Canvas(bitmap)
+    canvas.scale(k, k)
+    canvas.translate(blur, blur)
+    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.argb((GLOW_LAYER_ALPHA * 255).roundToInt(), 255, 255, 255)
+    }
     for (i in GLOW_LAYERS downTo 1) {
         val spread = blur * i / GLOW_LAYERS
-        drawRoundRect(
-            layer,
-            Offset(-spread, -spread + dy),
-            Size(size.width + 2 * spread, size.height + 2 * spread),
-            CornerRadius(corner + spread),
-        )
+        canvas.drawRoundRect(-spread, -spread, w + spread, h + spread, corner + spread, corner + spread, paint)
     }
+    val image = bitmap.asImageBitmap()
+    synchronized(glowCache) { glowCache[key] = image }
+    return image
+}
+
+private data class GlowKey(val w: Int, val h: Int, val blur: Float, val corner: Float)
+
+private const val GLOW_SCALE = 0.5f
+
+/** Os últimos halos feitos (poucos tamanhos de cartão; o brilho a pulsar faz alguns mais). */
+private val glowCache = object : LinkedHashMap<GlowKey, ImageBitmap>(32, 0.75f, true) {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<GlowKey, ImageBitmap>?) = size > 32
 }
 
 /** Quantas camadas tem o halo e quanto pinta cada uma (sobrepostas, ficam mais fortes junto ao cartão). */
