@@ -1,5 +1,13 @@
 package cc.slokker.goatlauncher.ui.home
 
+import androidx.compose.ui.geometry.isUnspecified
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.core.Animatable
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -225,6 +233,7 @@ internal fun ContinueSection(
         // Os cartões novos constroem-se primeiro e só depois há fade: na SHIELD construí-los levava um frame de ~40 ms,
         // e com o AnimatedContent ele caía no início do fade (a doca perdia um frame a cada troca de app).
         HomeStyle.AppleTv -> BuildThenFade(
+            modulateAlpha = true,
             target = current?.let { it to items },
             keyOf = { it?.first?.packageName },
             outMs = 120,
@@ -250,6 +259,7 @@ internal fun ContinueSection(
             }
         }
         HomeStyle.SideColumn -> BuildThenFade(
+            modulateAlpha = true,
             target = current?.let { it to items },
             keyOf = { it?.first?.packageName },
             outMs = 120,
@@ -280,6 +290,7 @@ internal fun ContinueSection(
             }
         }
         HomeStyle.Carousel -> BuildThenFade(
+            modulateAlpha = true,
             target = current,
             keyOf = { it?.packageName },
             outMs = 140,
@@ -306,6 +317,7 @@ internal fun ContinueSection(
         }
         // Como na Apple TV: o destaque novo constrói-se primeiro (na SHIELD ~30 ms) e só depois há fade.
         HomeStyle.Shelf, HomeStyle.Spotlight -> BuildThenFade(
+            modulateAlpha = true,
             target = current,
             keyOf = { it?.packageName },
             outMs = 140,
@@ -414,12 +426,47 @@ internal fun rememberHeroBackdropState(item: WatchNextItem?): State<HeroBackdrop
 internal fun HeroBackdropImage(backdrop: HeroBackdrop, visible: Boolean) {
     var shown by remember { mutableStateOf<Painter?>(null) }
     if (backdrop.fullBleed && backdrop.loaded != null) shown = backdrop.loaded
-    AnimatedVisibility(visible = visible, enter = fadeIn(tween(400)), exit = fadeOut(tween(300))) {
-        Crossfade(targetState = shown, animationSpec = tween(450), label = "backdrop") { painter ->
-            if (painter != null) {
-                Image(painter, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+    // Os fades desenham as imagens já transparentes, sem camadas: o AnimatedVisibility e o Crossfade de antes punham o
+    // ecrã inteiro em camadas à parte durante cada troca, e na SHIELD a 4K isso eram 12–14 ms de GPU por frame durante
+    // ~0,4 s, sempre que o destaque mudava para um conteúdo com imagem.
+    val show = remember { Animatable(if (visible) 1f else 0f) }
+    LaunchedEffect(visible) { show.animateTo(if (visible) 1f else 0f, tween(if (visible) 400 else 300)) }
+    var current by remember { mutableStateOf(shown) }
+    var previous by remember { mutableStateOf<Painter?>(null) }
+    val mix = remember { Animatable(1f) }
+    LaunchedEffect(shown) {
+        if (shown === current) return@LaunchedEffect
+        previous = current
+        current = shown
+        mix.snapTo(0f)
+        mix.animateTo(1f, tween(450))
+        previous = null
+    }
+    Spacer(
+        Modifier.fillMaxSize().drawBehind {
+            val a = show.value
+            if (a <= 0f) return@drawBehind
+            clipRect {
+                previous?.let { drawCropped(it, a * (1f - mix.value)) }
+                current?.let { drawCropped(it, a * (if (previous != null) mix.value else 1f)) }
             }
-        }
+        },
+    )
+}
+
+/** [painter] a encher a caixa como o ContentScale.Crop (ao centro), com [alpha]. */
+private fun DrawScope.drawCropped(painter: Painter, alpha: Float) {
+    if (alpha <= 0f) return
+    val intrinsic = painter.intrinsicSize
+    if (intrinsic.isUnspecified || intrinsic.width <= 0f || intrinsic.height <= 0f) {
+        with(painter) { draw(size, alpha) }
+        return
+    }
+    val scale = maxOf(size.width / intrinsic.width, size.height / intrinsic.height)
+    val w = intrinsic.width * scale
+    val h = intrinsic.height * scale
+    translate((size.width - w) / 2f, (size.height - h) / 2f) {
+        with(painter) { draw(Size(w, h), alpha) }
     }
 }
 
@@ -442,12 +489,16 @@ internal fun HomeScrims(side: () -> Float, columnDim: () -> Float, appsDim: () -
                 ),
             ),
     )
-    Box(
-        Modifier
-            .fillMaxSize()
-            .graphicsLayer { alpha = side() }
-            .background(Brush.horizontalGradient(0f to Color.Black.copy(alpha = 0.7f), 0.45f to Color.Black.copy(alpha = 0.35f), 0.75f to Color.Transparent)),
+    // A transparência vai no próprio desenho, sem camadas: uma camada do ecrã inteiro a meio de um fade custava, na SHIELD
+    // a 4K, uns 10 ms de GPU por frame.
+    val sideBrush = remember {
+        Brush.horizontalGradient(0f to Color.Black.copy(alpha = 0.7f), 0.45f to Color.Black.copy(alpha = 0.35f), 0.75f to Color.Transparent)
+    }
+    Spacer(
+        Modifier.fillMaxSize().drawBehind {
+            side().takeIf { it > 0f }?.let { drawRect(sideBrush, alpha = it) }
+            columnDim().takeIf { it > 0f }?.let { drawRect(Color.Black, alpha = 0.45f * it) }
+            appsDim().takeIf { it > 0f }?.let { drawRect(Color.Black, alpha = 0.6f * it) }
+        },
     )
-    Box(Modifier.fillMaxSize().graphicsLayer { alpha = columnDim() }.background(Color.Black.copy(alpha = 0.45f)))
-    Box(Modifier.fillMaxSize().graphicsLayer { alpha = appsDim() }.background(Color.Black.copy(alpha = 0.6f)))
 }

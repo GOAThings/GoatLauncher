@@ -94,6 +94,12 @@ internal fun <T> BuildThenFade(
     canPrebuild: () -> Boolean = { true },
     /** Desenhar os construídos antes uns frames quase transparentes, para a GPU compilar já os shaders deles. */
     warmPrebuilt: Boolean = true,
+    /**
+     * O fade aplica a transparência a cada desenho, sem pôr o conteúdo numa camada à parte. Para os destaques: na SHIELD
+     * a 4K, a camada do tamanho da secção levava a GPU aos 14 ms por frame durante cada troca. Onde o conteúdo tem
+     * coisas por cima umas das outras nota-se um pouco durante o fade; nos separadores fica a camada.
+     */
+    modulateAlpha: Boolean = false,
     /** Onde ficam, dentro da caixa, o que entra e o que sai (ex.: em baixo, se tiverem alturas diferentes). */
     contentAlignment: Alignment = Alignment.TopStart,
     /** O novo entra deslocado esta fração da largura dele (negativa = da esquerda), com a mola do [slide]. */
@@ -191,6 +197,7 @@ internal fun <T> BuildThenFade(
                 Box(
                     Modifier
                         .graphicsLayer {
+                            if (modulateAlpha) compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
                             // Os guardados ficam a 0: a camada não se desenha.
                             alpha = when {
                                 isCurrent -> inAlpha.value

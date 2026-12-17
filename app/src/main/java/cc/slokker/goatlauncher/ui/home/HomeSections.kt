@@ -122,6 +122,7 @@ internal fun ShelfHero(
         // ‹ › trocam o conteúdo a deslizar para o lado para onde se anda. O novo constrói-se primeiro (na SHIELD o
         // frame em que se compõe custava um frame à animação) e fica encostado a baixo, como os botões por baixo dele.
         BuildThenFade(
+            modulateAlpha = true,
             target = item,
             keyOf = { it.id },
             outMs = 160,
