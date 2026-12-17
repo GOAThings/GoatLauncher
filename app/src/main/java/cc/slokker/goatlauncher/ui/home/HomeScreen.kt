@@ -1,5 +1,9 @@
 package cc.slokker.goatlauncher.ui.home
 
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import cc.slokker.goatlauncher.ui.common.OkKeys
@@ -91,6 +95,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import cc.slokker.goatlauncher.data.LauncherApp
+import cc.slokker.goatlauncher.data.WatchNextItem
 import cc.slokker.goatlauncher.data.SystemIntents
 import cc.slokker.goatlauncher.ui.LauncherViewModel
 import cc.slokker.goatlauncher.ui.LocalStrings
@@ -176,24 +181,32 @@ fun HomeScreen(vm: LauncherViewModel) {
     // Apps) fica o do último favorito. Antes passava a "nenhum", e na Apple TV isso reconstruía o ecrã a meio do deslize
     // para as outras apps (na SHIELD, um frame comprido que fazia a grelha saltar), para nada: os cartões já lá não se veem.
     var sectionPkg by remember { mutableStateOf(vm.focusedPackage) }
+    var shelfIndex by remember { mutableIntStateOf(0) }
     val currentFavorites by rememberUpdatedState(favorites)
     LaunchedEffect(Unit) {
         snapshotFlow { state.focusedPkg }.collectLatest { pkg ->
             if (pkg != null && currentFavorites.none { it.packageName == pkg }) return@collectLatest
             if (sectionPkg != null) delay(SECTION_SETTLE_MS)
+            if (pkg != sectionPkg) shelfIndex = 0
             sectionPkg = pkg
         }
     }
     // A app do destaque sem contar com o separador aberto: o fundo e os véus seguem o separador que está a aparecer
     // (fadeScreen), e não mudam no frame em que o separador novo se constrói (ver TabCrossfade).
-    val heroApp = favorites.firstOrNull { it.packageName == sectionPkg }?.takeIf { account.showContinueWatching }
-    val heroItems = heroApp?.let { watchNext[it.packageName] }.orEmpty()
-    val sectionApp = heroApp?.takeIf { !onApps }
-    val sectionItems = if (sectionApp != null) heroItems else emptyList()
-    var shelfIndex by remember(sectionPkg) { mutableIntStateOf(0) }
-    val shelfPos = shelfIndex.coerceIn(0, (heroItems.size - 1).coerceAtLeast(0))
-    // O conteúdo que enche o fundo: o do destaque, ou (apps ao lado) o primeiro da app com foco.
-    val shelfItem = heroItems.getOrNull(shelfPos)?.takeIf { style.heroBackdrop }
+    // Num estado derivado, lido só onde se usa (a secção, o fundo, o vidro): aqui, no corpo do ecrã, cada troca de
+    // destaque voltava a compor o ecrã todo (os cartões todos, a barra de cima). Na SHIELD era um frame de ~33 ms
+    // (12 ms a compor, 12 ms a medir) a cada vez que o foco pousava noutro favorito.
+    val showContinue = account.showContinueWatching
+    val heroBackdropOn = style.heroBackdrop
+    val heroState = remember(favorites, showContinue, heroBackdropOn) {
+        derivedStateOf {
+            val app = favorites.firstOrNull { it.packageName == sectionPkg }?.takeIf { showContinue }
+            val items = app?.let { watchNext[it.packageName] }.orEmpty()
+            val pos = shelfIndex.coerceIn(0, (items.size - 1).coerceAtLeast(0))
+            // O conteúdo que enche o fundo: o do destaque, ou (apps ao lado) o primeiro da app com foco.
+            HeroPick(app, items, pos, items.getOrNull(pos)?.takeIf { heroBackdropOn })
+        }
+    }
     // O separador cujo fade já começou. Lê-se só no TabBackdrop: mudá-lo não volta a compor o ecrã todo.
     val fadeScreen = remember { mutableStateOf(screen) }
 
@@ -238,7 +251,7 @@ fun HomeScreen(vm: LauncherViewModel) {
     val sectionActions = SectionActions(
         open = { vm.openWatchNext(context, it) },
         prev = { if (shelfIndex > 0) shelfIndex-- },
-        next = { if (shelfIndex < sectionItems.size - 1) shelfIndex++ },
+        next = { if (!onApps && shelfIndex < heroState.value.items.size - 1) shelfIndex++ },
         focusItem = { shelfIndex = it },
         down = { focusApp(it.packageName) },
     )
@@ -360,7 +373,9 @@ fun HomeScreen(vm: LauncherViewModel) {
 
     // Fundo do destaque: a imagem do conteúdo, se tiver a forma do ecrã (ver rememberHeroBackdrop). Lê-se só no fundo e no
     // destaque (ver rememberHeroBackdropState): quando a imagem carrega, o ecrã todo não volta a compor.
-    val backdrop = rememberHeroBackdropState(shelfItem)
+    val backdropHolder = remember { mutableStateOf<State<HeroBackdrop>?>(null) }
+    HeroBackdropLoader({ heroState.value.backdropItem }, backdropHolder)
+    val backdrop = remember { derivedStateOf { backdropHolder.value?.value ?: NoHeroBackdrop } }
 
     // Modo ambiente: sem tocar no comando durante account.idleMinutes (com o launcher à frente), fica só o fundo
     // e as horas. Ao voltar de uma app, a contagem recomeça.
@@ -476,8 +491,8 @@ fun HomeScreen(vm: LauncherViewModel) {
                         true
                     },
             ) {
-                TabBackdrop(backdrop, hero = shelfItem != null, columnLayout = columnLayout, tab = fadeScreen)
-                GlassLumaSource(glassScene, backdrop, shelfItem?.imageUri, wallpaperImage(LocalContext.current, account.wallpaper, menuWallpaper))
+                TabBackdrop(backdrop, hero = { heroState.value.backdropItem != null }, columnLayout = columnLayout, tab = fadeScreen)
+                GlassLumaSource(glassScene, backdrop, { heroState.value.backdropItem?.imageUri }, wallpaperImage(LocalContext.current, account.wallpaper, menuWallpaper))
 
                 Column(Modifier.fillMaxSize().padding(TvSafePadding)) {
                     // Nas Definições (página inteira) a barra de cima esconde-se, ao ritmo do fade da página, e o foco
@@ -575,8 +590,10 @@ fun HomeScreen(vm: LauncherViewModel) {
                             HomeBody(
                                 style = style,
                                 section = { modifier ->
-                                    // heroApp (e não sectionApp): ao ir para as Apps, o Início fica igual enquanto desaparece no fade.
-                                    ContinueSection(style, heroApp, heroItems, shelfPos, showLogo = !backdrop.value.fullBleed, actions = sectionActions, modifier = modifier)
+                                    // O destaque sem contar com o separador aberto: ao ir para as Apps, o Início fica igual
+                                    // enquanto desaparece no fade. Lido aqui: trocar de destaque volta a compor só a secção.
+                                    val hero = heroState.value
+                                    ContinueSection(style, hero.app, hero.items, hero.pos, showLogo = !backdrop.value.fullBleed, actions = sectionActions, modifier = modifier)
                                 },
                                 favorites = {
                                     when {
@@ -795,8 +812,9 @@ fun HomeScreen(vm: LauncherViewModel) {
  * o papel de parede. Lê o estado do destaque só aqui (o ecrã todo não volta a compor quando ele carrega).
  */
 @Composable
-private fun GlassLumaSource(scene: GlassScene, backdropState: State<HeroBackdrop>, heroImage: Any?, wallpaper: Any?) {
-    val source = if (backdropState.value.fullBleed && heroImage != null) heroImage else wallpaper
+private fun GlassLumaSource(scene: GlassScene, backdropState: State<HeroBackdrop>, heroImage: () -> Any?, wallpaper: Any?) {
+    val image = heroImage()
+    val source = if (backdropState.value.fullBleed && image != null) image else wallpaper
     val grid = rememberLumaGrid(source)
     LaunchedEffect(grid) { if (grid != null) scene.luma = grid }
 }
@@ -807,13 +825,13 @@ private fun GlassLumaSource(scene: GlassScene, backdropState: State<HeroBackdrop
  * Lê [tab] e a imagem do destaque ([backdropState]) aqui dentro: só isto volta a compor quando mudam.
  */
 @Composable
-private fun TabBackdrop(backdropState: State<HeroBackdrop>, hero: Boolean, columnLayout: Boolean, tab: State<Screen>) {
+private fun TabBackdrop(backdropState: State<HeroBackdrop>, hero: () -> Boolean, columnLayout: Boolean, tab: State<Screen>) {
     val backdrop = backdropState.value
     val onApps = tab.value == Screen.Apps
     val onSettings = tab.value == Screen.Settings
     HeroBackdropImage(backdrop, visible = backdrop.fullBleed && !onApps)
     // Sempre que há destaque (com a imagem do conteúdo ou sobre o fundo normal), para o texto grande se ler.
-    val sideScrim by animateFloatAsState(if (hero && !onApps) 1f else 0f, tween(400), label = "side")
+    val sideScrim by animateFloatAsState(if (hero() && !onApps) 1f else 0f, tween(400), label = "side")
     // Apps ao lado: o texto fica por cima da imagem toda (não só à esquerda), por isso escurece-se mais.
     val columnDim by animateFloatAsState(if (columnLayout && backdrop.fullBleed && !onApps) 1f else 0f, tween(400), label = "columnDim")
     val appsDim by animateFloatAsState(if (onApps || onSettings) 1f else 0f, tween(250), label = "dim")
@@ -862,3 +880,24 @@ private fun Modifier.extendUp(by: Dp): Modifier = layout { measurable, constrain
 
 /** Sem teclas há este tempo: dá para construir, invisíveis, os separadores ainda não visitados. */
 private const val PREBUILD_IDLE_MS = 1_500L
+
+/** O destaque: a app, os conteúdos dela, o que está à vista e o que enche o fundo (null = sem imagem de fundo). */
+@Immutable
+private class HeroPick(val app: LauncherApp?, val items: List<WatchNextItem>, val pos: Int, val backdropItem: WatchNextItem?) {
+    override fun equals(other: Any?) = other is HeroPick && other.app == app && other.items == items && other.pos == pos &&
+        other.backdropItem == backdropItem
+
+    override fun hashCode() = listOf(app, items, pos, backdropItem).hashCode()
+}
+
+private val NoHeroBackdrop = HeroBackdrop(false, null)
+
+/**
+ * Carrega a imagem de fundo do destaque ([item], lido só aqui) e põe o estado em [out]: a troca de destaque volta a
+ * compor só isto, não o ecrã todo.
+ */
+@Composable
+private fun HeroBackdropLoader(item: () -> WatchNextItem?, out: MutableState<State<HeroBackdrop>?>) {
+    val state = rememberHeroBackdropState(item())
+    SideEffect { if (out.value !== state) out.value = state }
+}
