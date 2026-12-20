@@ -51,7 +51,7 @@ Once installed, the launcher finds new versions by itself (Settings → Updates)
 - Open an app when the TV turns on.
 - Parental control.
 - GOAT account sync.
-- 15 languages.
+- 21 languages.
 
 ## Build
 

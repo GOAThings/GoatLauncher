@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_guard_label">GoatLauncher: залишати головним екраном</string>
+    <string name="home_guard_description">Залишає GoatLauncher головним екраном. Якщо Android перестане використовувати його за умовчанням, кнопка Home відкриє GoatLauncher замість стандартного лаунчера або вікна вибору додатка. Служба стежить лише за тим, який додаток відкривається, і за кнопкою Home; вона нічого не читає з екрана.</string>
+</resources>

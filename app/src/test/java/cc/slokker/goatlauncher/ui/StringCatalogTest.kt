@@ -8,7 +8,7 @@ import javax.xml.parsers.DocumentBuilderFactory
 
 /**
  * Os textos do launcher: `res/values…/strings_ui.xml` (o inglês em `values`), as línguas do seletor e o [Strings].
- * Cada verificação falha com a lista do que está mal. Juntar um texto: a chave nos 16 ficheiros e o acessor no Strings.
+ * Cada verificação falha com a lista do que está mal. Juntar um texto: a chave em todos os ficheiros e o acessor no Strings.
  */
 class StringCatalogTest {
     private val res = File("src/main/res")

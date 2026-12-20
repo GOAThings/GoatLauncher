@@ -152,7 +152,7 @@ data class AccountSettings(
     val navSounds: Boolean = false,
     /** O que a app do YouTube mostra no "Continuar a ver" (com a conta ligada): um dos [YOUTUBE_FEEDS]. */
     val youtubeFeed: String = YT_BOTH,
-    /** Língua da app: "auto" (a do sistema) ou um código BCP 47 das 15 do site (ver Strings.LANGUAGES). */
+    /** Língua da app: "auto" (a do sistema) ou um código BCP 47 das 21 do site (ver Strings.LANGUAGES). */
     val language: String = "auto",
     /** Modo noite (botão ao lado da rede): fundo escurecido e, nas fotos online e na pasta, fotos escuras; de dia, claras. */
     val nightMode: Boolean = false,
