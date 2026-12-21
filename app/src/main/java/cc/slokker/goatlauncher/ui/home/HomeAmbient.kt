@@ -259,7 +259,7 @@ private fun weekday(date: String, locale: Locale): String = runCatching {
 private const val DRIFT_MS = 20_000
 
 /**
- * O logótipo DVD a andar na diagonal e a ressaltar nas bordas (de vez em quando acerta num canto); muda de cor a
+ * O logótipo DVD a andar na diagonal e a ressaltar nas bordas (acerta num canto a cada 20 minutos); muda de cor a
  * cada batida. Tudo o resto é preto (um bom protetor de ecrã para TVs OLED).
  */
 @Composable
@@ -281,24 +281,24 @@ private fun BouncingDvd(modifier: Modifier) {
         if (area == IntSize.Zero || block == IntSize.Zero) return@LaunchedEffect
         val maxX = (area.width - block.width).coerceAtLeast(0).toFloat()
         val maxY = (area.height - block.height).coerceAtLeast(0).toFloat()
+        if (maxX <= 0f || maxY <= 0f) return@LaunchedEffect
         val speed = with(density) { BOUNCE_SPEED.toPx() }
-        var p = Offset(pos.x.coerceIn(0f, maxX), pos.y.coerceIn(0f, maxY))
-        var vx = speed
-        var vy = speed * 0.75f
-        var last = withFrameNanos { it }
+        // Parte do canto de cima à esquerda; o caminho acerta num canto a cada CORNER_SECONDS.
+        val path = BouncePath(maxX, maxY, speed, CORNER_SECONDS)
+        val start = withFrameNanos { it }
+        var lastX = 0L
+        var lastY = 0L
         while (true) {
-            val t = withFrameNanos { it }
-            val dt = ((t - last) / 1e9f).coerceAtMost(0.1f)
-            last = t
-            var x = p.x + vx * dt
-            var y = p.y + vy * dt
-            val hitX = x <= 0f || x >= maxX
-            val hitY = y <= 0f || y >= maxY
-            if (hitX) { vx = -vx; x = x.coerceIn(0f, maxX) }
-            if (hitY) { vy = -vy; y = y.coerceIn(0f, maxY) }
+            val t = (withFrameNanos { it } - start) / 1e9
+            val x = path.x(t)
+            val y = path.y(t)
+            val hitX = path.hitsX(t) != lastX
+            val hitY = path.hitsY(t) != lastY
+            lastX = path.hitsX(t)
+            lastY = path.hitsY(t)
             if (hitX || hitY) colorIndex = (colorIndex + 1) % BOUNCE_COLORS.size
-            // Só no canto exato: as duas bordas na mesma frame (perto não conta).
-            if (isCornerHit(hitX, hitY, x, y, maxX, maxY, tolerance = 0f)) {
+            // As duas bordas na mesma frame só acontecem no canto (as outras batidas ficam a várias frames).
+            if (hitX && hitY) {
                 goatCorner = when {
                     x < maxX / 2 && y < maxY / 2 -> Alignment.TopStart
                     x < maxX / 2 -> Alignment.BottomStart
@@ -306,8 +306,7 @@ private fun BouncingDvd(modifier: Modifier) {
                     else -> Alignment.BottomEnd
                 }
             }
-            p = Offset(x, y)
-            pos = p
+            pos = Offset(x, y)
         }
     }
     Box(modifier.fillMaxSize().background(Color.Black).onSizeChanged { area = it }) {
@@ -381,6 +380,8 @@ fun nowPlaying(watchNext: Map<String, List<WatchNextItem>>): String? =
 private const val AMBIENT_MOVE_MINUTES = 10L
 private val BOUNCE_SPEED = 70.dp
 private const val GOAT_MS = 3_000L
+/** De quanto em quanto tempo o logótipo acerta mesmo num canto (e aparece a cabra). */
+private const val CORNER_SECONDS = 20 * 60.0
 private val BOUNCE_COLORS = listOf(
     Color.White,
     Color(0xFF7DD3FC),
