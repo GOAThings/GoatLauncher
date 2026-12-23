@@ -141,7 +141,7 @@ data class Programme(val title: String, val startMs: Long)
 
 /**
  * O que o GoatTV publica no Watch Next (o último canal) e na fila dele (os canais recentes, com as horas do programa a
- * partir da 0.32.0) só para o launcher. É um contrato entre os dois repositórios: quem o produz é o
+ * partir da 0.31.1) só para o launcher. É um contrato entre os dois repositórios: quem o produz é o
  * `scheduleText` de `itv/app/src/main/java/cc/slokker/itv/data/HomeScreen.kt` (com `HOME_UPCOMING` programas, ver
  * AppViewModel), e o GoatTvScheduleTest tem uma cópia dele. Mudar um lado obriga a mudar o outro (e o teste).
  */
