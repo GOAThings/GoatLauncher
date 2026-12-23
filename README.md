@@ -9,19 +9,22 @@ A home screen for Android TV and Google TV.
 | | |
 |---|---|
 | ![Continue watching: Spotlight](docs/screenshots/home-android-tv.jpg) | ![Continue watching: Spotlight with what's next](docs/screenshots/home-android-tv-spotlight-next.jpg) |
+| ![GoatTV's last channels](docs/screenshots/home-android-tv-last-channels.jpg) | ![Continue watching: all apps in one list](docs/screenshots/home-android-tv-all-apps.jpg) |
 | ![Continue watching: row of cards](docs/screenshots/home-android-tv-cards.jpg) | ![Continue watching: apps on the side](docs/screenshots/home-android-tv-side.jpg) |
 | ![Continue watching: carousel](docs/screenshots/home-android-tv-carousel.jpg) | ![Continue watching off](docs/screenshots/home-android-tv-off.jpg) |
 | ![Home, tvOS style](docs/screenshots/home-tvos-day.jpg) | ![Home, tvOS style at night](docs/screenshots/home-tvos-night.jpg) |
 | ![Apps tab](docs/screenshots/apps-tab.jpg) | ![Settings](docs/screenshots/settings.jpg) |
-| ![Settings, wallpaper](docs/screenshots/settings-wallpaper.jpg) | ![Appearance, Android TV style](docs/screenshots/appearance-android-tv.jpg) |
-| ![Appearance, tvOS style](docs/screenshots/appearance-tvos.jpg) | ![Aurora focus effect](docs/screenshots/effect-aurora.jpg) |
-| ![Floating ring focus effect](docs/screenshots/effect-floating-ring.jpg) | ![App menu](docs/screenshots/app-menu.jpg) |
-| ![App menu on a bright wallpaper](docs/screenshots/app-menu-bright.jpg) | |
+| ![Settings, wallpaper](docs/screenshots/settings-wallpaper.jpg) | ![Settings, sleep timer](docs/screenshots/sleep-timer.jpg) |
+| ![Appearance, Android TV style](docs/screenshots/appearance-android-tv.jpg) | ![Appearance, tvOS style](docs/screenshots/appearance-tvos.jpg) |
+| ![Aurora focus effect](docs/screenshots/effect-aurora.jpg) | ![Floating ring focus effect](docs/screenshots/effect-floating-ring.jpg) |
+| ![App menu](docs/screenshots/app-menu.jpg) | ![App menu on a bright wallpaper](docs/screenshots/app-menu-bright.jpg) |
 
-Continue watching from a Jellyfin client (RealJF) with open movies: Big Buck Bunny, Sintel, Tears of Steel and Cosmos
-Laundromat (© Blender Foundation, CC BY 3.0/4.0, [blender.org](https://studio.blender.org/films/)) and Sita Sings the
-Blues (Nina Paley, CC0, [sitasingstheblues.com](https://www.sitasingstheblues.com/)); and from GoatTV with a demo
-playlist (made-up channels). Wallpapers: "Marmolada, Italy" by Marco Bonomo (CC0, Wikimedia Commons); in the Settings and app menu shots, the "Northern lights" (NASA SVS, public domain) and "Morning fog on a lake" (Alabama Extension, CC0) videos.
+These pictures show sample content. Films: Big Buck Bunny, Sintel, Tears of Steel and Cosmos Laundromat (© Blender
+Foundation, CC BY 3.0/4.0, [blender.org](https://studio.blender.org/films/)) and Sita Sings the Blues (Nina Paley, CC0,
+[sitasingstheblues.com](https://www.sitasingstheblues.com/)). The TV channels are made up. Videos: "Earth at night" (NASA
+Johnson Space Center, public domain) and "Aerial imagery of fjords and rivers in Arctic Norway" (anotherview, CC BY 3.0).
+Wallpapers, both included in the launcher: "Golden clouds" (BLM Oregon & Washington, public domain) and "Northern lights"
+(NASA SVS, public domain).
 
 ## Install
 
