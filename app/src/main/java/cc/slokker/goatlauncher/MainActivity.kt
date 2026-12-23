@@ -19,12 +19,14 @@ import android.view.KeyEvent
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import cc.slokker.goatlauncher.data.ButtonAction
 import cc.slokker.goatlauncher.data.NavSounds
 import cc.slokker.goatlauncher.ui.LauncherRoot
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import cc.slokker.goatlauncher.ui.LauncherViewModel
+import cc.slokker.goatlauncher.ui.Strings
 import cc.slokker.goatlauncher.ui.theme.GoatTheme
 import java.lang.ref.WeakReference
 
@@ -48,7 +50,6 @@ class MainActivity : AppCompatActivity() {
         // O intent que abriu o ecrã é um pedido de uma vez. Ao recriar o ecrã (mudar a língua) volta a chegar aqui o
         // mesmo, e pedir o código ou abrir a app outra vez seria um engano.
         if (savedInstanceState == null) {
-            if (BuildConfig.DEBUG && intent.getBooleanExtra("demo_watch_next", false)) vm.enableDemoWatchNext()
             debugLook(intent)
             unlockRequest(intent)
             settingsRequest(intent)
@@ -100,9 +101,21 @@ class MainActivity : AppCompatActivity() {
         debugLook(intent)
     }
 
-    /** Só na versão de debug: --es debug_layout appletv --es debug_style shelf (sem guardar; "saved" volta ao guardado). */
+    /**
+     * Só na versão de debug: --es debug_layout appletv --es debug_style shelf (sem guardar; "saved" volta ao guardado),
+     * --es debug_update 9.9.9 mostra essa versão como nova ("none" tira-a), --es debug_language ar muda a língua sem a
+     * guardar na conta ("saved" volta à dela), --ez demo_watch_next true junta conteúdos de exemplo ao "Continuar a
+     * ver" dos 2 primeiros favoritos (até o processo acabar), --es debug_button sleep_timer faz o que um botão do comando
+     * com essa ação faria (as teclas do adb não chegam ao serviço), e --ei debug_photo_minutes 1 muda a foto do fundo de
+     * minuto a minuto (0 volta ao guardado).
+     */
     private fun debugLook(intent: Intent) {
         if (!BuildConfig.DEBUG) return
+        if (intent.getBooleanExtra("demo_watch_next", false)) vm.enableDemoWatchNext()
+        ButtonAction.entries.firstOrNull { it.id == intent.getStringExtra("debug_button") }?.let { HomeGuardService.instance?.run(it) }
+        intent.getStringExtra("debug_update")?.let { version -> vm.setDebugUpdate(version.takeIf { it != "none" }) }
+        intent.getStringExtra("debug_language")?.let { Strings.apply(if (it == "saved") vm.account.value.language else it) }
+        if (intent.hasExtra("debug_photo_minutes")) vm.setDebugPhotoMinutes(intent.getIntExtra("debug_photo_minutes", 0).takeIf { it > 0 })
         val layout = intent.getStringExtra("debug_layout") ?: return
         vm.setDebugLook(layout.takeIf { it != "saved" }, intent.getStringExtra("debug_style"))
     }

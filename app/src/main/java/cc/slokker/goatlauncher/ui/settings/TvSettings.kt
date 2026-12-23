@@ -12,14 +12,14 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.key
 import androidx.compose.ui.text.style.TextAlign
 import cc.slokker.goatlauncher.ui.common.PinPad
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -43,6 +43,7 @@ import cc.slokker.goatlauncher.ui.LocalStrings
 import cc.slokker.goatlauncher.ui.common.GlassButton
 import cc.slokker.goatlauncher.ui.common.GlassRow
 import cc.slokker.goatlauncher.ui.common.Toggle
+import cc.slokker.goatlauncher.ui.home.LocalFadeSlotActive
 import cc.slokker.goatlauncher.ui.theme.GoatColors
 
 /** Com as definições protegidas pelo controlo parental: só o botão que pede o código. */
@@ -61,7 +62,7 @@ internal fun ProtectedPage(vm: LauncherViewModel, first: FocusRequester) {
 @Composable
 internal fun AppPickerPage(vm: LauncherViewModel, first: FocusRequester, current: String?, none: String, onPick: (String?) -> Unit) {
     val apps by vm.allApps.collectAsStateWithLifecycle()
-    LazyColumn(state = rememberPaneListState(), contentPadding = PaddingValues(vertical = 4.dp)) {
+    PaneList {
         item {
             ChoiceRow(title = none, selected = current == null, onClick = { onPick(null) }, modifier = Modifier.focusRequester(first))
         }
@@ -85,7 +86,7 @@ internal fun ButtonTargetPage(
 ) {
     val s = LocalStrings.current
     val apps by vm.allApps.collectAsStateWithLifecycle()
-    LazyColumn(state = rememberPaneListState(), contentPadding = PaddingValues(vertical = 4.dp)) {
+    PaneList {
         item {
             ChoiceRow(title = s.removeButton, selected = current == null, onClick = { onApp(null) }, modifier = Modifier.focusRequester(first))
         }
@@ -112,6 +113,7 @@ internal fun buttonActionName(action: ButtonAction, s: Strings): String = when (
     ButtonAction.ANDROID_SETTINGS -> s.androidSettings
     ButtonAction.LAUNCHER_SETTINGS -> s.launcherSettings
     ButtonAction.SLEEP -> s.sleep
+    ButtonAction.SLEEP_TIMER -> s.sleepTimer
 }
 
 /** Novo código: escreve-se duas vezes. O primeiro liga o controlo parental. */
@@ -160,7 +162,7 @@ internal fun LockedAppsPage(vm: LauncherViewModel, first: FocusRequester) {
     val list = apps.orEmpty()
     Column {
         Text(s.lockedAppsHint, style = MaterialTheme.typography.bodySmall, color = GoatColors.TextFaint, modifier = Modifier.padding(start = 12.dp, bottom = 6.dp))
-        LazyColumn(state = rememberPaneListState(), contentPadding = PaddingValues(vertical = 4.dp)) {
+        PaneList {
             items(list, key = { it.packageName }) { app ->
                 val locked = app.packageName in device.locked
                 GlassRow(
@@ -192,7 +194,7 @@ internal fun ButtonsPage(vm: LauncherViewModel, first: FocusRequester, onEdit: (
     val device by vm.device.collectAsStateWithLifecycle()
     val apps by vm.allApps.collectAsStateWithLifecycle()
     val guard = rememberGuardEnabled()
-    LazyColumn(state = rememberPaneListState(), contentPadding = PaddingValues(vertical = 4.dp)) {
+    PaneList {
         items(device.buttons, key = { "${it.keyCode}:${it.scanCode}" }) { b ->
             NavRow(
                 title = buttonName(b.keyCode, b.scanCode, s),
@@ -223,20 +225,34 @@ internal fun ButtonsPage(vm: LauncherViewModel, first: FocusRequester, onEdit: (
     }
 }
 
-/** "Carrega no botão": o HomeGuardService apanha o próximo botão que se possa usar. */
+/**
+ * "Carrega no botão": o HomeGuardService apanha o próximo botão que se possa usar. [onRemove]: a mudar um botão já
+ * escolhido, também se pode ficar sem nenhum.
+ */
 @Composable
-internal fun ButtonCapturePage(first: FocusRequester, onCaptured: (Pair<Int, Int>) -> Unit, onCancel: () -> Unit) {
+internal fun ButtonCapturePage(
+    first: FocusRequester,
+    onCaptured: (Pair<Int, Int>) -> Unit,
+    onCancel: () -> Unit,
+    onRemove: (() -> Unit)? = null,
+) {
     val s = LocalStrings.current
     val captured by rememberUpdatedState(onCaptured)
-    DisposableEffect(Unit) {
-        ButtonCapture.listener = { key, scan -> captured(key to scan) }
-        onDispose { ButtonCapture.listener = null }
+    // Só com a página à vista: depois de visitada fica construída, invisível (ver BuildThenFade), e apanhava o botão
+    // seguinte; ao voltar a ela, tem de se pôr outra vez à espera.
+    val active = LocalFadeSlotActive.current
+    DisposableEffect(active) {
+        if (active) ButtonCapture.listener = { key, scan -> captured(key to scan) }
+        onDispose { if (active) ButtonCapture.listener = null }
     }
     Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
         Text(s.pressButton, style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(6.dp))
         Text(s.pressButtonHint, style = MaterialTheme.typography.bodyMedium, color = GoatColors.TextDim)
         Spacer(Modifier.height(18.dp))
-        GlassButton(s.cancel, onClick = onCancel, modifier = Modifier.focusRequester(first))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            GlassButton(s.cancel, onClick = onCancel, modifier = Modifier.focusRequester(first))
+            if (onRemove != null) GlassButton(s.removeButton, onClick = onRemove)
+        }
     }
 }

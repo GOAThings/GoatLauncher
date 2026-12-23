@@ -1,7 +1,7 @@
 package cc.slokker.goatlauncher.ui.home
 
-import cc.slokker.goatlauncher.ui.common.OkKeys
-import android.view.ViewConfiguration
+import cc.slokker.goatlauncher.ui.common.ArmedScale
+import cc.slokker.goatlauncher.ui.common.OkPress
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -9,18 +9,13 @@ import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -125,12 +120,11 @@ fun AppBanner(
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // OK tratado aqui (não pelo Surface): a pressão longa só abre o menu ao largar o botão. Assim o "largar"
-    // não cai no menu (escolhendo "Mover" sem querer) nem deixa o banner preso no estado "carregado".
-    var pressedAt by remember { mutableLongStateOf(NOT_PRESSED) }
-    var armed by remember { mutableStateOf(false) }
+    // OK tratado aqui (não pelo Surface): a pressão longa só abre o menu ao largar o botão (ver OkPress), e o banner
+    // encolhe um pouco enquanto ela está "armada".
+    val press = remember { OkPress() }
     var focused by remember { mutableStateOf(false) }
-    val armedScale by animateFloatAsState(if (armed) 0.94f else 1f, tween(120), label = "armed")
+    val armedScale by animateFloatAsState(if (press.armed) ArmedScale else 1f, tween(120), label = "armed")
     // Ícone transparente com o fundo "transparente" (Aparência): o cartão não tem cor, vê-se o fundo do ecrã.
     val container = if (isSeeThrough(custom)) Color.Transparent else app.color
     // A escala do foco é feita aqui (não pelo Surface) para o efeito de foco crescer com o cartão.
@@ -165,39 +159,9 @@ fun AppBanner(
             .focusEffect(focused, app.color, moving)
             .onFocusChanged {
                 focused = it.isFocused
-                if (it.isFocused) onFocused() else {
-                    pressedAt = NOT_PRESSED
-                    armed = false
-                }
+                if (it.isFocused) onFocused() else press.reset()
             }
-            .onPreviewKeyEvent { e ->
-                // Botão Menu do comando: abre logo o menu da app (o mesmo que manter OK).
-                if (e.key == Key.Menu) {
-                    if (e.type == KeyEventType.KeyUp) onLongClick()
-                    return@onPreviewKeyEvent true
-                }
-                if (e.key !in OkKeys) return@onPreviewKeyEvent false
-                val native = e.nativeKeyEvent
-                when (e.type) {
-                    KeyEventType.KeyDown -> when {
-                        native.repeatCount == 0 -> {
-                            pressedAt = native.eventTime
-                            armed = false
-                        }
-                        // A pressão longa fica "armada" (o banner encolhe um pouco) enquanto o botão está em baixo.
-                        pressedAt != NOT_PRESSED && (native.isLongPress || native.eventTime - pressedAt >= LONG_PRESS_MS) -> armed = true
-                    }
-                    KeyEventType.KeyUp -> {
-                        // Largar sem ter carregado aqui (o foco chegou com o botão em baixo) não faz nada.
-                        if (pressedAt != NOT_PRESSED) {
-                            if (armed || native.eventTime - pressedAt >= LONG_PRESS_MS) onLongClick() else onClick()
-                        }
-                        pressedAt = NOT_PRESSED
-                        armed = false
-                    }
-                }
-                true
-            },
+            .onPreviewKeyEvent { press.handle(it, onClick = onClick, onHold = onLongClick) },
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(LocalTileCorner.current)),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = container,
@@ -234,10 +198,6 @@ fun BoxScope.BannerImage(app: LauncherApp, custom: ImageBitmap?, customPending: 
         else -> Text(app.label, Modifier.align(Alignment.Center).padding(8.dp), maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
-
-private const val NOT_PRESSED = -1L
-
-private val LONG_PRESS_MS = ViewConfiguration.getLongPressTimeout().toLong()
 
 /** O abanar do modo "mover": graus para cada lado e o tempo de ida. */
 private const val JiggleDegrees = 1.6f

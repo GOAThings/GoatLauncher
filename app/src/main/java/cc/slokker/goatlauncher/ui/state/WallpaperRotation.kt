@@ -2,6 +2,7 @@ package cc.slokker.goatlauncher.ui.state
 
 import android.content.Context
 import android.graphics.BitmapFactory
+import android.util.Log
 import cc.slokker.goatlauncher.data.AccountSettings
 import cc.slokker.goatlauncher.data.ImageFrame
 import cc.slokker.goatlauncher.data.ImageImport
@@ -9,6 +10,7 @@ import cc.slokker.goatlauncher.data.OnlinePhoto
 import cc.slokker.goatlauncher.data.OnlineWallpapers
 import cc.slokker.goatlauncher.data.Wallpaper
 import coil3.SingletonImageLoader
+import coil3.request.ErrorResult
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.request.allowHardware
@@ -50,6 +52,7 @@ interface WallpaperImages {
  * Os fundos que rodam: as fotos online (Wikimedia, NASA) e as imagens de uma pasta, trocadas a cada
  * [AccountSettings.wallpaperMinutes] e de preferência do tom certo (claras de dia, escuras à noite: [night]).
  * Uma foto só aparece depois de carregada (para entrar com um fade sem saltos), deitada e com a resolução mínima.
+ * O protetor de ecrã usa a do ecrã inicial, se ele existir (ver AppContainer.homeWallpaper).
  *
  * [sources] diz a fonte das fotos de cada fundo (ver OnlineWallpapers); null se não for de fotos online.
  */
@@ -71,8 +74,11 @@ class WallpaperRotation(
     /** Com o fundo "pasta": a imagem dela que está a aparecer agora. */
     val folderImage: StateFlow<File?> = _folderImage.asStateFlow()
 
-    /** Imagens que não servem de fundo (ao alto, ou que não carregaram). */
+    /** Imagens que não servem de fundo (ao alto, ou com moldura). */
     private val badPhotos = mutableSetOf<String>()
+
+    /** As que não carregaram desde a última troca: na seguinte já podem dar (faltou a rede, o servidor estava em baixo). */
+    private val failed = mutableSetOf<String>()
 
     /** Largura original de cada foto online já carregada (para a "resolução mínima"). */
     private val photoWidths = mutableMapOf<String, Int>()
@@ -83,8 +89,12 @@ class WallpaperRotation(
     /** Fotos online já medidas sem moldura (as com moldura vão para [badPhotos]). */
     private val unframed = mutableSetOf<String>()
 
-    /** Chamado uma vez, ao arrancar o ecrã (depois de tudo o resto estar pronto: a escolha corre já até esperar). */
+    private var started = false
+
+    /** Ao arrancar o ecrã (depois de tudo o resto estar pronto: a escolha corre já até esperar). Só a primeira vez conta. */
     fun start() {
+        if (started) return
+        started = true
         scope.launch {
             // Fotos online: mostra uma e troca-a a cada AccountSettings.wallpaperMinutes.
             var lastNight: Boolean? = null
@@ -102,8 +112,12 @@ class WallpaperRotation(
                     lastNight = night
                     while (true) {
                         // Um intervalo mais curto do que o tempo que a foto já leva troca-a logo (ver PhotoPool.current).
-                        showPhoto(source, next, minWidth, night, rotateMs)
-                        wait(source.pool.msUntilRotation(source.id, rotateMs))
+                        if (showPhoto(source, next, minWidth, night, rotateMs)) {
+                            wait(source.pool.msUntilRotation(source.id, rotateMs))
+                            failed.clear()
+                        } else {
+                            wait(MORE_TRIES_MS)
+                        }
                         next = true
                     }
                 }
@@ -128,39 +142,51 @@ class WallpaperRotation(
 
     /**
      * Escolhe a foto de [source] e só a mostra depois de carregada (deitada e com pelo menos [minWidth] px);
-     * senão tenta outra. A atual também é verificada: a resolução mínima pode ter subido.
+     * senão tenta outra. A atual também é verificada: a resolução mínima pode ter subido. Na hora de trocar, a que está
+     * no ecrã só fica se não houver outra.
+     *
+     * False: nenhuma das [PHOTO_TRIES] serviu, mas ainda há mais na lista (com a resolução mínima em 4K, são poucas as
+     * que servem). Continua daí a pouco, já sem essas; senão a foto só mudava no intervalo seguinte.
      */
-    private suspend fun showPhoto(source: OnlineWallpapers.Source, next: Boolean, minWidth: Int, night: Boolean, rotateMs: Long) {
+    private suspend fun showPhoto(source: OnlineWallpapers.Source, next: Boolean, minWidth: Int, night: Boolean, rotateMs: Long): Boolean {
+        val onScreen = _photo.value?.url
         // Uma que sirva mas seja do tom errado (dia/noite) fica de reserva, se não aparecer nenhuma do certo.
         var fallback: OnlinePhoto? = null
-        repeat(PHOTO_TRIES) { attempt ->
+        var more = true
+        for (attempt in 0 until PHOTO_TRIES) {
             val small = photoWidths.filterValues { it < minWidth }.keys
             val wrongTone = photoLight.filterValues { light -> light == night }.keys
-            val image = source.pool.current(source.id, rotateMs, next = next || attempt > 0, skip = badPhotos + small + wrongTone)
-                ?: return@repeat
-            if (!preload(image.url)) {
-                badPhotos += image.url
-                return@repeat
+            val image = source.pool.current(
+                source.id, rotateMs, next = next || attempt > 0, skip = badPhotos + failed + small + wrongTone, onScreen = onScreen,
+            )
+            if (image == null) {
+                more = false
+                break
             }
-            if ((photoWidths[image.url] ?: Int.MAX_VALUE) < minWidth) return@repeat
-            if (isFramed(image.url)) {
-                badPhotos += image.url
-                return@repeat
+            val landscape = preload(image.url)
+            val width = photoWidths[image.url]
+            val no = when {
+                landscape == null -> "não carregou".also { failed += image.url }
+                !landscape -> "ao alto".also { badPhotos += image.url }
+                width != null && width < minWidth -> "$width px"
+                isFramed(image.url) -> "com moldura".also { badPhotos += image.url }
+                isLight(image.url, image.url) == night -> "do outro tom".also { if (fallback == null) fallback = image }
+                else -> null
             }
-            val light = isLight(image.url, image.url)
-            if (light != null && light == night) {
-                if (fallback == null) fallback = image
-                return@repeat
+            if (no == null) {
+                Log.d(TAG, "Foto: ${image.title}")
+                _photo.value = image
+                return true
             }
-            _photo.value = image
-            return
+            Log.d(TAG, "Não serve: ${image.title} ($no)")
         }
         fallback?.let { if (it.url != _photo.value?.url) _photo.value = it }
+        return fallback != null || !more
     }
 
-    /** Carrega a foto para a cache; false se falhar ou for ao alto. Guarda a largura original (resolução mínima). */
-    private suspend fun preload(url: String): Boolean {
-        val landscape = images.preload(url) ?: return false
+    /** Carrega a foto para a cache: null se falhar, senão se é deitada. Guarda a largura original (resolução mínima). */
+    private suspend fun preload(url: String): Boolean? {
+        val landscape = images.preload(url) ?: return null
         if (url !in photoWidths) images.originalWidth(url)?.let { photoWidths[url] = it }
         return landscape
     }
@@ -190,7 +216,11 @@ class WallpaperRotation(
         photoLight[key] ?: images.luminance(data)?.let { it > LIGHT_LUMA }?.also { photoLight[key] = it }
 
     private companion object {
+        const val TAG = "Wallpaper"
         const val PHOTO_TRIES = 10
+
+        /** Nenhuma das [PHOTO_TRIES] serviu: quanto se espera antes de tentar outras. */
+        const val MORE_TRIES_MS = 60_000L
         const val FOLDER_TONE_TRIES = 8
         const val LIGHT_LUMA = 0.35
     }
@@ -210,6 +240,7 @@ class CoilWallpaperImages(private val context: Context) : WallpaperImages {
                 .scale(Scale.FILL)
                 .build(),
         )
+        if (result is ErrorResult) Log.w("Wallpaper", "$url: ${result.throwable.message}")
         val image = (result as? SuccessResult)?.image ?: return null
         return image.width > image.height
     }

@@ -6,6 +6,7 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import cc.slokker.goatlauncher.ui.common.OkKeys
 import cc.slokker.goatlauncher.ui.common.GlassScene
 import cc.slokker.goatlauncher.ui.common.LocalGlassScene
@@ -29,14 +30,12 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterExitState
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -79,7 +78,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.foundation.focusGroup
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
@@ -88,14 +86,20 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import cc.slokker.goatlauncher.data.LauncherApp
 import cc.slokker.goatlauncher.data.WatchNextItem
+import cc.slokker.goatlauncher.data.WatchNextRows
+import cc.slokker.goatlauncher.data.areLastChannels
 import cc.slokker.goatlauncher.data.SystemIntents
 import cc.slokker.goatlauncher.ui.LauncherViewModel
 import cc.slokker.goatlauncher.ui.LocalStrings
@@ -108,6 +112,7 @@ import kotlinx.coroutines.flow.first
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.collectLatest
 
 /** Apps no Início (as primeiras da ordem guardada); as restantes estão no separador Apps. A regra é a do [AppGrid]. */
@@ -136,6 +141,7 @@ private const val TAB_FADE_MS = 450L
  * Na disposição Apple TV (Definições → Aparência) não há separador Apps: o Início tem os cartões grandes do
  * favorito com foco, a doca dos favoritos e, a descer, as outras apps numa grelha (como no tvOS).
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HomeScreen(vm: LauncherViewModel) {
     val dockNight by vm.night.collectAsStateWithLifecycle()
@@ -167,6 +173,7 @@ fun HomeScreen(vm: LauncherViewModel) {
     val columnLayout = style == HomeStyle.SideColumn
     // Apple TV: o Início desce da doca para as outras apps (as mesmas do separador Apps, também as escondidas).
     val homeScroll = rememberScrollState()
+    val homePage = remember(homeScroll) { HomePage(homeScroll) }
     val scope = rememberCoroutineScope()
 
     // Onde está o banner de cada app no ecrã (o menu da app abre junto dele). Não é estado: só se lê ao abrir.
@@ -181,13 +188,16 @@ fun HomeScreen(vm: LauncherViewModel) {
     // Apps) fica o do último favorito. Antes passava a "nenhum", e na Apple TV isso reconstruía o ecrã a meio do deslize
     // para as outras apps (na SHIELD, um frame comprido que fazia a grelha saltar), para nada: os cartões já lá não se veem.
     var sectionPkg by remember { mutableStateOf(vm.focusedPackage) }
-    var shelfIndex by remember { mutableIntStateOf(0) }
+    var shelf by remember { mutableStateOf(ShelfPick.Start) }
+    // Uma só lista para todas as apps: não muda com o favorito com foco.
+    val oneList = style == HomeStyle.AllApps
+    val currentOneList by rememberUpdatedState(oneList)
     val currentFavorites by rememberUpdatedState(favorites)
     LaunchedEffect(Unit) {
         snapshotFlow { state.focusedPkg }.collectLatest { pkg ->
             if (pkg != null && currentFavorites.none { it.packageName == pkg }) return@collectLatest
             if (sectionPkg != null) delay(SECTION_SETTLE_MS)
-            if (pkg != sectionPkg) shelfIndex = 0
+            if (pkg != sectionPkg && !currentOneList) shelf = ShelfPick.Start
             sectionPkg = pkg
         }
     }
@@ -197,14 +207,26 @@ fun HomeScreen(vm: LauncherViewModel) {
     // destaque voltava a compor o ecrã todo (os cartões todos, a barra de cima). Na SHIELD era um frame de ~33 ms
     // (12 ms a compor, 12 ms a medir) a cada vez que o foco pousava noutro favorito.
     val showContinue = account.showContinueWatching
-    val heroBackdropOn = style.heroBackdrop
-    val heroState = remember(favorites, showContinue, heroBackdropOn) {
+    val byPackage = remember(list) { list.associateBy { it.packageName } }
+    val appNames = remember(byPackage) { byPackage.mapValues { it.value.label } }
+    // À parte do destaque: ‹ › não volta a juntar e a ordenar o que todas as apps publicaram.
+    val allItems = remember(byPackage, oneList) {
+        derivedStateOf { if (oneList) WatchNextRows.ofAllApps(watchNext, byPackage.keys) else emptyList() }
+    }
+    val heroState = remember(favorites, allItems, showContinue, style) {
         derivedStateOf {
-            val app = favorites.firstOrNull { it.packageName == sectionPkg }?.takeIf { showContinue }
-            val items = app?.let { watchNext[it.packageName] }.orEmpty()
-            val pos = shelfIndex.coerceIn(0, (items.size - 1).coerceAtLeast(0))
+            val focused = favorites.firstOrNull { it.packageName == sectionPkg }
+            val items = when {
+                !showContinue -> emptyList()
+                oneList -> allItems.value
+                else -> focused?.let { watchNext[it.packageName] }.orEmpty()
+            }
+            val pos = shelf.indexIn(items)
+            val item = items.getOrNull(pos)
+            // Numa só lista, a app é a do conteúdo em destaque.
+            val app = if (oneList) item?.let { byPackage[it.packageName] } else focused?.takeIf { showContinue }
             // O conteúdo que enche o fundo: o do destaque, ou (apps ao lado) o primeiro da app com foco.
-            HeroPick(app, items, pos, items.getOrNull(pos)?.takeIf { heroBackdropOn })
+            HeroPick(app, items, pos, item?.takeIf { style.heroBackdrop })
         }
     }
     // O separador cujo fade já começou. Lê-se só no TabBackdrop: mudá-lo não volta a compor o ecrã todo.
@@ -224,6 +246,12 @@ fun HomeScreen(vm: LauncherViewModel) {
         return if (i < favorites.size) 1 + i else 2 + i
     }
 
+    // A hora da última tecla não é estado do Compose: escrevê-la a cada tecla recompunha o ecrã inteiro (na SHIELD,
+    // 50–190 ms por tecla). Quem precisa dela lê-a quando acorda (o modo ambiente, o foco que volta a um banner).
+    val lastInput = remember { longArrayOf(SystemClock.elapsedRealtime()) }
+    // Se alguma coisa no ecrã tem o foco (também não é estado).
+    val hasFocus = remember { booleanArrayOf(false) }
+
     LaunchedEffect(state.focusRequest, list.isNotEmpty()) {
         if (list.isEmpty()) return@LaunchedEffect
         val pool = when {
@@ -236,33 +264,65 @@ fun HomeScreen(vm: LauncherViewModel) {
             val idx = gridIndex(pkg)
             if (gridState.layoutInfo.visibleItemsInfo.none { it.index == idx }) gridState.scrollToItem(idx)
         }
+        val asked = SystemClock.elapsedRealtime()
         // O banner só tem o FocusRequester depois de recompor (e de a troca de separador acabar). O código, se abrir,
         // fica com o foco, e devolve-o quando fechar (HomeState.close).
         if (target.focusSoon(stop = { state.holdsFocus })) {
-            // A troca de separador (fade) pode tirar-lhe o foco quando acaba: volta a pedi-lo depois dela.
+            // A troca de separador (fade) pode tirar-lhe o foco quando acaba: volta a pedi-lo depois dela. Com uma tecla
+            // entretanto, o foco está onde a pessoa o levou (a menos que se tenha perdido).
             delay(TAB_FADE_MS)
-            if (!state.holdsFocus) target.requestFocusSafely()
+            if (!state.holdsFocus && (lastInput[0] <= asked || !hasFocus[0])) target.requestFocusSafely()
         }
     }
 
     fun focusApp(pkg: String?) = state.focusApp(pkg)
 
-    // O que as teclas fazem no "Continuar a ver" (abrir, ‹ ›, o cartão com foco, ↓ dos cartões da Apple TV).
-    val sectionActions = SectionActions(
-        open = { vm.openWatchNext(context, it) },
-        prev = { if (shelfIndex > 0) shelfIndex-- },
-        next = { if (!onApps && shelfIndex < heroState.value.items.size - 1) shelfIndex++ },
-        focusItem = { shelfIndex = it },
-        down = { focusApp(it.packageName) },
-    )
+    /** ‹ › no destaque. Nos últimos canais dá a volta à lista, como os logos ao lado dele. */
+    fun stepShelf(by: Int) {
+        if (vm.screen.value == Screen.Apps) return
+        val hero = heroState.value
+        val to = ShelfPick.step(hero.pos, hero.items.size, by, wrap = style.shelfHero && hero.items.areLastChannels)
+        if (to != hero.pos) shelf = ShelfPick.of(hero.items, to)
+    }
 
-    // Ao fechar o menu de uma app, o foco volta ao banner dela (o menu está por cima, no mesmo ecrã).
+    fun lastFavorite() = favorites.firstOrNull { it.packageName == state.focusedPkg }?.packageName ?: favorites.firstOrNull()?.packageName
+
+    // O que as teclas fazem no "Continuar a ver" (abrir, o menu, ‹ ›, o cartão com foco, ↓). O heroState é outro quando
+    // os favoritos ou o estilo mudam, e estas ações também.
+    val sectionFocus = remember { FocusRequester() }
+    val sectionActions = remember(heroState, context) {
+        SectionActions(
+            open = { vm.openWatchNext(context, it) },
+            hold = { item, at -> state.open(Overlay.Title(item, at)) },
+            prev = { stepShelf(-1) },
+            next = { stepShelf(1) },
+            focusItem = { shelf = ShelfPick.of(heroState.value.items, it) },
+            // Numa só lista, o conteúdo pode ser de uma app que não está nos favoritos: volta-se a onde se estava.
+            down = { state.focusApp(if (oneList) lastFavorite() else it.packageName) },
+            focus = sectionFocus,
+            returnCard = { state.returnCard },
+        )
+    }
+
+    // Ao fechar um menu, o foco volta ao banner da app ou ao conteúdo dele (o menu está por cima, no mesmo ecrã).
     fun closeMenu() = state.closeMenu()
 
     // Pedido do código (controlo parental): está por cima de tudo enquanto aberto (ver o LaunchedEffect lá em baixo).
     val pinPrompt by vm.pinPrompt.collectAsStateWithLifecycle()
 
-    fun lastFavorite() = favorites.firstOrNull { it.packageName == state.focusedPkg }?.packageName ?: favorites.firstOrNull()?.packageName
+    // Fechou-se o menu de um conteúdo: o foco volta ao "Continuar a ver", a ele ou ao que ficou no lugar dele.
+    LaunchedEffect(state.sectionRequest) {
+        if (state.sectionRequest == 0) return@LaunchedEffect
+        // Um que se tirou: a lista ainda o pode ter, e o foco ia para ele.
+        state.removedTitle?.let { id ->
+            withTimeoutOrNull(REMOVED_WAIT_MS) { snapshotFlow { heroState.value.items.none { it.id == id } }.first { it } }
+        }
+        val hero = heroState.value
+        val back = hero.items.isNotEmpty() && sectionFocus.focusSoon(stop = { state.holdsFocus })
+        // Era o último: a secção desapareceu e o foco fica na app.
+        if (!back && !state.holdsFocus) focusApp(hero.app?.packageName ?: lastFavorite())
+        state.returned()
+    }
 
     // O OK que confirma a posição não pode também abrir a app (ver HomeState.clickOpensApp).
     fun endMove() {
@@ -313,7 +373,8 @@ fun HomeScreen(vm: LauncherViewModel) {
             custom = custom.first,
             customPending = !custom.second,
             showLabel = label,
-            hasContinue = home && account.showContinueWatching && !watchNext[app.packageName].isNullOrEmpty(),
+            // Numa só lista para todas as apps, passar por uma não mostra a dela: não há nada a assinalar.
+            hasContinue = home && !oneList && account.showContinueWatching && !watchNext[app.packageName].isNullOrEmpty(),
             moving = moving == app.packageName,
             onFocused = {
                 state.focusedPkg = app.packageName
@@ -378,10 +439,8 @@ fun HomeScreen(vm: LauncherViewModel) {
     val backdrop = remember { derivedStateOf { backdropHolder.value?.value ?: NoHeroBackdrop } }
 
     // Modo ambiente: sem tocar no comando durante account.idleMinutes (com o launcher à frente), fica só o fundo
-    // e as horas. Ao voltar de uma app, a contagem recomeça.
-    // A hora da última tecla não é estado do Compose: escrevê-la a cada tecla recompunha o ecrã inteiro (na SHIELD,
-    // 50–190 ms por tecla). O temporizador lê-a quando acorda; só "idle" muda o ecrã.
-    val lastInput = remember { longArrayOf(SystemClock.elapsedRealtime()) }
+    // e as horas. Ao voltar de uma app, a contagem recomeça. O temporizador lê a hora da última tecla quando acorda; só
+    // "idle" muda o ecrã.
     val tabPrebuild = remember(style.hasAppsTab) { listOfNotNull(Screen.Apps.takeIf { style.hasAppsTab }, Screen.Settings) }
     var idle by remember { mutableStateOf(false) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -423,6 +482,7 @@ fun HomeScreen(vm: LauncherViewModel) {
     // A grelha das apps (separador Apps e a de baixo da Apple TV): N por linha na mesma largura da fila dos favoritos.
     val columns = account.appsColumns
     val gridTileWidth = (TilesRowWidth - TileGap * (columns - 1)) / columns
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     // O vidro dos painéis e do menu ajusta o véu ao brilho do fundo (ver GlassScene e GlassLumaSource).
     val glassScene = remember { GlassScene() }
     glassScene.dim = if (onApps || onSettings) 0.6f else 0f
@@ -438,6 +498,7 @@ fun HomeScreen(vm: LauncherViewModel) {
                 Modifier
                     .fillMaxSize()
                     .graphicsLayer { alpha = uiAlpha }
+                    .onFocusChanged { hasFocus[0] = it.hasFocus }
                     .onPreviewKeyEvent { e ->
                         // Modo ambiente: qualquer tecla acorda o ecrã e não faz mais nada.
                         if (e.type == KeyEventType.KeyDown) {
@@ -454,7 +515,7 @@ fun HomeScreen(vm: LauncherViewModel) {
                             HomeKeyContext(
                                 moving = pkg != null,
                                 pinOpen = pinPrompt != null,
-                                menuOpen = state.menu != null,
+                                menuOpen = state.menuOpen,
                                 onApps = onApps,
                                 onSettings = onSettings,
                                 appleTv = appleTv,
@@ -462,6 +523,7 @@ fun HomeScreen(vm: LauncherViewModel) {
                                 movingIndex = list.indexOfFirst { it.packageName == pkg },
                                 appCount = list.size,
                                 columns = columns,
+                                rtl = rtl,
                             ),
                         )
                         when (action) {
@@ -496,7 +558,7 @@ fun HomeScreen(vm: LauncherViewModel) {
 
                 Column(Modifier.fillMaxSize().padding(TvSafePadding)) {
                     // Nas Definições (página inteira) a barra de cima esconde-se, ao ritmo do fade da página, e o foco
-                    // não entra nela.
+                    // não entra nela. Desenha-se por cima dos separadores: as apps que sobem passam por trás dela.
                     val barAlpha by animateFloatAsState(
                         if (fadeScreen.value == Screen.Settings) 0f else 1f,
                         tween(if (fadeScreen.value == Screen.Settings) BAR_OUT_MS else BAR_IN_MS),
@@ -504,6 +566,7 @@ fun HomeScreen(vm: LauncherViewModel) {
                     )
                     Box(
                         Modifier
+                            .zIndex(1f)
                             .graphicsLayer { alpha = barAlpha }
                             .focusProperties { onEnter = { if (onSettings) cancelFocusChange() } }
                             .focusGroup(),
@@ -514,10 +577,12 @@ fun HomeScreen(vm: LauncherViewModel) {
                         clock24h = account.clock24h,
                         showGreeting = account.showGreeting,
                         weather = weather?.takeIf { account.showWeather },
+                        sleepsAt = vm.sleepTimer.collectAsStateWithLifecycle().value?.at,
                         network = network,
                         clockStyle = account.clockStyle,
                         showNightButton = account.showNightButton,
                         showNetworkButton = account.showNetworkButton,
+                        newVersion = vm.newVersion.collectAsStateWithLifecycle().value?.version,
                         onHome = vm::openHome,
                         onApps = vm::openApps,
                         onSettings = vm::openSettings,
@@ -530,13 +595,15 @@ fun HomeScreen(vm: LauncherViewModel) {
 
                     // Os separadores ocupam também o sítio da barra de cima: as Definições desenham-se lá, e a camada do
                     // fade tem de o incluir (com alpha < 1 desenha-se num buffer do tamanho dela e o resto era cortado: o
-                    // topo das Definições só aparecia no fim do fade). O Início e as Apps começam por baixo da barra.
+                    // topo das Definições só aparecia no fim do fade). O Início e as Apps começam por baixo da barra. Em
+                    // baixo é o mesmo com a margem do ecrã: as filas de apps passam por ela até à borda.
                     TabCrossfade(
                         target = screen,
-                        modifier = Modifier.weight(1f).fillMaxWidth().extendUp(TopBarHeight),
+                        modifier = Modifier.weight(1f).fillMaxWidth().extend(up = TopBarHeight, down = SafeV),
                         onFadeStart = { fadeScreen.value = it },
                         // As Apps e o Início começam por baixo da barra de cima (e o foco também: ver BuildThenFade).
                         contentTop = { if (it == Screen.Settings) 0.dp else TopBarHeight },
+                        contentBottom = SafeV,
                         // As Apps e as Definições constroem-se invisíveis num momento calmo: nem a primeira visita tem o
                         // frame comprido de as construir.
                         prebuild = tabPrebuild,
@@ -565,21 +632,26 @@ fun HomeScreen(vm: LauncherViewModel) {
                                 if (list.isEmpty()) {
                                     Text(s.noApps, Modifier.padding(top = 60.dp), color = GoatColors.TextDim)
                                 } else {
-                                    LazyVerticalGrid(
-                                        columns = GridCells.Fixed(columns),
-                                        state = gridState,
-                                        modifier = Modifier.width(TilesRowWidth + 24.dp).fillMaxHeight(),
-                                        horizontalArrangement = Arrangement.spacedBy(TileGap),
-                                        verticalArrangement = Arrangement.spacedBy(20.dp),
-                                        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 20.dp, bottom = 24.dp),
-                                    ) {
-                                        item(key = "h-fav", span = { GridItemSpan(maxLineSpan) }) { SectionHeader(s.favorites, hint = true) }
-                                        items(favorites, key = { it.packageName }) { app -> Tile(app, home = false, width = gridTileWidth) }
-                                        if (moreApps.isNotEmpty()) {
-                                            item(key = "h-more", span = { GridItemSpan(maxLineSpan) }) {
-                                                SectionHeader(s.moreApps, hint = false, modifier = Modifier.padding(top = 8.dp))
+                                    val density = LocalDensity.current
+                                    CompositionLocalProvider(LocalBringIntoViewSpec provides remember(gridState, density) { RowUnderBar(gridState, density) }) {
+                                        LazyVerticalGrid(
+                                            columns = GridCells.Fixed(columns),
+                                            state = gridState,
+                                            // A descer, as filas de cima passam por trás da barra de cima e apagam-se aí.
+                                            modifier = Modifier.width(TilesRowWidth + 24.dp).fillMaxHeight().extend(up = BehindBar, down = SafeV)
+                                                .fadeBehindBar { gridState.canScrollBackward },
+                                            horizontalArrangement = Arrangement.spacedBy(TileGap),
+                                            verticalArrangement = Arrangement.spacedBy(HomeMetrics.RowGap),
+                                            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = BehindBar + 20.dp, bottom = AfterLastRow),
+                                        ) {
+                                            item(key = "h-fav", span = { GridItemSpan(maxLineSpan) }) { SectionHeader(s.favorites, hint = true) }
+                                            items(favorites, key = { it.packageName }) { app -> Tile(app, home = false, width = gridTileWidth) }
+                                            if (moreApps.isNotEmpty()) {
+                                                item(key = "h-more", span = { GridItemSpan(maxLineSpan) }) {
+                                                    SectionHeader(s.moreApps, hint = false, modifier = Modifier.padding(top = 8.dp))
+                                                }
+                                                items(moreApps, key = { it.packageName }) { app -> Tile(app, home = false, width = gridTileWidth) }
                                             }
-                                            items(moreApps, key = { it.packageName }) { app -> Tile(app, home = false, width = gridTileWidth) }
                                         }
                                     }
                                 }
@@ -593,7 +665,13 @@ fun HomeScreen(vm: LauncherViewModel) {
                                     // O destaque sem contar com o separador aberto: ao ir para as Apps, o Início fica igual
                                     // enquanto desaparece no fade. Lido aqui: trocar de destaque volta a compor só a secção.
                                     val hero = heroState.value
-                                    ContinueSection(style, hero.app, hero.items, hero.pos, showLogo = !backdrop.value.fullBleed, actions = sectionActions, modifier = modifier)
+                                    ContinueSection(
+                                        style, hero.app, hero.items, hero.pos,
+                                        showLogo = !backdrop.value.fullBleed,
+                                        actions = sectionActions,
+                                        modifier = modifier,
+                                        appNames = appNames,
+                                    )
                                 },
                                 favorites = {
                                     when {
@@ -618,17 +696,20 @@ fun HomeScreen(vm: LauncherViewModel) {
                                     }
                                 },
                                 moveHint = { modifier -> MoveHint(modifier) },
-                                scroll = homeScroll,
+                                page = homePage,
                                 below = {
                                     // Apple TV: a descer, as outras apps (as mesmas do separador Apps, também as escondidas).
                                     if (moreApps.isNotEmpty()) {
+                                        val rows = moreApps.chunked(columns)
+                                        SideEffect { homePage.rows(rows.size) }
                                         Column(
-                                            Modifier.fillMaxWidth().padding(top = 28.dp, bottom = 28.dp),
+                                            Modifier.fillMaxWidth().padding(top = HomeMetrics.BelowDock, bottom = AfterLastRow),
                                             horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.spacedBy(20.dp),
+                                            verticalArrangement = Arrangement.spacedBy(HomeMetrics.RowGap),
                                         ) {
-                                            moreApps.chunked(columns).forEach { row ->
-                                                Row(Modifier.width(TilesRowWidth), horizontalArrangement = Arrangement.spacedBy(TileGap)) {
+                                            rows.forEachIndexed { i, row ->
+                                                val measured = if (i == 0) Modifier.onSizeChanged { homePage.rowHeight(it.height) } else Modifier
+                                                Row(measured.width(TilesRowWidth), horizontalArrangement = Arrangement.spacedBy(TileGap)) {
                                                     row.forEach { app -> key(app.packageName) { Tile(app, home = false, width = gridTileWidth) } }
                                                 }
                                             }
@@ -641,20 +722,31 @@ fun HomeScreen(vm: LauncherViewModel) {
                     }
                 }
 
-                // O menu desenha-se por cima do ecrã, não numa janela à parte (Dialog): abre sem criar janela nova.
-                // Guarda a última app para o fade de saída não ficar vazio.
-                var menuShown by remember { mutableStateOf<LauncherApp?>(null) }
-                state.menu?.let { menuShown = it }
-                // O fade não é o do AnimatedVisibility (uma camada do ecrã inteiro, que na SHIELD a 4K se compunha a
-                // cada frame): o escurecimento e o painel do menu leem a transparência ao desenhar (ver PopupBackdrop).
-                AnimatedVisibility(visible = state.menu != null, enter = EnterTransition.None, exit = ExitTransition.None) {
-                    val menuAlpha by transition.animateFloat(
-                        transitionSpec = {
-                            if (targetState == EnterExitState.Visible) tween(MENU_MS, delayMillis = MENU_BUILD_MS) else tween(MENU_MS)
+                // Manter OK num conteúdo do "Continuar a ver".
+                MenuOverlay({ state.titleMenu }) { menu, fade ->
+                    val item = menu.item
+                    TitleMenu(
+                        anchor = menu.at,
+                        appName = appNames[item.packageName].orEmpty(),
+                        fade = fade,
+                        onPlay = {
+                            closeMenu()
+                            vm.openWatchNext(context, item)
                         },
-                        label = "menuAlpha",
-                    ) { if (it == EnterExitState.Visible) 1f else 0f }
-                    val app = menuShown ?: return@AnimatedVisibility
+                        onRemove = {
+                            // O lugar dele, antes de sair da lista: o foco fica no que passa a estar aí.
+                            state.closeRemoved(item.id, heroState.value.items.indexOfFirst { it.id == item.id }.coerceAtLeast(0))
+                            vm.removeTitle(item)
+                        },
+                        onOpenApp = {
+                            closeMenu()
+                            vm.launchApp(context, item.packageName)
+                        },
+                    )
+                }
+
+                // Manter OK numa app.
+                MenuOverlay({ state.menu }) { app, fade ->
                     val isFavorite = favorites.any { it.packageName == app.packageName }
                     // As apps do sistema não se desinstalam (o Android só ofereceria desinstalar as atualizações).
                     val systemApp = remember(app.packageName) {
@@ -664,7 +756,8 @@ fun HomeScreen(vm: LauncherViewModel) {
                     }
                     AppMenu(
                         app = app,
-                        anchor = tileBounds[app.packageName],
+                        anchor = MenuAnchor(tileBounds[app.packageName]),
+                        fade = fade,
                         onMove = {
                             closeMenu()
                             state.startMove(app.packageName)
@@ -727,7 +820,6 @@ fun HomeScreen(vm: LauncherViewModel) {
                             val lock = app.packageName !in device.locked
                             vm.withParentalUnlocked { vm.setLocked(app.packageName, lock) }
                         },
-                        alpha = { menuAlpha },
                     )
                 }
 
@@ -797,7 +889,6 @@ fun HomeScreen(vm: LauncherViewModel) {
                     style = account.ambientStyle,
                     clock24h = account.clock24h,
                     weather = weather?.takeIf { account.showWeather || account.ambientStyle == AccountSettings.AMBIENT_WEATHER },
-                    nowPlaying = nowPlaying(watchNext),
                     // Nas vistas aéreas: o sítio e o autor do vídeo; nas fotos: o título e o crédito da foto.
                     caption = if (aerial) clip?.title?.invoke(LocalStrings.current) else photo?.title?.ifBlank { null },
                     credit = if (aerial) clip?.let { AerialVideos.credit(it) } else photo?.credit,
@@ -841,11 +932,8 @@ private fun TabBackdrop(backdropState: State<HeroBackdrop>, hero: () -> Boolean,
 /** O vidro da doca (Apple TV): escuro no modo noite, claro no modo dia, como o resto do ecrã. */
 fun dockColor(night: Boolean): Color = if (night) Color.Black.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.26f)
 
-private const val MENU_MS = 120
-
-/** O menu constrói-se no primeiro frame (na SHIELD ~30 ms): o fade só começa dois frames depois, para esse frame
- * pesado passar ainda invisível. */
-private const val MENU_BUILD_MS = 34
+/** Quanto se espera que um conteúdo tirado saia mesmo da lista, antes de o foco voltar a ela. */
+private const val REMOVED_WAIT_MS = 1_000L
 
 private const val HOME_SETUP_DELAY_MS = 3000L
 
@@ -869,14 +957,6 @@ private val TopBarHeight = 48.dp
 /** A barra de cima some-se ao abrir as Definições e volta ao fechá-las, ao ritmo do fade da página. */
 private const val BAR_OUT_MS = 150
 private const val BAR_IN_MS = 220
-
-/** Estende o conteúdo [by] para cima (por cima do que está antes dele na coluna), sem mudar o espaço que ocupa. */
-private fun Modifier.extendUp(by: Dp): Modifier = layout { measurable, constraints ->
-    val extra = by.roundToPx()
-    val maxH = if (constraints.hasBoundedHeight) constraints.maxHeight + extra else constraints.maxHeight
-    val placeable = measurable.measure(constraints.copy(minHeight = minOf(constraints.minHeight + extra, maxH), maxHeight = maxH))
-    layout(placeable.width, (placeable.height - extra).coerceAtLeast(0)) { placeable.place(0, -extra) }
-}
 
 /** Sem teclas há este tempo: dá para construir, invisíveis, os separadores ainda não visitados. */
 private const val PREBUILD_IDLE_MS = 1_500L

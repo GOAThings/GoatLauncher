@@ -7,14 +7,16 @@ import java.util.Calendar
 
 /** O programa de um canal em direto (GoatTV) no "Continuar a ver": o atual, ou o seguinte quando o atual já acabou. */
 class OnAirTest {
-    private fun channel(airing: String?, start: Long, end: Long, next: String?, channel: Boolean = true) =
-        channel(airing, start, end, listOfNotNull(next?.let { Programme(it, end) }), channel)
+    private fun channel(airing: String?, start: Long, end: Long, next: String?, channel: Boolean = true, seen: Long = 0) =
+        channel(airing, start, end, listOfNotNull(next?.let { Programme(it, end) }), channel, seen)
 
-    private fun channel(airing: String?, start: Long, end: Long, schedule: List<Programme>, channel: Boolean = true) = WatchNextItem(
+    private fun channel(airing: String?, start: Long, end: Long, schedule: List<Programme>, channel: Boolean = true, seen: Long = 0) = WatchNextItem(
         id = 1, packageName = "cc.slokker.itv", title = "Canal 1", episodeTitle = null, season = null, episode = null,
-        imageUri = null, aspectRatio = 16f / 9f, positionMs = 0, durationMs = 0, type = 0, lastEngagement = 0, intentUri = null,
+        imageUri = null, aspectRatio = 16f / 9f, positionMs = 0, durationMs = 0, type = 0, lastEngagement = seen, intentUri = null,
         isChannel = channel, airing = airing, airStart = start, airEnd = end, schedule = schedule,
     )
+
+    private val hour = 60 * 60 * 1000L
 
     private fun at(day: Int, hour: Int, minute: Int): Long = Calendar.getInstance().apply {
         set(2026, Calendar.NOVEMBER, day, hour, minute, 0)
@@ -55,6 +57,24 @@ class OnAirTest {
         assertEquals("Jornal", air.title)
         assertNull(air.progress)
         assertNull(air.endsAt)
+    }
+
+    @Test
+    fun withoutTimesItIsNotOnForDays() {
+        val item = channel("Jornal", 0, 0, "Entrevista", seen = 10 * hour)
+        assertEquals("Jornal", item.onAir(12 * hour)?.title)
+        assertEquals(listOf("Entrevista"), item.upcoming(12 * hour).map { it.title })
+        assertNull(item.onAir(13 * hour))
+        assertEquals(emptyList<Programme>(), item.upcoming(13 * hour))
+    }
+
+    @Test
+    fun theLastOfTheScheduleIsNotOnForDays() {
+        val item = channel("Jornal", 1 * hour, 2 * hour, listOf(Programme("Filme", 2 * hour), Programme("Notícias", 4 * hour)))
+        assertEquals("Notícias", item.onAir(6 * hour)?.title)
+        assertNull(item.onAir(7 * hour))
+        // Um com o fim conhecido (o princípio do seguinte) pode durar o que durar.
+        assertEquals("Filme", item.copy(schedule = listOf(Programme("Filme", 2 * hour), Programme("Notícias", 9 * hour))).onAir(8 * hour)?.title)
     }
 
     @Test

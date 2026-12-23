@@ -15,12 +15,16 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -91,11 +95,15 @@ internal fun TopBar(
     clock24h: Boolean,
     showGreeting: Boolean,
     weather: WeatherNow?,
+    /** Quando a TV se desliga (o temporizador), ou null. */
+    sleepsAt: Long?,
     network: NetworkKind,
     /** Relógio pequeno, grande (à esquerda) ou com segundos (AccountSettings.CLOCK_*). */
     clockStyle: String,
     showNightButton: Boolean,
     showNetworkButton: Boolean,
+    /** Uma versão nova por instalar (o símbolo na roda das Definições); null se esta é a última. */
+    newVersion: String?,
     onHome: () -> Unit,
     onApps: () -> Unit,
     onSettings: () -> Unit,
@@ -136,10 +144,19 @@ internal fun TopBar(
                 }
             },
     ) {
+        // Onde está cada separador na barra (x e largura, em px).
+        val bounds = remember(entries.size) { mutableStateListOf(*Array(entries.size) { 0f to 0f }) }
+        // O que está à esquerda acaba antes dos separadores do centro.
+        val start = Modifier.align(Alignment.CenterStart).layout { measurable, constraints ->
+            val tabsWidth = if (entries.size > 1) bounds.maxOf { (x, w) -> x + w } + 2 * BarPadding.toPx() else 0f
+            val room = ((constraints.maxWidth - tabsWidth) / 2 - TabsGap.toPx()).toInt().coerceAtLeast(0)
+            val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = room))
+            layout(placeable.width, placeable.height) { placeable.placeRelative(0, 0) }
+        }
         if (clockStyle == AccountSettings.CLOCK_LARGE) {
-            TopBigClock(clock24h, showGreeting, weather, Modifier.align(Alignment.CenterStart))
+            TopBigClock(clock24h, showGreeting, weather, start, sleepsAt)
         } else {
-            TopGreeting(showGreeting, weather, Modifier.align(Alignment.CenterStart))
+            TopGreeting(showGreeting, weather, start, sleepsAt)
         }
         // Barra translúcida, sem contorno; o separador aberto é um botão mais claro lá dentro (cantos como os da GoatTV).
         // Esse destaque é um só e desliza (com mola) para o separador aberto ou com foco; com foco fica branco.
@@ -152,7 +169,6 @@ internal fun TopBar(
         // Se o foco está dentro da barra (o último aviso dela); não é estado do Compose: só se lê no leaveJob.
         val barFocus = remember { BooleanArray(1) }
         val selectedTab by rememberUpdatedState(selected.coerceIn(entries.indices))
-        val bounds = remember(entries.size) { mutableStateListOf(*Array(entries.size) { 0f to 0f }) }
         val target = if (focusedTab >= 0) focusedTab else selected.coerceIn(entries.indices)
         // A mola acaba a meio píxel do sítio: com o limite por defeito continuava a mexer décimas de píxel (a pedir
         // frames) bem depois de parecer parada, e a página só deve abrir com a barra parada (ver pillSettled).
@@ -310,8 +326,12 @@ internal fun TopBar(
                 )
             }
             // As Definições do launcher (página inteira).
-            TopButton(onClick = onSettings) {
-                Icon(GoatIcons.Settings, contentDescription = s.settings, modifier = Modifier.size(18.dp))
+            TopButton(onClick = onSettings, badge = newVersion != null) {
+                Icon(
+                    GoatIcons.Settings,
+                    contentDescription = if (newVersion != null) "${s.settings}. ${s.updateReady(newVersion)}" else s.settings,
+                    modifier = Modifier.size(18.dp),
+                )
             }
             if (clockStyle != AccountSettings.CLOCK_LARGE) TopClock(clock24h, seconds = clockStyle == AccountSettings.CLOCK_SECONDS)
         }
@@ -326,6 +346,9 @@ private const val TAB_OPEN_DELAY_MS = 250L
 
 /** Quanto mais se espera, no máximo, que o destaque pare antes de abrir a página (depois de [TAB_OPEN_DELAY_MS]). */
 private const val TAB_SETTLE_MAX_MS = 250L
+
+/** O espaço mínimo entre o que está à esquerda e a barra dos separadores. */
+private val TabsGap = 16.dp
 
 /** A que distância do sítio (px) o destaque já conta como parado para abrir a página. */
 private const val PILL_SETTLED_PX = 1f
@@ -353,16 +376,39 @@ internal fun TabLabel(label: String, onPill: Boolean, barFocused: Boolean, selec
     )
 }
 
-/** Botão da barra de cima (vidro; branco com foco), com os cantos dos controlos, como na GoatTV. */
+/**
+ * Botão da barra de cima (vidro; branco com foco), com os cantos dos controlos, como na GoatTV. [badge]: com o símbolo de
+ * uma versão nova no canto, que cresce com o botão (por isso o aumento é de fora, e não o do Surface).
+ */
 @Composable
-private fun TopButton(onClick: () -> Unit, content: @Composable () -> Unit) {
-    Surface(
-        onClick = onClick,
-        modifier = Modifier.size(40.dp),
-        shape = ClickableSurfaceDefaults.shape(GoatShapes.Control),
-        colors = focusColors(container = GoatColors.ControlFill),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.1f),
+private fun TopButton(onClick: () -> Unit, badge: Boolean = false, content: @Composable () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    val focused by source.collectIsFocusedAsState()
+    val pressed by source.collectIsPressedAsState()
+    val scale = animateFloatAsState(
+        if (focused && !pressed) 1.1f else 1f,
+        tween(if (pressed) 120 else if (focused) 300 else 500, easing = TopButtonEasing),
+        label = "topButton",
+    )
+    Box(
+        Modifier.size(40.dp).graphicsLayer {
+            scaleX = scale.value
+            scaleY = scale.value
+        },
     ) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { content() }
+        Surface(
+            onClick = onClick,
+            modifier = Modifier.fillMaxSize(),
+            shape = ClickableSurfaceDefaults.shape(if (badge) BadgeNotch else GoatShapes.Control),
+            colors = focusColors(container = GoatColors.ControlFill),
+            scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+            interactionSource = source,
+        ) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { content() }
+        }
+        if (badge) UpdateBadge()
     }
 }
+
+/** A curva do aumento com foco do tv-material (a dos outros botões). */
+private val TopButtonEasing = CubicBezierEasing(0f, 0f, 0.2f, 1f)

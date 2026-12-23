@@ -2,6 +2,8 @@ package cc.slokker.goatlauncher.ui.common
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.dp
@@ -66,6 +68,17 @@ object GoatIcons {
     }
 
     val Download: ImageVector by lazy { icon("Download", "M19,9h-4V3H9v6H5l7,7 7,-7zM5,18v2h14v-2H5z") }
+
+    /** Uma versão nova à espera: a seta do símbolo na roda das Definições e da primeira linha delas. */
+    val Update: ImageVector by lazy { strokeIcon("Update", "M12,5v13.5M6,12.6l6,6.2l6,-6.2", width = 3f) }
+
+    val Timer: ImageVector by lazy {
+        icon(
+            "Timer",
+            "M15,1H9v2h6V1zM11,14h2V8h-2V14zM19.03,7.39l1.42,-1.42c-0.43,-0.51 -0.9,-0.99 -1.41,-1.41l-1.42,1.42C16.07,4.74 14.12,4 12,4c-4.97,0 -9,4.03 -9,9" +
+                "s4.02,9 9,9 9,-4.03 9,-9C21,10.88 20.26,8.93 19.03,7.39zM12,20c-3.87,0 -7,-3.13 -7,-7s3.13,-7 7,-7 7,3.13 7,7S15.87,20 12,20z",
+        )
+    }
 
     val Link: ImageVector by lazy {
         icon("Link", "M3.9,12c0,-1.71 1.39,-3.1 3.1,-3.1h4V7H7c-2.76,0 -5,2.24 -5,5s2.24,5 5,5h4v-1.9H7c-1.71,0 -3.1,-1.39 -3.1,-3.1zM8,13h8v-2H8v2zM17,7h-4v1.9h4c1.71,0 3.1,1.39 3.1,3.1s-1.39,3.1 -3.1,3.1h-4V17h4c2.76,0 5,-2.24 5,-5s-2.24,-5 -5,-5z")
@@ -203,6 +216,21 @@ object GoatIcons {
     val Delete: ImageVector by lazy {
         icon("Delete", "M6,19c0,1.1 0.9,2 2,2h8c1.1,0 2,-0.9 2,-2V7H6v12zM19,4h-3.5l-1,-1h-5l-1,1H5v2h14V4z")
     }
+
+    /** Um ícone de traço (pontas redondas), em vez de uma forma cheia. */
+    private fun strokeIcon(name: String, path: String, width: Float) = ImageVector.Builder(
+        name = name,
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).addPath(
+        pathData = PathParser().parsePathString(path).toNodes(),
+        stroke = SolidColor(Color.White),
+        strokeLineWidth = width,
+        strokeLineCap = StrokeCap.Round,
+        strokeLineJoin = StrokeJoin.Round,
+    ).build()
 
     private fun icon(name: String, path: String, autoMirror: Boolean = false) = ImageVector.Builder(
         name = name,

@@ -34,9 +34,13 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -54,6 +58,7 @@ import cc.slokker.goatlauncher.data.WeatherNow
 import cc.slokker.goatlauncher.ui.LocalStrings
 import cc.slokker.goatlauncher.ui.Strings
 import cc.slokker.goatlauncher.ui.common.GoatIcons
+import cc.slokker.goatlauncher.ui.common.OkPress
 import cc.slokker.goatlauncher.ui.theme.GoatColors
 import cc.slokker.goatlauncher.ui.theme.GoatShapes
 import coil3.compose.AsyncImagePainter
@@ -99,9 +104,9 @@ fun TopClock(clock24h: Boolean, modifier: Modifier = Modifier, seconds: Boolean 
     }
 }
 
-/** As horas grandes e finas, à esquerda na barra de cima (Relógio → Grande), com a data e o tempo ao lado. */
+/** As horas grandes e finas, à esquerda na barra de cima (Relógio → Grande), com a data e o tempo ao lado (ver [TopGreeting]). */
 @Composable
-fun TopBigClock(clock24h: Boolean, showGreeting: Boolean, weather: WeatherNow?, modifier: Modifier = Modifier) {
+fun TopBigClock(clock24h: Boolean, showGreeting: Boolean, weather: WeatherNow?, modifier: Modifier = Modifier, sleepsAt: Long? = null) {
     val s = LocalStrings.current
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         Text(
@@ -110,7 +115,7 @@ fun TopBigClock(clock24h: Boolean, showGreeting: Boolean, weather: WeatherNow?, 
             maxLines = 1,
         )
         Spacer(Modifier.width(16.dp))
-        TopGreeting(showGreeting, weather)
+        TopGreeting(showGreeting, weather, sleepsAt = sleepsAt)
     }
 }
 
@@ -119,10 +124,10 @@ private fun secondsPattern(s: Strings, clock24h: Boolean): String =
 
 /**
  * Em cima à esquerda: "BOA NOITE" e, por baixo, "Terça, 20 de outubro · ☁ 14°"
- * (a saudação e o tempo desligam-se nas definições).
+ * (a saudação e o tempo desligam-se nas definições). Com o temporizador a decorrer ([sleepsAt]), também "· Desliga às 23:45".
  */
 @Composable
-fun TopGreeting(showGreeting: Boolean, weather: WeatherNow?, modifier: Modifier = Modifier) {
+fun TopGreeting(showGreeting: Boolean, weather: WeatherNow?, modifier: Modifier = Modifier, sleepsAt: Long? = null) {
     val s = LocalStrings.current
     val now = currentMinute()
     val hour = Calendar.getInstance().apply { timeInMillis = now }.get(Calendar.HOUR_OF_DAY)
@@ -136,12 +141,23 @@ fun TopGreeting(showGreeting: Boolean, weather: WeatherNow?, modifier: Modifier 
             Text(greeting.uppercase(s.locale), style = MaterialTheme.typography.labelMedium.copy(letterSpacing = tracking(1.6f)), color = GoatColors.TextDim)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(formatDate(now, s), style = MaterialTheme.typography.bodySmall, color = GoatColors.TextDim, maxLines = 1)
+            // Sem espaço para tudo (línguas com datas compridas), é a data que se encurta.
+            Text(
+                formatDate(now, s),
+                Modifier.weight(1f, fill = false),
+                style = MaterialTheme.typography.bodySmall,
+                color = GoatColors.TextDim,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
             if (weather != null) {
                 Text(" · ", style = MaterialTheme.typography.bodySmall, color = GoatColors.TextDim)
                 Icon(weatherIcon(weather), contentDescription = null, tint = GoatColors.TextDim, modifier = Modifier.size(13.dp))
                 Spacer(Modifier.width(4.dp))
                 Text("${weather.temperature}°", style = MaterialTheme.typography.bodySmall, color = GoatColors.TextDim)
+            }
+            if (sleepsAt != null) {
+                Text(" · ${s.sleepsAt(clockText(sleepsAt))}", style = MaterialTheme.typography.bodySmall, color = GoatColors.TextDim, maxLines = 1)
             }
         }
     }
@@ -169,17 +185,26 @@ internal fun timePattern(s: Strings, clock24h: Boolean, amPm: Boolean = true): S
 
 // ---- Continuar a ver ----
 
-/** Um cartão do Watch Next: imagem com barra de progresso, título e "T2 E5 · faltam 20 min". */
+/**
+ * Um cartão do Watch Next: imagem com barra de progresso, título e "T2 E5 · faltam 20 min". [onHold]: manter OK, com o
+ * sítio do cartão na janela (o menu do conteúdo abre junto dele).
+ */
 @Composable
-fun WatchNextCard(item: WatchNextItem, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun WatchNextCard(item: WatchNextItem, onClick: () -> Unit, onHold: (Rect?) -> Unit, modifier: Modifier = Modifier) {
     val s = LocalStrings.current
     val width = CardHeight * item.aspectRatio.coerceIn(0.6f, 2f)
     var focused by remember { mutableStateOf(false) }
+    val press = remember { OkPress() }
     Column(modifier.width(width)) {
         Surface(
             onClick = onClick,
-            // O crescer é de desenho (ver drawnScale): o do Surface fazia a fila saltar ao andar entre cartões.
-            modifier = Modifier.drawnScale(if (focused) 1.08f else 1f).fillMaxWidth().height(CardHeight).onFocusChanged { focused = it.isFocused },
+            modifier = Modifier
+                // O crescer é de desenho (ver drawnScale): o do Surface fazia a fila saltar ao andar entre cartões.
+                .drawnScale(if (!focused) 1f else if (press.armed) 1.02f else 1.08f)
+                .fillMaxWidth()
+                .height(CardHeight)
+                .onFocusChanged { focused = it.isFocused }
+                .okPress(press, onClick, onHold),
             shape = ClickableSurfaceDefaults.shape(CardShape),
             colors = ClickableSurfaceDefaults.colors(
                 containerColor = GoatColors.CardSurface,
@@ -234,14 +259,20 @@ fun WatchNextCard(item: WatchNextItem, onClick: () -> Unit, modifier: Modifier =
  * por dentro, em baixo. O título só aparece por baixo do cartão com foco.
  */
 @Composable
-fun TopShelfCard(item: WatchNextItem, height: Dp, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun TopShelfCard(item: WatchNextItem, height: Dp, onClick: () -> Unit, onHold: (Rect?) -> Unit, modifier: Modifier = Modifier) {
     val s = LocalStrings.current
     var focused by remember { mutableStateOf(false) }
+    val press = remember { OkPress() }
     Column(modifier.width(height * 16 / 9)) {
         Surface(
             onClick = onClick,
-            // O crescer é de desenho (ver drawnScale): o do Surface fazia a fila saltar ao andar entre cartões.
-            modifier = Modifier.drawnScale(if (focused) 1.05f else 1f).fillMaxWidth().height(height).onFocusChanged { focused = it.isFocused },
+            modifier = Modifier
+                // O crescer é de desenho (ver drawnScale): o do Surface fazia a fila saltar ao andar entre cartões.
+                .drawnScale(if (!focused) 1f else if (press.armed) 1.01f else 1.05f)
+                .fillMaxWidth()
+                .height(height)
+                .onFocusChanged { focused = it.isFocused }
+                .okPress(press, onClick, onHold),
             shape = ClickableSurfaceDefaults.shape(TopShelfShape),
             colors = ClickableSurfaceDefaults.colors(
                 containerColor = GoatColors.CardSurface,
@@ -299,6 +330,15 @@ fun TopShelfCard(item: WatchNextItem, height: Dp, onClick: () -> Unit, modifier:
 }
 
 private val TopShelfShape = RoundedCornerShape(14.dp)
+
+/** OK abre o conteúdo; manter OK (ou o botão Menu) dá o sítio do cartão a [onHold] (ver [OkPress]). */
+@Composable
+private fun Modifier.okPress(press: OkPress, onClick: () -> Unit, onHold: (Rect?) -> Unit): Modifier {
+    val place = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    return onPlaced { place[0] = it }
+        .onFocusChanged { if (!it.isFocused) press.reset() }
+        .onPreviewKeyEvent { press.handle(it, onClick = onClick, onHold = { onHold(place[0].windowBounds()) }) }
+}
 
 /**
  * Um canal em direto (GoatTV): a parte já dada do programa e "A seguir: … · 22:00". Nada se não houver programa.

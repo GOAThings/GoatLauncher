@@ -2,6 +2,7 @@ package cc.slokker.goatlauncher.data
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -86,7 +87,7 @@ class RemoteCommands(
     }
 
     private fun subtitle(item: WatchNextItem, now: Long): String? {
-        if (item.isChannel) return item.onAir(now)?.title ?: item.airing
+        if (item.isChannel) return item.onAir(now)?.title
         val numbers = listOfNotNull(item.season?.let { "S$it" }, item.episode?.let { "E$it" }).joinToString(" ")
         return listOf(numbers, item.episodeTitle.orEmpty()).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { null }
     }
@@ -161,17 +162,14 @@ class RemoteCommands(
         return CommandResult.Json(JSONObject().apply { if (at != null) put("sleep_at", at) }.toString())
     }
 
-    /** An http(s) link in the app that opens it on the TV (YouTube links in a YouTube app when there is one). */
+    /** An http(s) link in the app that opens it on the TV (YouTube links in the YouTube app in use, see YouTubeLinks). */
     private suspend fun openUrl(url: String?): CommandResult {
         if (url.isNullOrEmpty() || url.length > MAX_URL) return CommandResult.Failed("bad_url")
         val uri = Uri.parse(url.trim())
         if (uri.scheme?.lowercase() !in setOf("http", "https") || uri.host.isNullOrEmpty()) return CommandResult.Failed("bad_url")
-        val pm = context.packageManager
-        val intent = Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        val youtube = uri.host!!.lowercase().let { h -> h == "youtu.be" || h == "youtube.com" || h.endsWith(".youtube.com") }
-        if (youtube) YOUTUBE_APPS.firstOrNull { launchable(it) }?.let { intent.setPackage(it) }
-        val target = runCatching { pm.queryIntentActivities(intent, 0) }.getOrDefault(emptyList())
-            .map { it.activityInfo.packageName }.distinct()
+        val youtube = YouTubeLinks.pick(url.trim()) { app, link -> launchable(app) && opensWith(viewIntent(Uri.parse(link), app)).isNotEmpty() }
+        val intent = if (youtube == null) viewIntent(uri) else viewIntent(Uri.parse(youtube.second), youtube.first)
+        val target = opensWith(intent)
         if (target.isEmpty()) return CommandResult.Failed("no_app")
         if (intent.`package` == null && target.size == 1) intent.setPackage(target[0])
         val pkg = intent.`package`
@@ -182,6 +180,14 @@ class RemoteCommands(
         withContext(Dispatchers.Main) { AutoStart.start(context, intent) }
         return ok()
     }
+
+    private fun viewIntent(uri: Uri, app: String? = null) =
+        Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).setPackage(app)
+
+    /** The apps that can open [intent] (the same rule startActivity goes by). */
+    private fun opensWith(intent: Intent): List<String> =
+        runCatching { context.packageManager.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY) }.getOrDefault(emptyList())
+            .map { it.activityInfo.packageName }.distinct()
 
     /** Today's screen time and the parental lock, for the phone's Family page. */
     private fun family(): CommandResult {
@@ -289,10 +295,5 @@ class RemoteCommands(
         private const val IMAGE_WIDTH = 480
         private const val MAX_IMAGE_BYTES = 8L * 1024 * 1024
         private const val MAX_URL = 2048
-        /** YouTube on Android TV, Fire TV and SmartTube, in that order. */
-        private val YOUTUBE_APPS = listOf(
-            "com.google.android.youtube.tv", "com.amazon.firetv.youtube",
-            "com.teamsmart.videomanager.tv", "com.liskovsoft.smarttubetv.beta",
-        )
     }
 }

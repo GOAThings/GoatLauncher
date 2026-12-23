@@ -41,6 +41,9 @@ object GoatColors {
 
     val Accent = Brush.linearGradient(listOf(Sky, Indigo))
 
+    /** O símbolo de uma versão nova na roda das Definições: o gradiente da marca, mais fundo para a seta branca se ver. */
+    val Badge = Brush.linearGradient(listOf(Color(0xFF26ADF2), Color(0xFF6B7BF5)))
+
     // Paleta GOAT (a do site e das outras apps): o separador aberto e o botão principal na cor da marca, e o foco
     // num anel azul-claro em vez de branco.
     val Brand = Color(0xFF2B3B79)

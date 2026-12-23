@@ -25,6 +25,9 @@ enum class HomeStyle(val layout: String, val continueStyle: String?) {
     /** Um carrossel de cartões grandes por cima dos favoritos. */
     Carousel(AccountSettings.LAYOUT_ANDROID, AccountSettings.STYLE_CAROUSEL),
 
+    /** Como [Spotlight], mas com uma só lista para todas as apps (não a do favorito com foco), a mais recente primeiro. */
+    AllApps(AccountSettings.LAYOUT_ANDROID, AccountSettings.STYLE_ALL),
+
     /** Disposição Apple TV: cartões grandes, a doca dos favoritos e as outras apps por baixo; sem separador Apps. */
     AppleTv(AccountSettings.LAYOUT_APPLE_TV, null),
     ;
@@ -33,7 +36,7 @@ enum class HomeStyle(val layout: String, val continueStyle: String?) {
     val hasAppsTab: Boolean get() = this != AppleTv
 
     /** O destaque em grande por cima dos favoritos (ShelfHero), com ‹ › a passar pelos conteúdos. */
-    val shelfHero: Boolean get() = this == Shelf || this == Spotlight
+    val shelfHero: Boolean get() = this == Shelf || this == Spotlight || this == AllApps
 
     /** O conteúdo com foco enche o fundo do ecrã (se a imagem tiver a forma do ecrã). */
     val heroBackdrop: Boolean get() = shelfHero || this == SideColumn
@@ -45,6 +48,7 @@ enum class HomeStyle(val layout: String, val continueStyle: String?) {
         Spotlight -> s.styleSpotlightNext
         SideColumn -> s.styleColumn
         Carousel -> s.styleCarousel
+        AllApps -> s.styleAllApps
         AppleTv -> APPLE_TV_NAME
     }
 

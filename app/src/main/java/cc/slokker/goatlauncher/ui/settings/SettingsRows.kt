@@ -33,13 +33,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.ui.Alignment
@@ -59,6 +53,7 @@ import cc.slokker.goatlauncher.ui.common.GlassRow
 import cc.slokker.goatlauncher.ui.common.GoatIcons
 import cc.slokker.goatlauncher.ui.theme.GoatColors
 import cc.slokker.goatlauncher.ui.theme.GoatShapes
+import cc.slokker.goatlauncher.ui.theme.GroupPadding
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -70,26 +65,11 @@ import cc.slokker.goatlauncher.HomeGuardService
 import cc.slokker.goatlauncher.data.after
 import cc.slokker.goatlauncher.ui.common.Toggle
 
-/** Desvanece [EdgeFade] em cima e em baixo do conteúdo (as listas que passam por baixo do título e do rodapé). */
-internal fun Modifier.fadeEdges(): Modifier =
-    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
-        drawContent()
-        val h = EdgeFade.toPx()
-        drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black), startY = 0f, endY = h), size = Size(size.width, h), blendMode = BlendMode.DstIn)
-        drawRect(
-            Brush.verticalGradient(listOf(Color.Black, Color.Transparent), startY = size.height - h, endY = size.height),
-            topLeft = Offset(0f, size.height - h),
-            blendMode = BlendMode.DstIn,
-        )
-    }
-
-private val EdgeFade = 18.dp
-
 /** Um grupo de linhas num cartão, como nas Definições da GoatTV. */
 @Composable
 internal fun Group(content: @Composable ColumnScope.() -> Unit) {
     Column(
-        Modifier.fillMaxWidth().background(Color.White.copy(alpha = 0.05f), GroupShape).padding(4.dp),
+        Modifier.fillMaxWidth().background(Color.White.copy(alpha = 0.05f), GoatShapes.Group).padding(GroupPadding),
         content = content,
     )
 }
@@ -98,7 +78,7 @@ internal fun Group(content: @Composable ColumnScope.() -> Unit) {
 @Composable
 internal fun IconTile(icon: ImageVector, accent: Boolean = false) {
     Box(
-        Modifier.size(32.dp).background(if (accent) GoatColors.Accent else SolidColor(Color.White.copy(alpha = 0.12f)), TileShape),
+        Modifier.size(32.dp).background(if (accent) GoatColors.Accent else SolidColor(Color.White.copy(alpha = 0.12f)), GoatShapes.Control),
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
@@ -109,15 +89,12 @@ internal fun IconTile(icon: ImageVector, accent: Boolean = false) {
 @Composable
 internal fun ImageTile(image: ImageBitmap) {
     Box(
-        Modifier.size(32.dp).clip(TileShape).background(Color.White.copy(alpha = 0.12f)),
+        Modifier.size(32.dp).clip(GoatShapes.Control).background(Color.White.copy(alpha = 0.12f)),
         contentAlignment = Alignment.Center,
     ) {
         Image(image, contentDescription = null, modifier = Modifier.size(24.dp))
     }
 }
-
-private val GroupShape = RoundedCornerShape(16.dp)
-private val TileShape = RoundedCornerShape(9.dp)
 
 /** A cor do efeito de foco: a automática (círculo com as cores todas) e as da paleta; ← → escolhe. */
 @Composable

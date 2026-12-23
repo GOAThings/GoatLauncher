@@ -2,8 +2,8 @@ package cc.slokker.goatlauncher.ui.settings
 
 import cc.slokker.goatlauncher.ui.Strings
 
-/** O que algumas páginas mostram além das definições: o botão do comando que se está a configurar. */
-internal data class PageArgs(val buttonKey: Pair<Int, Int>? = null)
+/** O que algumas páginas mostram além das definições: o botão do comando que se está a configurar, a versão nova. */
+internal data class PageArgs(val buttonKey: Pair<Int, Int>? = null, val newVersion: String? = null)
 
 /**
  * As páginas das Definições: de onde se chega a cada uma (para onde Voltar leva) e o título.
@@ -12,6 +12,8 @@ internal data class PageArgs(val buttonKey: Pair<Int, Int>? = null)
  */
 internal enum class Page(private val parentOf: (hasPin: Boolean) -> Page?, private val titleOf: (Strings, PageArgs) -> String) {
     Main({ null }, { s, _ -> s.settings }),
+    /** A versão nova por instalar: o que traz. */
+    NewVersion({ Page.Main }, { s, args -> args.newVersion?.let(s::versionNumber) ?: s.updates }),
     Appearance({ Page.Main }, { s, _ -> s.appearance }),
     /** O relógio, a saudação, o tempo e os botões da barra de cima do ecrã inicial. */
     TopBar({ Page.Main }, { s, _ -> s.topBar }),
@@ -28,6 +30,9 @@ internal enum class Page(private val parentOf: (hasPin: Boolean) -> Page?, priva
     Buttons({ Page.Main }, { s, _ -> s.buttons }),
     ButtonCapture({ Page.Buttons }, { s, _ -> s.addButton }),
     ButtonApp({ Page.Buttons }, { s, args -> args.buttonKey?.let { (k, sc) -> s.buttonOpens(buttonName(k, sc, s)) } ?: s.buttons }),
+    /** Daqui a quanto tempo a TV se desliga (só onde o serviço de acessibilidade a pode desligar: Android 9 ou mais novo). */
+    SleepTimer({ Page.Main }, { s, _ -> s.sleepTimer }),
+    SleepTimerButton({ Page.SleepTimer }, { s, _ -> s.sleepTimerButton }),
     Parental({ Page.Main }, { s, _ -> s.parental }),
 
     /** O primeiro código liga o controlo parental a partir da página principal; mudá-lo, a partir do Controlo parental. */

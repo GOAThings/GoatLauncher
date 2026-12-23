@@ -8,7 +8,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -42,9 +44,10 @@ internal fun TabCrossfade(
     target: Screen,
     modifier: Modifier = Modifier,
     onFadeStart: (Screen) -> Unit = {},
-    /** Os separadores a construir antes da primeira visita (ver [BuildThenFade]). */
-    /** Onde começa, em cada separador, a parte que recebe o foco (ver [BuildThenFade]). */
+    /** Onde começa, em cada separador, a parte que recebe o foco, e o que ela deixa livre em baixo (ver [BuildThenFade]). */
     contentTop: (Screen) -> Dp = { 0.dp },
+    contentBottom: Dp = 0.dp,
+    /** Os separadores a construir antes da primeira visita (ver [BuildThenFade]). */
     prebuild: List<Screen> = emptyList(),
     canPrebuild: () -> Boolean = { true },
     content: @Composable (Screen) -> Unit,
@@ -60,6 +63,7 @@ internal fun TabCrossfade(
     // um separador levava 40–100 ms num frame).
     keepAlive = 2,
     contentTop = contentTop,
+    contentBottom = contentBottom,
     prebuild = prebuild,
     canPrebuild = canPrebuild,
     content = content,
@@ -78,7 +82,7 @@ internal fun <T> BuildThenFade(
     inDelayMs: Int,
     modifier: Modifier = Modifier,
     onFadeStart: (T) -> Unit = {},
-    /** O novo entra a deslizar esta distância (da direita), com uma mola sem ressalto; 0 = só o fade. */
+    /** O novo entra a deslizar esta distância (da direita; em árabe, da esquerda), com uma mola sem ressalto; 0 = só o fade. */
     slide: Dp = 0.dp,
     /**
      * Quantos dos que saíram ficam construídos (invisíveis, sem foco): voltar a um deles é só o fade, sem o frame
@@ -111,6 +115,8 @@ internal fun <T> BuildThenFade(
      * Definições desenham-se também atrás da barra de cima, os outros separadores começam por baixo dela).
      */
     contentTop: (T) -> Dp = { 0.dp },
+    /** O mesmo em baixo: por baixo do conteúdo fica só a camada, para o que se desenha lá não ser cortado no fade. */
+    contentBottom: Dp = 0.dp,
     content: @Composable (T) -> Unit,
 ) {
     val slides = slide != 0.dp || slideInFraction != 0f
@@ -128,9 +134,9 @@ internal fun <T> BuildThenFade(
     }
     val inAlpha = remember { Animatable(1f) }
     val outAlpha = remember { Animatable(0f) }
-    // 1 = no sítio; 0 = deslocado [slide] para a direita.
+    // 1 = no sítio; 0 = deslocado [slide] para o lado de onde entra.
     val inPlace = remember { Animatable(1f) }
-    val slidePx = with(LocalDensity.current) { slide.toPx() }
+    val slidePx = with(LocalDensity.current) { slide.toPx() } * if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
     val fadeStarted by rememberUpdatedState(onFadeStart)
     val latest by rememberUpdatedState(target)
     val mayPrebuild by rememberUpdatedState(canPrebuild)
@@ -223,7 +229,7 @@ internal fun <T> BuildThenFade(
                     // separadores não encontrava nada.
                     Box(
                         Modifier
-                            .padding(top = contentTop(slot.value))
+                            .padding(top = contentTop(slot.value), bottom = contentBottom)
                             // Só o atual recebe o foco (senão ele saltava para o que sai e perdia-se no fim do fade).
                             .focusProperties { onEnter = { if (!isCurrent) cancelFocusChange() } }
                             .focusGroup(),

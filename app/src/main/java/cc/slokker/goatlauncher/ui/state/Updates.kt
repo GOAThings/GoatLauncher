@@ -31,9 +31,9 @@ sealed interface UpdateState {
 }
 
 /**
- * Definições → Atualizações e a reparação do serviço do comando: procurar versões novas (pouco depois de abrir e de 12
- * em 12 horas), descarregar e entregar ao instalador do Android, e reinstalar a própria app quando o Android deixou o
- * serviço de acessibilidade preso ([guardStuck]).
+ * A versão nova nas Definições (e o símbolo dela na roda) e a reparação do serviço do comando: procurar versões novas
+ * (pouco depois de abrir e de 12 em 12 horas), descarregar e entregar ao instalador do Android, e reinstalar a própria
+ * app quando o Android deixou o serviço de acessibilidade preso ([guardStuck]).
  *
  * [isGuardStuck]: o serviço está ligado nas definições do Android mas não arrancou. [sinceProcessStart]: há quanto
  * tempo o processo arrancou (ms). [ownApk]: o APK instalado desta app (o que a reparação reinstala).
@@ -53,6 +53,17 @@ class UpdatesController(
     val state: StateFlow<UpdateState> = _state.asStateFlow()
 
     val currentVersion: String get() = updater.currentVersion
+
+    private val _newVersion = MutableStateFlow<AppRelease?>(null)
+
+    /**
+     * A versão nova por instalar (null se esta é a última que se conhece). Ao contrário do [state], continua cá enquanto
+     * se descarrega e instala, e se isso falhar: só sai quando a app arranca já atualizada.
+     */
+    val newVersion: StateFlow<AppRelease?> = _newVersion.asStateFlow()
+
+    /** Quando se volta a procurar ([clock]); até à primeira procura, nunca (é o [start] que a faz). */
+    private var nextCheckAt = Long.MAX_VALUE
 
     private val _guardStuck = MutableStateFlow(false)
 
@@ -90,26 +101,54 @@ class UpdatesController(
         val state = _state.value
         if (state is UpdateState.Checking || state is UpdateState.Downloading || state is UpdateState.Installing) return
         if (manual) _state.value = UpdateState.Checking
+        nextCheckAt = Long.MAX_VALUE
         scope.launch {
             _state.value = try {
                 val latest = updater.latest()
+                nextCheckAt = clock() + UPDATE_CHECK_MS
                 if (latest != null && Updater.isNewer(latest.version, updater.currentVersion)) {
-                    if (!manual && state !is UpdateState.Available) toast(strings().updateAvailable(latest.version))
+                    if (!manual && _newVersion.value == null) toast(strings().updateAvailable(latest.version))
+                    _newVersion.value = latest
                     UpdateState.Available(latest)
                 } else {
+                    _newVersion.value = null
                     UpdateState.UpToDate
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                nextCheckAt = clock() + UPDATE_RETRY_MS
                 if (manual) UpdateState.Failed(e.message ?: e.javaClass.simpleName) else state
             }
         }
     }
 
-    /** Descarrega e entrega ao instalador do Android a versão encontrada (ou procura, se ainda não houver). */
+    /**
+     * De volta ao ecrã inicial: procura se já passou o tempo. As 12 horas do [start] só contam com a box acordada, por
+     * isso numa que adormece a sério a versão nova podia demorar dias a aparecer; e sem rede ao ligar, era preciso
+     * esperar por elas.
+     */
+    fun checkIfDue() {
+        if (clock() >= nextCheckAt) check(manual = false)
+    }
+
+    /** Só na versão de debug (que nunca procura versões novas): [release] como se tivesse sido encontrada. */
+    fun debugShow(release: AppRelease?) {
+        if (updater.enabled) return
+        _newVersion.value = release
+        _state.value = release?.let { UpdateState.Available(it) } ?: UpdateState.Idle
+    }
+
+    /**
+     * Descarrega e entrega ao instalador do Android a versão encontrada; depois de uma falha, tenta outra vez a mesma.
+     * Sem versão nova, procura-a.
+     */
     fun install() {
-        val release = (_state.value as? UpdateState.Available)?.release ?: return check(manual = true)
+        val release = when (val state = _state.value) {
+            is UpdateState.Available -> state.release
+            is UpdateState.Failed -> _newVersion.value
+            else -> null
+        } ?: return check(manual = true)
         if (!updater.canInstall()) {
             toast(strings().allowInstall)
             updater.openInstallPermission()
@@ -170,6 +209,9 @@ class UpdatesController(
 
         /** De quanto em quanto tempo procurar versões novas. */
         const val UPDATE_CHECK_MS = 12 * 60 * 60_000L
+
+        /** Depois de uma procura falhar (sem rede), quando se volta a tentar ao voltar ao ecrã inicial. */
+        const val UPDATE_RETRY_MS = 10 * 60_000L
 
         /** Ligar o serviço de acessibilidade depois de o processo arrancar demora uns segundos. */
         const val GUARD_GRACE_MS = 20_000L

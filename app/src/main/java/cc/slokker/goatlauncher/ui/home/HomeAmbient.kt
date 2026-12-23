@@ -27,10 +27,8 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import cc.slokker.goatlauncher.data.WatchNextItem
 import cc.slokker.goatlauncher.data.WeatherNow
 import cc.slokker.goatlauncher.ui.LocalStrings
-import cc.slokker.goatlauncher.ui.common.GoatIcons
 import cc.slokker.goatlauncher.ui.theme.TvSafePadding
 import cc.slokker.goatlauncher.ui.theme.GoatColors
 import kotlinx.coroutines.delay
@@ -57,15 +55,14 @@ import java.util.Locale
 
 /**
  * O modo ambiente (e o protetor de ecrã): [AccountSettings.AMBIENT_PHOTOS] mostra o fundo com as horas, a data,
- * o tempo, o canal que estava a dar ([nowPlaying]), o título da foto ([caption]) e o autor ([credit]); [AccountSettings.AMBIENT_BOUNCE]
- * é um ecrã preto com o logótipo DVD a andar e a bater nas bordas, como nos leitores de DVD de antigamente.
+ * o tempo, o título da foto ([caption]) e o autor ([credit]); [AccountSettings.AMBIENT_BOUNCE] é um ecrã preto com o
+ * logótipo DVD a andar e a bater nas bordas, como nos leitores de DVD de antigamente.
  */
 @Composable
 fun AmbientScene(
     style: String,
     clock24h: Boolean,
     weather: WeatherNow?,
-    nowPlaying: String?,
     caption: String?,
     modifier: Modifier = Modifier,
     credit: String? = null,
@@ -98,16 +95,15 @@ fun AmbientScene(
         contentAlignment = alignment,
     ) {
         val end = alignment == Alignment.BottomEnd
-        AmbientBlock(clock24h, weather, nowPlaying, caption, credit, if (end) Alignment.End else Alignment.Start, now)
+        AmbientBlock(clock24h, weather, caption, credit, if (end) Alignment.End else Alignment.Start, now)
     }
 }
 
-/** As horas em grande e, por baixo, a data com o tempo, o canal a dar, o título da foto e o crédito. */
+/** As horas em grande e, por baixo, a data com o tempo, o título da foto e o crédito. */
 @Composable
 private fun AmbientBlock(
     clock24h: Boolean,
     weather: WeatherNow?,
-    nowPlaying: String?,
     caption: String?,
     credit: String?,
     align: Alignment.Horizontal,
@@ -128,14 +124,6 @@ private fun AmbientBlock(
                 Icon(weatherIcon(weather), contentDescription = null, tint = color.copy(alpha = 0.75f), modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text("${weather.temperature}°", style = MaterialTheme.typography.titleMedium, color = color.copy(alpha = 0.75f))
-            }
-        }
-        if (nowPlaying != null) {
-            Spacer(Modifier.height(8.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(GoatIcons.Play, contentDescription = null, tint = color.copy(alpha = 0.6f), modifier = Modifier.size(14.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(nowPlaying, style = MaterialTheme.typography.bodyMedium, color = color.copy(alpha = 0.6f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         if (caption != null) {
@@ -370,11 +358,6 @@ private fun DvdLogo(color: Color) {
         }
     }
 }
-
-/** O canal em direto visto há menos tempo no "Continuar a ver" (ex.: o da GoatTV), como "TVI · Jornal da Noite". */
-fun nowPlaying(watchNext: Map<String, List<WatchNextItem>>): String? =
-    watchNext.values.flatten().filter { it.isChannel }.maxByOrNull { it.lastEngagement }
-        ?.let { listOfNotNull(it.title, it.episodeTitle?.takeIf { t -> t.isNotBlank() }).joinToString(" · ") }
 
 /** De quantos em quantos minutos o bloco do modo ambiente muda de lado. */
 private const val AMBIENT_MOVE_MINUTES = 10L

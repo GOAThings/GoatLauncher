@@ -111,6 +111,69 @@ class WallpaperRotationTest {
     }
 
     @Test
+    fun aPhotoThatDoesNotServeDoesNotBringBackTheOneOnTheScreen() {
+        val small = OnlinePhoto("https://img/small.jpg", "Pequena")
+        images.widths[small.url] = 1280
+        pool.photos = listOf(day1, small, day2)
+        rotation.start()
+        assertEquals(day1, rotation.onlinePhoto.value)
+        // Na hora de trocar, a primeira que sai não serve: a seguinte é outra, e não outra vez a que se está a ver.
+        waits.release()
+        assertEquals(day2, rotation.onlinePhoto.value)
+    }
+
+    @Test
+    fun theOneOnTheScreenStaysIfThereIsNoOther() {
+        val small = OnlinePhoto("https://img/small.jpg", "Pequena")
+        images.widths[small.url] = 1280
+        pool.photos = listOf(day1, small)
+        pool.until = 12_345L
+        rotation.start()
+        waits.release()
+        assertEquals(day1, rotation.onlinePhoto.value)
+        // Também para a fonte: ao abrir o launcher outra vez, é ela a última que se mostrou.
+        assertEquals(day1, pool.shown)
+        assertEquals(listOf(12_345L, 12_345L), waits.asked)
+    }
+
+    @Test
+    fun whenManyDoNotServeItGoesOnSoonWithTheOthers() {
+        val small = (1..12).map { OnlinePhoto("https://img/small$it.jpg", "Pequena $it") }
+        small.forEach { images.widths[it.url] = 1280 }
+        pool.photos = listOf(day1) + small + day2
+        pool.until = 12_345L
+        rotation.start()
+        waits.release()
+        assertEquals(day1, rotation.onlinePhoto.value)
+        assertEquals(listOf(12_345L, 60_000L), waits.asked)
+        waits.release()
+        assertEquals(day2, rotation.onlinePhoto.value)
+        assertEquals(12_345L, waits.asked.last())
+        // Cada uma das que não servem só se carregou uma vez.
+        assertEquals(small.map { it.url }, images.loads.filter { "small" in it })
+    }
+
+    @Test
+    fun aPhotoThatFailedToLoadIsTriedAgainNextTime() {
+        images.landscape[day2.url] = null
+        pool.photos = listOf(day1, day2)
+        rotation.start()
+        waits.release()
+        assertEquals(day1, rotation.onlinePhoto.value)
+        // Faltou a rede: na troca seguinte já dá.
+        images.landscape[day2.url] = true
+        waits.release()
+        assertEquals(day2, rotation.onlinePhoto.value)
+    }
+
+    @Test
+    fun startingAgainDoesNotRotateTwice() {
+        rotation.start()
+        rotation.start()
+        assertEquals(1, waits.asked.size)
+    }
+
+    @Test
     fun anotherWallpaperClearsThePhoto() {
         rotation.start()
         assertEquals(day1, rotation.onlinePhoto.value)
@@ -154,12 +217,12 @@ class WallpaperRotationTest {
         var until = 60_000L
         var onScreen: () -> OnlinePhoto? = { null }
 
-        override suspend fun current(id: String, rotateMs: Long, next: Boolean, skip: Set<String>): OnlinePhoto? {
-            calls += Call(next, skip, onScreen())
+        override suspend fun current(id: String, rotateMs: Long, next: Boolean, skip: Set<String>, onScreen: String?): OnlinePhoto? {
+            calls += Call(next, skip, this.onScreen())
             val list = photos.filterNot { it.url in skip }
-            val current = list.firstOrNull { it == shown }
-            if (!next && current != null) return current
-            shown = (list - setOfNotNull(current)).firstOrNull() ?: current
+            if (list.isEmpty()) return null
+            if (!next && shown in list) return shown
+            shown = list.firstOrNull { it != shown && it.url != onScreen } ?: list.first()
             return shown
         }
 
@@ -174,9 +237,13 @@ class WallpaperRotationTest {
         val measured = mutableListOf<String>()
         val framed = mutableSetOf<String>()
         val frameChecks = mutableListOf<String>()
+        val loads = mutableListOf<String>()
         var folder = emptyList<File>()
 
-        override suspend fun preload(url: String): Boolean? = if (url in landscape) landscape[url] else true
+        override suspend fun preload(url: String): Boolean? {
+            loads += url
+            return if (url in landscape) landscape[url] else true
+        }
         override suspend fun originalWidth(url: String): Int? = widths[url] ?: 3840
         override suspend fun luminance(data: Any): Double? {
             val key = (data as? File)?.path ?: data.toString()

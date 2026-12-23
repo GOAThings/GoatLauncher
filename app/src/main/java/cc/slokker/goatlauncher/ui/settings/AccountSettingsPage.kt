@@ -18,12 +18,10 @@ import cc.slokker.goatlauncher.ui.common.qrBitmap
 import cc.slokker.goatlauncher.ui.theme.GoatShapes
 import cc.slokker.goatlauncher.ui.Strings
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.unit.sp
@@ -47,6 +45,7 @@ import cc.slokker.goatlauncher.ui.common.GlassButton
 import cc.slokker.goatlauncher.ui.common.GlassRow
 import cc.slokker.goatlauncher.ui.common.SectionLabel
 import cc.slokker.goatlauncher.ui.common.TvTextField
+import cc.slokker.goatlauncher.ui.common.fadeEdges
 import cc.slokker.goatlauncher.ui.theme.GoatColors
 
 /** O estado do último relatório, ou o que o botão faz. */
@@ -66,7 +65,7 @@ internal fun ReportPage(vm: LauncherViewModel, first: FocusRequester) {
     fun send() {
         if (report != ReportState.Sending) vm.sendReport(message)
     }
-    LazyColumn(state = rememberPaneListState(), contentPadding = PaddingValues(vertical = 4.dp)) {
+    PaneList {
         item {
             Text(s.sendReportSub, style = MaterialTheme.typography.bodySmall, color = GoatColors.TextFaint, modifier = Modifier.padding(start = 12.dp, bottom = 6.dp))
         }
@@ -85,7 +84,7 @@ internal fun AccountPage(vm: LauncherViewModel, first: FocusRequester, onPage: (
     val s = LocalStrings.current
     val account by vm.account.collectAsStateWithLifecycle()
     val session by vm.session.collectAsStateWithLifecycle()
-    LazyColumn(state = rememberPaneListState(), contentPadding = PaddingValues(vertical = 4.dp)) {
+    PaneList {
         item { SectionLabel(s.account) }
         val current = session
         if (current == null) {
@@ -130,7 +129,8 @@ internal fun SiteLinkPage(vm: LauncherViewModel, url: String, first: FocusReques
     val context = LocalContext.current
     val qr = remember(url) { qrBitmap(url) }
     val browser = remember(url) { SystemIntents.browser(context, url) }
-    Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp).verticalScroll(rememberScrollState())) {
+    val scroll = rememberScrollState()
+    Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp).fadeEdges(scroll).verticalScroll(scroll)) {
         Text(s.linkScan, style = MaterialTheme.typography.titleSmall, color = GoatColors.TextDim)
         Text(
             url.removePrefix("https://"),

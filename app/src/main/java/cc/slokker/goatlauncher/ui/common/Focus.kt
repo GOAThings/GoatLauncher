@@ -2,12 +2,12 @@ package cc.slokker.goatlauncher.ui.common
 
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 
-/** Pede o foco sem rebentar se o elemento ainda não estiver no ecrã (devolve false). */
+/** Pede o foco. Devolve false se não ficou com ele: o elemento ainda não está no ecrã, ou quem o tem não o larga. */
 fun FocusRequester.requestFocusSafely(): Boolean = try {
-    requestFocus()
-    true
+    requestFocus(FocusDirection.Enter)
 } catch (e: IllegalStateException) {
     false
 }

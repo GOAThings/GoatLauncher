@@ -19,7 +19,14 @@ object HomeMetrics {
 
     /** A doca da Apple TV: folga entre os favoritos das pontas e a borda (o banner com foco cresce 10%). */
     val DockPadding = 30.dp
+
+    /** E por cima e por baixo deles. */
+    val DockPaddingV = 18.dp
     val DockShape = RoundedCornerShape(30.dp)
+
+    /** As outras apps por baixo da doca: o espaço antes da primeira fila; e entre filas (também no separador Apps). */
+    val BelowDock = 28.dp
+    val RowGap = 20.dp
 
     /** A altura dos cartões da fila do "Continuar a ver" (a largura vem da forma da imagem). */
     val CardHeight = 88.dp

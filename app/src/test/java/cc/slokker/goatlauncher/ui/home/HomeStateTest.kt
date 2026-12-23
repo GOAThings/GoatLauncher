@@ -2,6 +2,7 @@ package cc.slokker.goatlauncher.ui.home
 
 import androidx.compose.ui.graphics.Color
 import cc.slokker.goatlauncher.data.LauncherApp
+import cc.slokker.goatlauncher.data.WatchNextItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -73,6 +74,78 @@ class HomeStateTest {
         s.close(Overlay.Pin) { null }
         assertEquals("a", s.targetPkg)
         assertNull(s.overlay)
+    }
+
+    private fun title(name: String) = WatchNextItem(
+        id = name.hashCode().toLong(), packageName = "a", title = name, episodeTitle = null, season = null, episode = null, imageUri = null,
+        aspectRatio = 1f, positionMs = 0, durationMs = 0, type = 0, lastEngagement = 0, intentUri = null,
+    )
+
+    @Test
+    fun closingATitlesMenuGivesTheFocusBackToTheSection() {
+        val s = HomeState("b")
+        val film = title("Film")
+        s.open(Overlay.Title(film, MenuAnchor(null)))
+        assertEquals(film, s.titleMenu?.item)
+        assertTrue(s.menuOpen)
+        assertNull(s.menu)
+        val apps = s.focusRequest
+        s.closeMenu()
+        assertFalse(s.menuOpen)
+        assertEquals(1, s.sectionRequest)
+        // Não é o banner da app que fica com o foco.
+        assertEquals(apps, s.focusRequest)
+        assertNull(s.removedTitle)
+        assertEquals(0, s.returnCard)
+    }
+
+    @Test
+    fun afterRemovingATitleTheFocusStaysInItsPlace() {
+        val s = HomeState("b")
+        val film = title("Film")
+        s.open(Overlay.Title(film, MenuAnchor(null)))
+        s.closeRemoved(film.id, 3)
+        assertFalse(s.menuOpen)
+        assertEquals(1, s.sectionRequest)
+        assertEquals(film.id, s.removedTitle)
+        assertEquals(3, s.returnCard)
+        s.returned()
+        assertNull(s.removedTitle)
+        assertEquals(0, s.returnCard)
+    }
+
+    @Test
+    fun theHomeButtonClosesATitlesMenuWithoutAskingForTheFocus() {
+        val s = HomeState("b")
+        s.open(Overlay.Title(title("Film"), MenuAnchor(null)))
+        s.dismissForHome()
+        assertFalse(s.menuOpen)
+        assertEquals(0, s.sectionRequest)
+    }
+
+    @Test
+    fun theHeroGoesBackToTheStartWhenSomethingElseWasWatched() {
+        val list = listOf("A", "B", "C").map(::title)
+        val pick = ShelfPick.of(list, 2)
+        assertEquals(2, pick.indexIn(list))
+        // Viu-se o C: passou para o princípio, e o destaque vai com ele.
+        assertEquals(0, pick.indexIn(listOf("C", "A", "B").map(::title)))
+        // Tirou-se o último: fica o que passou a ser o último. Outra lista, ou nenhuma: o princípio.
+        assertEquals(1, pick.indexIn(list.dropLast(1)))
+        assertEquals(0, pick.indexIn(listOf(title("Z"))))
+        assertEquals(0, pick.indexIn(emptyList()))
+        assertEquals(0, ShelfPick.Start.indexIn(list))
+    }
+
+    @Test
+    fun steppingThroughTheHero() {
+        assertEquals(1, ShelfPick.step(0, 3, by = 1, wrap = false))
+        assertEquals(2, ShelfPick.step(2, 3, by = 1, wrap = false))
+        assertEquals(0, ShelfPick.step(0, 3, by = -1, wrap = false))
+        // Os últimos canais dão a volta.
+        assertEquals(0, ShelfPick.step(2, 3, by = 1, wrap = true))
+        assertEquals(2, ShelfPick.step(0, 3, by = -1, wrap = true))
+        assertEquals(0, ShelfPick.step(0, 0, by = 1, wrap = true))
     }
 
     @Test
@@ -147,6 +220,14 @@ class HomeStateTest {
         assertEquals(HomeAction.Move(-1, allowed = true), homeKey(HomeKey.Left, true, false, c.copy(appleTv = true)))
         // A outra metade da tecla fica aqui.
         assertEquals(HomeAction.Swallow, homeKey(HomeKey.Right, false, true, c))
+    }
+
+    @Test
+    fun inArabicTheNextAppIsOnTheLeft() {
+        val c = home.copy(moving = true, movingIndex = 0, appCount = 8, rtl = true)
+        assertEquals(HomeAction.Move(1, allowed = true), homeKey(HomeKey.Left, true, false, c))
+        assertEquals(HomeAction.Move(-1, allowed = false), homeKey(HomeKey.Right, true, false, c))
+        assertEquals(HomeAction.Move(APPS_COLUMNS, allowed = true), homeKey(HomeKey.Down, true, false, c.copy(onApps = true)))
     }
 
     @Test

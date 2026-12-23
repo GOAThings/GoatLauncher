@@ -264,15 +264,13 @@ fun measureLuma(pixels: IntArray, w: Int, h: Int): FloatArray {
  * O vidro de todas as janelas por cima do ecrã (menu da app, mudar o nome, mudar o ícone, o código, configurar o
  * Home): o mesmo vidro limpo, véu, cantos e fundo escurecido ([PopupBackdrop]) em todas.
  */
-fun Modifier.popupGlass(): Modifier = glass(PopupShape, tint = PopupTint)
+fun Modifier.popupGlass(): Modifier = glass(GoatShapes.Panel, tint = PopupTint)
 
 /** O painel de uma janela por cima do ecrã, com [width] de largura (ver [popupGlass]). */
 fun Modifier.dialogPanel(width: Dp): Modifier = width(width).popupGlass()
 
-val PopupShape = androidx.compose.foundation.shape.RoundedCornerShape(26.dp)
-
 /** Um véu forte: por trás pode haver texto grande (o título do destaque), que de outro modo se lia através da janela. */
-private val PopupTint = Color(0xFF0A0D16).copy(alpha = 0.8f)
+internal val PopupTint = Color(0xFF0A0D16).copy(alpha = 0.8f)
 
 /** Quanto se escurece o ecrã por trás de uma janela. */
 private const val POPUP_SCRIM = 0.4f

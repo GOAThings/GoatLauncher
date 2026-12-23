@@ -12,7 +12,7 @@ class ButtonActionTest {
     @Test
     fun osIdsGravadosNuncaMudam() {
         assertEquals(
-            listOf("home", "previous_app", "search", "android_settings", "launcher_settings", "sleep"),
+            listOf("home", "previous_app", "search", "android_settings", "launcher_settings", "sleep", "sleep_timer"),
             ButtonAction.entries.map { it.id },
         )
     }
@@ -41,7 +41,26 @@ class ButtonActionTest {
     @Test
     fun desligarOEcraSoNoAndroid9() {
         assertFalse(ButtonAction.SLEEP in ButtonAction.available(27))
-        assertTrue(ButtonAction.SLEEP in ButtonAction.available(28))
-        assertEquals(ButtonAction.entries.size - 1, ButtonAction.available(23).size)
+        assertFalse(ButtonAction.SLEEP_TIMER in ButtonAction.available(27))
+        assertEquals(ButtonAction.entries.toList(), ButtonAction.available(28))
+        assertEquals(ButtonAction.entries.size - 2, ButtonAction.available(23).size)
+    }
+
+    @Test
+    fun oTemporizadorTemUmSoBotao() {
+        val netflix = ButtonMap(199, 393, "com.netflix.ninja")
+        val guide = ButtonMap(172, 0, "cc.slokker.itv")
+        val timer = ButtonMap(230, 7, "", ButtonAction.SLEEP_TIMER)
+        fun List<ButtonMap>.timerOn(key: Int, scan: Int) = withAction(ButtonAction.SLEEP_TIMER, key, scan)
+        assertEquals(listOf(netflix, timer), listOf(netflix).timerOn(230, 7))
+        // Outro botão fica no lugar do antigo; um que já fazia outra coisa deixa de a fazer.
+        assertEquals(listOf(timer, guide), listOf(ButtonMap(1, 1, "", ButtonAction.SLEEP_TIMER), guide).timerOn(230, 7))
+        assertEquals(listOf(ButtonMap(199, 393, "", ButtonAction.SLEEP_TIMER)), listOf(netflix, timer).timerOn(199, 393))
+        assertEquals(listOf(netflix, timer), listOf(netflix, timer).timerOn(230, 7))
+        // Com os cinco ocupados, só troca.
+        val full = List(ButtonMap.MAX) { ButtonMap(it, 0, "app$it") }
+        assertEquals(full, full.timerOn(230, 7))
+        assertEquals(ButtonMap.MAX, full.timerOn(3, 0).size)
+        assertEquals(ButtonAction.SLEEP_TIMER, full.timerOn(3, 0)[3].action)
     }
 }

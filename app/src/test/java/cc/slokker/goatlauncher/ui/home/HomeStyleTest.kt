@@ -35,8 +35,8 @@ class HomeStyleTest {
     @Test
     fun whatEachStyleShows() {
         // O que o ecrã inicial lia de seis booleanos.
-        assertEquals(listOf(HomeStyle.Shelf, HomeStyle.Spotlight), HomeStyle.entries.filter { it.shelfHero })
-        assertEquals(listOf(HomeStyle.Shelf, HomeStyle.Spotlight, HomeStyle.SideColumn), HomeStyle.entries.filter { it.heroBackdrop })
+        assertEquals(listOf(HomeStyle.Shelf, HomeStyle.Spotlight, HomeStyle.AllApps), HomeStyle.entries.filter { it.shelfHero })
+        assertEquals(listOf(HomeStyle.Shelf, HomeStyle.Spotlight, HomeStyle.SideColumn, HomeStyle.AllApps), HomeStyle.entries.filter { it.heroBackdrop })
         assertEquals(listOf(HomeStyle.AppleTv), HomeStyle.entries.filterNot { it.hasAppsTab })
     }
 
@@ -46,7 +46,7 @@ class HomeStyleTest {
         assertEquals("Android TV · ${s.styleSpotlightNext}", HomeStyle.Spotlight.label(s))
         assertEquals("Android TV · ${s.styleRow}", HomeStyle.CardRow.label(s))
         assertEquals(
-            listOf(s.styleRow, s.styleShelf, s.styleSpotlightNext, s.styleColumn, s.styleCarousel),
+            listOf(s.styleRow, s.styleShelf, s.styleSpotlightNext, s.styleColumn, s.styleCarousel, s.styleAllApps),
             HomeStyle.ANDROID.map { it.styleLabel(s) },
         )
     }

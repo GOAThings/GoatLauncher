@@ -2,7 +2,9 @@ package cc.slokker.goatlauncher.ui.state
 
 import androidx.compose.ui.graphics.Color
 import cc.slokker.goatlauncher.data.DeviceSettings
+import cc.slokker.goatlauncher.data.FakePrefs
 import cc.slokker.goatlauncher.data.LauncherApp
+import cc.slokker.goatlauncher.data.RemovedTitles
 import cc.slokker.goatlauncher.data.WatchNextFeed
 import cc.slokker.goatlauncher.data.WatchNextItem
 import cc.slokker.goatlauncher.data.YouTubeAccount
@@ -50,6 +52,7 @@ class ContinueWatchingTest {
             strings = { strings },
             toast = { toasts += it },
             demoAllowed = demoAllowed,
+            removed = RemovedTitles(FakePrefs()) { now },
             clock = { now },
             wait = waits::wait,
         )
@@ -92,6 +95,41 @@ class ContinueWatchingTest {
         waits.release()
         device.value = DeviceSettings(noContinue = setOf("tv.b"))
         assertEquals(setOf("tv.a"), watching.watchNext.value.keys)
+    }
+
+    @Test
+    fun aTitleTakenOffTheListStaysOffWhenTheAppsAreReadAgain() {
+        feed.rows = mapOf("tv.a" to listOf(item("tv.a", 1), item("tv.a", 2)))
+        watching.start()
+        waits.release()
+        watching.remove(item("tv.a", 1))
+        assertEquals(listOf(2L), watching.watchNext.value.getValue("tv.a").map { it.id })
+        watching.reload()
+        waits.release()
+        assertEquals(listOf(2L), watching.watchNext.value.getValue("tv.a").map { it.id })
+        // Viu-se outra vez: volta.
+        feed.rows = mapOf("tv.a" to listOf(item("tv.a", 1).copy(positionMs = 30_000), item("tv.a", 2)))
+        watching.reload()
+        waits.release()
+        assertEquals(listOf(1L, 2L), watching.watchNext.value.getValue("tv.a").map { it.id })
+    }
+
+    @Test
+    fun youTubeIsReadAgainWhenComingBackFromIt() {
+        youtube.linked = true
+        youtube.items = { pkg -> listOf(item(pkg, 9)) }
+        installed.value = listOf(app("com.google.android.youtube.tv"))
+        watching.start()
+        assertEquals(1, youtube.asked.size)
+        // De outra app: ainda é cedo para voltar a pedir.
+        watching.opened("tv.a")
+        watching.onResume()
+        assertEquals(1, youtube.asked.size)
+        watching.opened("com.google.android.youtube.tv")
+        watching.onResume()
+        assertEquals(2, youtube.asked.size)
+        watching.onResume()
+        assertEquals(2, youtube.asked.size)
     }
 
     @Test

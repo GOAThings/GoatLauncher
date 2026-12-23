@@ -57,10 +57,17 @@ internal fun shorten(text: String, max: Int): String {
 /** A escolha das fotos de uma fonte: o [PhotoPool] (outra nos testes, ver WallpaperRotation). */
 interface PhotoPicker {
     /**
-     * A foto a mostrar para [id]: a mesma até passar [rotateMs] (ou [next] = true), depois outra ao acaso.
-     * [skip] são URLs a não usar (ex.: imagens ao alto, que se descobrem ao abrir).
+     * A foto a mostrar para [id]: a mesma até passar [rotateMs] (ou [next] = true), depois outra ao acaso (ver [another]).
+     * [skip] são URLs a não usar (ex.: imagens ao alto, que se descobrem ao abrir); [onScreen] é a que se está a ver,
+     * que só volta a sair se não houver outra. null: não há nenhuma que se possa usar.
      */
-    suspend fun current(id: String, rotateMs: Long, next: Boolean = false, skip: Set<String> = emptySet()): OnlinePhoto?
+    suspend fun current(
+        id: String,
+        rotateMs: Long,
+        next: Boolean = false,
+        skip: Set<String> = emptySet(),
+        onScreen: String? = null,
+    ): OnlinePhoto?
 
     /** A última foto mostrada de [id] (ao abrir o launcher aparece logo, já está na cache). */
     suspend fun lastShown(id: String): OnlinePhoto?
@@ -70,6 +77,13 @@ interface PhotoPicker {
 }
 
 /**
+ * Uma destas fotos ao acaso, sem ser a última que saiu ([last]) nem a que está no ecrã ([onScreen]), se houver outras.
+ * As duas só são diferentes quando a última que saiu não serviu.
+ */
+internal fun List<OnlinePhoto>.another(last: String?, onScreen: String?): OnlinePhoto =
+    filterNot { it.url == last || it.url == onScreen }.ifEmpty { this }.random()
+
+/**
  * Fotos para o fundo a partir de uma fonte online ([feed]), uma de cada vez: a mesma até passar o intervalo, depois
  * outra ao acaso. A lista fica guardada em [prefsName] e só se volta a pedir a cada [PhotoFeed.refreshMs] (o fundo
  * funciona sem rede com a última imagem, que o Coil guarda em disco). Cada id tem a sua lista e a sua foto atual.
@@ -77,7 +91,7 @@ interface PhotoPicker {
 class PhotoPool(private val context: Context, prefsName: String, private val feed: PhotoFeed) : PhotoPicker {
     private val prefs = context.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
 
-    override suspend fun current(id: String, rotateMs: Long, next: Boolean, skip: Set<String>): OnlinePhoto? =
+    override suspend fun current(id: String, rotateMs: Long, next: Boolean, skip: Set<String>, onScreen: String?): OnlinePhoto? =
         withContext(Dispatchers.IO) {
             val sub = id.lowercase()
             val list = images(sub).filterNot { it.url in skip }
@@ -88,9 +102,9 @@ class PhotoPool(private val context: Context, prefsName: String, private val fee
             val due = next || shown == null || System.currentTimeMillis() - shownAt > rotateMs
             // Sem rede não se troca: a imagem nova não estaria na cache e o fundo ficava vazio.
             if (!due || (shown != null && !online())) return@withContext shown
-            val pick = (list - setOfNotNull(shown)).randomOrNull() ?: shown
+            val pick = list.another(last = shownUrl, onScreen = onScreen)
             prefs.edit {
-                putString(key(sub, KEY_SHOWN_URL), pick?.url)
+                putString(key(sub, KEY_SHOWN_URL), pick.url)
                 putLong(key(sub, KEY_SHOWN_AT), System.currentTimeMillis())
             }
             pick

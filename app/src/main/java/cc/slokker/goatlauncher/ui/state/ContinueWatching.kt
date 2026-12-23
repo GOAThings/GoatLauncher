@@ -5,10 +5,13 @@ import android.os.SystemClock
 import android.util.Log
 import cc.slokker.goatlauncher.data.DeviceSettings
 import cc.slokker.goatlauncher.data.LauncherApp
+import cc.slokker.goatlauncher.data.RemovedTitles
 import cc.slokker.goatlauncher.data.WatchNextFeed
 import cc.slokker.goatlauncher.data.WatchNextItem
 import cc.slokker.goatlauncher.data.YouTubeAccount
+import cc.slokker.goatlauncher.data.YouTubeLinks
 import cc.slokker.goatlauncher.data.YouTubeLogin
+import cc.slokker.goatlauncher.data.without
 import cc.slokker.goatlauncher.ui.Strings
 import coil3.SingletonImageLoader
 import coil3.request.Disposable
@@ -49,6 +52,8 @@ class ContinueWatching(
     private val toast: (String) -> Unit,
     /** O exemplo de debug ([enableDemo]) só existe nas versões de debug. */
     private val demoAllowed: Boolean,
+    /** Os conteúdos que a pessoa tirou, um a um (null: não se tira nada, nos testes). */
+    private val removed: RemovedTitles? = null,
     private val clock: () -> Long = SystemClock::elapsedRealtime,
     private val wait: suspend (Long) -> Unit = { delay(it) },
 ) {
@@ -58,10 +63,11 @@ class ContinueWatching(
     /** Recomendações do YouTube, com o pacote da app que as abre. */
     private val _youtube = MutableStateFlow<List<WatchNextItem>>(emptyList())
 
-    /** O Watch Next de todas as apps, mais as recomendações do YouTube na app de YouTube instalada. */
-    val watchNext: StateFlow<Map<String, List<WatchNextItem>>> = combine(_system, _youtube, device) { system, yt, d ->
-        merged(system, yt, d.noContinue)
-    }.stateIn(scope, SharingStarted.Eagerly, emptyMap())
+    /** O Watch Next de todas as apps, mais as recomendações do YouTube na app de YouTube instalada, sem o que se tirou. */
+    val watchNext: StateFlow<Map<String, List<WatchNextItem>>> =
+        combine(_system, _youtube, device, removed?.titles ?: MutableStateFlow(emptyMap())) { system, yt, d, gone ->
+            merged(system, yt, d.noContinue).let { all -> if (gone.isEmpty()) all else all.mapValues { it.value.without(gone) } }
+        }.stateIn(scope, SharingStarted.Eagerly, emptyMap())
 
     private val _youtubeLinked = MutableStateFlow(youtube.linked)
     val youtubeLinked: StateFlow<Boolean> = _youtubeLinked.asStateFlow()
@@ -71,6 +77,7 @@ class ContinueWatching(
     val youtubeLogin: StateFlow<YouTubeLogin?> = _youtubeLogin.asStateFlow()
     private var youtubeLoginJob: Job? = null
     private var youtubeLoadedAt = 0L
+    private var youtubeOpened = false
 
     private val requests = Channel<Unit>(Channel.CONFLATED)
     private var stopObserving: () -> Unit = {}
@@ -84,6 +91,7 @@ class ContinueWatching(
                 wait(DEBOUNCE_MS)
                 // Se a leitura falhar, ficam as entradas que já havia.
                 val all = (source.load() ?: return@collectLatest).let { if (demo) it + demoItems() else it }
+                removed?.check(all.values.flatten())
                 _system.value = all
                 prefetch(all)
             }
@@ -104,10 +112,21 @@ class ContinueWatching(
         stopObserving()
     }
 
-    /** De volta ao ecrã inicial: lê de novo o Watch Next, e o YouTube se já tiver uns minutos. */
+    /** De volta ao ecrã inicial: lê de novo o Watch Next, e o YouTube se já tiver uns minutos (ou se se vem dele). */
     fun onResume() {
         reload()
-        if (clock() - youtubeLoadedAt > YOUTUBE_STALE_MS) refreshYouTube()
+        if (youtubeOpened || clock() - youtubeLoadedAt > YOUTUBE_STALE_MS) refreshYouTube()
+        youtubeOpened = false
+    }
+
+    /** O launcher abriu a app [pkg]: se é a do YouTube, ao voltar o que lá se viu já tem de estar na lista. */
+    fun opened(pkg: String) {
+        if (pkg == youtubeApp()) youtubeOpened = true
+    }
+
+    /** Tira [item] da lista; volta quando se voltar a ver (ver [RemovedTitles]). */
+    fun remove(item: WatchNextItem) {
+        removed?.remove(item)
     }
 
     fun reload() {
@@ -140,6 +159,7 @@ class ContinueWatching(
         try {
             val items = youtube.recommendations(pkg, youtubeFeed())
             Log.d("YouTube", "Recomendações: ${items.size}")
+            removed?.check(items)
             _youtube.value = items
             youtubeLoadedAt = clock()
             prefetch(mapOf(pkg to items))
@@ -222,14 +242,8 @@ class ContinueWatching(
         const val YOUTUBE_STALE_MS = 10 * 60_000L
         const val LOGIN_RETRY_MS = 10_000L
 
-        /** Apps que abrem links do YouTube, por ordem de preferência. */
-        val YOUTUBE_APPS = listOf(
-            "io.gh.reisxd.tizentube.cobalt",
-            "io.gh.reisxd.tizentube",
-            "com.google.android.youtube.tv",
-            "com.teamsmart.videomanager.tv",
-            "com.liskovsoft.smarttubetv.beta",
-        )
+        /** Apps que abrem os vídeos do YouTube, por ordem de preferência (a da Fire TV nunca se experimentou com isto). */
+        val YOUTUBE_APPS = YouTubeLinks.APPS - YouTubeLinks.FIRE_TV
 
         /**
          * O Watch Next do sistema com as recomendações do YouTube no fim da lista da app que as abre, sem as apps em

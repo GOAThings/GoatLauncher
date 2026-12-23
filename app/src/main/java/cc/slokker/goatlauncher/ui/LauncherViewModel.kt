@@ -11,6 +11,7 @@ import cc.slokker.goatlauncher.BuildConfig
 import cc.slokker.goatlauncher.HomeGuardService
 import cc.slokker.goatlauncher.LauncherApp
 import cc.slokker.goatlauncher.data.AccountSettings
+import cc.slokker.goatlauncher.data.AppRelease
 import cc.slokker.goatlauncher.data.BugReport
 import cc.slokker.goatlauncher.data.ButtonAction
 import cc.slokker.goatlauncher.data.ButtonMap
@@ -26,6 +27,7 @@ import cc.slokker.goatlauncher.data.TmdbFeed
 import cc.slokker.goatlauncher.data.ParentalLock
 import cc.slokker.goatlauncher.data.Place
 import cc.slokker.goatlauncher.data.SessionStore
+import cc.slokker.goatlauncher.data.SleepAt
 import cc.slokker.goatlauncher.data.SystemIntents
 import cc.slokker.goatlauncher.data.Wallpaper
 import cc.slokker.goatlauncher.data.VideoWallpapers
@@ -36,6 +38,7 @@ import cc.slokker.goatlauncher.data.AppGrid
 import cc.slokker.goatlauncher.data.api.BackendDevice
 import cc.slokker.goatlauncher.data.api.BackendUser
 import cc.slokker.goatlauncher.data.networkKind
+import cc.slokker.goatlauncher.data.withAction
 import cc.slokker.goatlauncher.ui.home.HomeMetrics
 import cc.slokker.goatlauncher.ui.state.CoilCardPrefetch
 import cc.slokker.goatlauncher.ui.state.CoilWallpaperImages
@@ -93,15 +96,25 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
      */
     private val debugLook = MutableStateFlow<Pair<String, String>?>(null)
 
+    /** Também só em debug: de quantos em quantos minutos muda a foto do fundo (null: o das definições). */
+    private val debugPhotoMinutes = MutableStateFlow<Int?>(null)
+
     val account: StateFlow<AccountSettings> = if (!BuildConfig.DEBUG) settings.account else {
-        combine(settings.account, debugLook) { a, look -> look?.let { a.copy(layout = it.first, continueStyle = it.second) } ?: a }
-            .stateIn(viewModelScope, SharingStarted.Eagerly, settings.account.value)
+        combine(settings.account, debugLook, debugPhotoMinutes) { a, look, minutes ->
+            (look?.let { a.copy(layout = it.first, continueStyle = it.second) } ?: a).copy(wallpaperMinutes = minutes ?: a.wallpaperMinutes)
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, settings.account.value)
     }
 
     /** Ver [debugLook]; [layout] null volta às definições guardadas. */
     fun setDebugLook(layout: String?, style: String?) {
         if (BuildConfig.DEBUG) debugLook.value = layout?.let { it to (style ?: AccountSettings.STYLE_ROW) }
     }
+
+    /** Ver [debugPhotoMinutes]. */
+    fun setDebugPhotoMinutes(minutes: Int?) {
+        debugPhotoMinutes.value = minutes
+    }
+
     val device: StateFlow<DeviceSettings> = settings.device
     val session: StateFlow<SessionStore.Session?> = settings.session
     val ready: StateFlow<Boolean> = settings.ready
@@ -171,7 +184,15 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         ownApk = { File(context.applicationInfo.sourceDir) },
     )
     val update: StateFlow<UpdateState> = updates.state
+
+    /** Ver [UpdatesController.newVersion]. */
+    val newVersion: StateFlow<AppRelease?> = updates.newVersion
     val appVersion: String get() = updates.currentVersion
+
+    /** Só na versão de debug, para ver o símbolo da versão nova e a página dela sem uma versão publicada. */
+    fun setDebugUpdate(version: String?) {
+        if (BuildConfig.DEBUG) updates.debugShow(version?.let { AppRelease(it, DEBUG_NOTES, "", 0) })
+    }
 
     /** Ver [UpdatesController.guardStuck]. */
     val guardStuck: StateFlow<Boolean> = updates.guardStuck
@@ -216,6 +237,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         strings = { strings },
         toast = ::toast,
         demoAllowed = BuildConfig.DEBUG,
+        removed = c.removedTitles,
     )
 
     /** O Watch Next de todas as apps, mais as recomendações do YouTube (ver [ContinueWatching]). */
@@ -233,7 +255,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     /** Modo noite em vigor (ver [NightClock.night]). */
     val night: StateFlow<Boolean> = nightClock.night.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
-    private val wallpaper = WallpaperRotation(viewModelScope, settings.account, night, c.wallpapers::source, CoilWallpaperImages(context))
+    private val wallpaper = WallpaperRotation(viewModelScope, account, night, c.wallpapers::source, CoilWallpaperImages(context))
 
     /** Com um fundo de fotos online (Wikimedia, NASA): a foto atual (já carregada na cache, para entrar com um fade sem saltos). */
     val onlinePhoto: StateFlow<OnlinePhoto?> = wallpaper.onlinePhoto
@@ -317,11 +339,13 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     override fun onCleared() {
         continueWatching.stop()
+        if (c.homeWallpaper === wallpaper) c.homeWallpaper = null
     }
 
     fun onResume() {
         resumed = true
         updates.checkGuard()
+        updates.checkIfDue()
         reloadApps()
         continueWatching.onResume()
         // Só sincroniza se já passou o intervalo; espera pela do arranque do processo (ver syncIfStale).
@@ -395,14 +419,19 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     // ---- Abrir ----
 
     fun launchApp(activity: Context, pkg: String) = unlocked(pkg) {
+        continueWatching.opened(pkg)
         if (!SystemIntents.start(activity, c.catalog.launchIntent(pkg))) toast(strings.cantOpen)
     }
 
     /** Abre o conteúdo; se o `intent_uri` falhar, abre pelo menos a app. */
     fun openWatchNext(activity: Context, item: WatchNextItem) = unlocked(item.packageName) {
+        continueWatching.opened(item.packageName)
         if (SystemIntents.start(activity, item.intent())) return@unlocked
         if (!SystemIntents.start(activity, c.catalog.launchIntent(item.packageName))) toast(strings.cantOpen)
     }
+
+    /** Tira [item] do "Continuar a ver"; volta quando se voltar a ver. */
+    fun removeTitle(item: WatchNextItem) = continueWatching.remove(item)
 
     // ---- Controlo parental ----
 
@@ -485,6 +514,18 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     /** O botão ([keyCode], [scanCode]) passa a fazer [action]. */
     fun setButtonAction(keyCode: Int, scanCode: Int, action: ButtonAction) =
         setButton(keyCode, scanCode, ButtonMap(keyCode, scanCode, "", action))
+
+    /** O botão ([keyCode], [scanCode]) passa a ser o do temporizador (só há um: o de antes fica sem nada). */
+    fun setSleepTimerButton(keyCode: Int, scanCode: Int) =
+        settings.updateDevice { it.copy(buttons = it.buttons.withAction(ButtonAction.SLEEP_TIMER, keyCode, scanCode)) }
+
+    /** O temporizador para desligar a decorrer, ou null. */
+    val sleepTimer: StateFlow<SleepAt?> = c.sleepTimer.running
+
+    /** A TV desliga-se daqui a [minutes] minutos (0: já não se desliga). */
+    fun setSleepTimer(minutes: Int) {
+        c.sleepTimer.set(minutes)
+    }
 
     private fun setButton(keyCode: Int, scanCode: Int, button: ButtonMap?) = settings.updateDevice { d ->
         val rest = d.buttons.filterNot { it.keyCode == keyCode && it.scanCode == scanCode }
@@ -701,6 +742,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         continueWatching.start()
         localWeather.start()
         wallpaper.start()
+        c.homeWallpaper = wallpaper
         viewModelScope.launch { AutoStart.afterBoot(context) { resumed && _screen.value == Screen.Home } }
         viewModelScope.launch {
             // A língua guardada na conta (ou só nesta TV): aplica-se quando as definições já foram lidas, para
@@ -726,6 +768,13 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
         const val LANGUAGE_DELAY_MS = 400L
         const val BROWSE_PAUSE_MS = 4_000L
+
+        /** As novidades da versão a fingir (ver [setDebugUpdate]). */
+        const val DEBUG_NOTES = "- **GoatTV channels on Home**: with GoatTV selected, your last channels and what each one is showing now.\n" +
+            "- **Remove one title**: hold OK on a title to take it off Continue watching.\n" +
+            "- **Sleep timer from the remote**: in Settings, or on any button you choose.\n" +
+            "- **Screen saver**: the photos change during the night. The DVD logo hits a corner every 20 minutes.\n" +
+            "- **Continue watching**: one list for all apps, newest first."
 
         /** Só nesta TV: se já se perguntou pelo "Manter como ecrã inicial" ([shouldAskHomeSetup]). */
         const val HOME_SETUP_PREFS = "home_setup"

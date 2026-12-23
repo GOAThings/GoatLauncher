@@ -26,7 +26,9 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -85,7 +87,7 @@ import cc.slokker.goatlauncher.ui.settings.Group
 import cc.slokker.goatlauncher.ui.settings.IconTile
 import cc.slokker.goatlauncher.ui.settings.ImageTile
 import cc.slokker.goatlauncher.ui.settings.NavRow
-import cc.slokker.goatlauncher.ui.settings.fadeEdges
+import cc.slokker.goatlauncher.ui.common.fadeEdges
 import java.io.File
 
 private sealed interface PickerPage {
@@ -188,7 +190,7 @@ fun IconPicker(app: LauncherApp, current: String?, vm: LauncherViewModel, onDone
                     }
                 val sliding = remember { SlidingFocus() }
                 CompositionLocalProvider(LocalSlidingFocus provides sliding) {
-                    Box(Modifier.weight(1f, fill = page != PickerPage.Sources).fillMaxWidth().fadeEdges().slidingFocusHost(sliding)) {
+                    Box(Modifier.weight(1f, fill = page != PickerPage.Sources).fillMaxWidth().slidingFocusHost(sliding)) {
                         when (val p = page) {
                             PickerPage.Sources -> SourcesList(
                                 app = app,
@@ -271,7 +273,8 @@ private fun SourcesList(
     val s = LocalStrings.current
     val ownIcon = CustomIcons.appIcon(app.packageName)
     val showOwn = current != ownIcon
-    LazyColumn(contentPadding = PaddingValues(vertical = 4.dp)) {
+    val list = rememberLazyListState()
+    LazyColumn(modifier = Modifier.fadeEdges(list), state = list, contentPadding = PaddingValues(vertical = 4.dp)) {
         item(key = "images") {
             Group {
                 if (showOwn) {
@@ -359,8 +362,11 @@ private fun PackGrid(
             Text(s.noIcons, color = GoatColors.TextFaint, modifier = Modifier.padding(12.dp))
             return@Column
         }
+        val grid = rememberLazyGridState()
         LazyVerticalGrid(
             columns = GridCells.Fixed(4),
+            modifier = Modifier.fadeEdges(grid),
+            state = grid,
             contentPadding = PaddingValues(8.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),

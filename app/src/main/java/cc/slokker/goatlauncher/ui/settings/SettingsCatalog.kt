@@ -1,8 +1,11 @@
 package cc.slokker.goatlauncher.ui.settings
 
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.border
@@ -55,8 +58,11 @@ import cc.slokker.goatlauncher.ui.theme.GoatShapes
  * (listas de apps, o código, a pesquisa de cidades…) são `custom` ou uma página à parte (ver SettingsScreen).
  */
 
-/** As definições como estão: as da conta (iguais em todas as TVs) e as desta TV. É o que as linhas leem. */
-internal data class SettingsValues(val account: AccountSettings, val device: DeviceSettings)
+/**
+ * As definições como estão: as da conta (iguais em todas as TVs) e as desta TV. É o que as linhas leem.
+ * [newVersion]: a versão nova por instalar, que é a primeira linha de todas (ver UpdatesController.newVersion).
+ */
+internal data class SettingsValues(val account: AccountSettings, val device: DeviceSettings, val newVersion: String? = null)
 
 /** Como uma linha muda as definições: a conta ou esta TV, com o valor escolhido. */
 internal class Write<T> private constructor(
@@ -64,9 +70,9 @@ internal class Write<T> private constructor(
     private val device: ((DeviceSettings, T) -> DeviceSettings)?,
 ) {
     /** O que [value] faz a [values] (para os testes). */
-    fun apply(values: SettingsValues, value: T) = SettingsValues(
-        account?.invoke(values.account, value) ?: values.account,
-        device?.invoke(values.device, value) ?: values.device,
+    fun apply(values: SettingsValues, value: T) = values.copy(
+        account = account?.invoke(values.account, value) ?: values.account,
+        device = device?.invoke(values.device, value) ?: values.device,
     )
 
     fun send(vm: LauncherViewModel, value: T) {
@@ -232,7 +238,8 @@ private fun custom(
     content: @Composable SettingsScope.(Modifier) -> Unit,
 ) = Setting.Custom(page, key, focusable, content, visible)
 
-private fun group(page: Page, key: String, vararg rows: Setting) = Setting.Group(page, key, rows.toList(), Always)
+private fun group(page: Page, key: String, vararg rows: Setting, visible: (SettingsValues) -> Boolean = Always) =
+    Setting.Group(page, key, rows.toList(), visible)
 
 private fun <T> account(change: (AccountSettings, T) -> AccountSettings) = Write.account(change)
 private fun <T> device(change: (DeviceSettings, T) -> DeviceSettings) = Write.device(change)
@@ -271,6 +278,12 @@ internal object SettingsCatalog {
     /** Todas as linhas, página a página, pela ordem do ecrã. */
     val all: List<Setting> = listOf(
         // ---- Página principal: cada secção numa página sua, cada uma com o que está escolhido ----
+        // Com uma versão nova por instalar, é a primeira coisa (e o símbolo na roda da barra de cima leva a ela).
+        group(
+            main, "group_new_version",
+            custom("new_version", main) { modifier -> NewVersionRow(modifier) },
+            visible = { it.newVersion != null },
+        ),
         group(
             main, "group_top",
             nav("appearance", main, Strings::appearance, Page.Appearance, icon = { GoatIcons.Palette }, accent = true,
@@ -298,6 +311,13 @@ internal object SettingsCatalog {
                     else -> s.buttonsCount(n)
                 }
             }),
+            // Só o serviço de acessibilidade a pode desligar, e só no Android 9 ou mais novo.
+            nav("sleep_timer", main, Strings::sleepTimer, Page.SleepTimer, icon = { GoatIcons.Timer },
+                visible = { Build.VERSION.SDK_INT >= Build.VERSION_CODES.P },
+                subtitle = {
+                    val timer by vm.sleepTimer.collectAsStateWithLifecycle()
+                    sleepTimerLabel(timer, account.clock24h, s)
+                }),
             nav("parental", main, Strings::parental, icon = { GoatIcons.Lock },
                 subtitle = { if (device.pin == null) s.parentalOff else s.parentalOn(device.locked.size) },
                 action = { if (device.pin == null) onPage(Page.PinSetup) else vm.withParentalUnlocked { onPage(Page.Parental) } }),
@@ -632,24 +652,49 @@ internal object SettingsCatalog {
     private fun hasLockHours(values: SettingsValues) = values.device.lockFrom != null && values.device.lockTo != null
 }
 
-/** A linha das atualizações: verificar, a descarregar, instalar a versão nova (com as notas). */
+/** Em que ponto está a versão nova (a primeira linha das Definições e a das atualizações dizem o mesmo). */
+@Composable
+private fun SettingsScope.newVersionStatus(update: UpdateState): String = when (update) {
+    is UpdateState.Downloading -> s.downloading((update.progress * 100).toInt())
+    is UpdateState.Installing -> s.installing
+    is UpdateState.Failed -> s.updateFailed(update.message)
+    else -> s.updatePressOk
+}
+
+/** A versão nova por instalar: OK instala-a, e ao lado vê-se o que traz ([Page.NewVersion]). */
+@Composable
+private fun SettingsScope.NewVersionRow(modifier: Modifier) {
+    val update by vm.update.collectAsStateWithLifecycle()
+    val follow = onFocusPage
+    val requester = navRequester?.invoke(Page.NewVersion)
+    GlassRow(
+        title = s.updateReady(values.newVersion.orEmpty()),
+        subtitle = newVersionStatus(update),
+        leading = { IconTile(GoatIcons.Update, accent = true) },
+        onClick = vm::installUpdate,
+        modifier = modifier
+            .then(if (requester != null) Modifier.focusRequester(requester) else Modifier)
+            .then(if (follow != null) Modifier.onFocusChanged { if (it.isFocused) follow(Page.NewVersion) } else Modifier),
+    )
+}
+
+/** A linha das atualizações: verificar e, encontrada uma versão nova, instalá-la também daqui (a linha não sai do sítio). */
 @Composable
 private fun SettingsScope.UpdateRow(modifier: Modifier) {
     val update by vm.update.collectAsStateWithLifecycle()
+    val newVersion = values.newVersion
     val (title, subtitle) = when (val u = update) {
-        is UpdateState.Available -> s.updateReady(u.release.version) to u.release.notes.takeIf { it.isNotBlank() }
-        is UpdateState.Downloading -> s.downloading((u.progress * 100).toInt()) to null
-        is UpdateState.Installing -> s.installing to null
         UpdateState.Checking -> s.checking to null
+        else if newVersion != null -> s.updateReady(newVersion) to newVersionStatus(u)
         UpdateState.UpToDate -> s.checkUpdates to s.upToDate(vm.appVersion)
         is UpdateState.Failed -> s.checkUpdates to s.updateFailed(u.message)
-        UpdateState.Idle -> s.checkUpdates to s.version(vm.appVersion)
+        else -> s.checkUpdates to s.version(vm.appVersion)
     }
     GlassRow(
         title = title,
         subtitle = subtitle,
         leading = { IconTile(GoatIcons.Download) },
-        onClick = { if (update is UpdateState.Available) vm.installUpdate() else vm.checkForUpdate(manual = true) },
+        onClick = { if (newVersion != null) vm.installUpdate() else vm.checkForUpdate(manual = true) },
         modifier = modifier,
     )
 }

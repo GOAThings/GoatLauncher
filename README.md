@@ -40,13 +40,14 @@ Once installed, the launcher finds new versions by itself (Settings → Updates)
 ## Features
 
 - Favorite apps, the time and weather, and **Continue watching** from the apps on the TV (row of cards,
-  spotlight, spotlight with what's next, apps on the side or carousel), including YouTube with a linked Google
-  account.
+  spotlight, spotlight with what's next, apps on the side, carousel or all apps in one list), including YouTube
+  with a linked Google account.
 - Two layouts: Android TV style or tvOS style.
 - Hide, rename, reorder and change the icon of any app.
 - Wallpapers: built-in, your own images, or a photo of the day from Wikimedia Commons or NASA, darker at night.
 - Focus effects and animations.
 - Ambient mode and screensaver.
+- Sleep timer, in Settings or on a button of the remote.
 - Remote buttons that open the app you choose.
 - Open an app when the TV turns on.
 - Parental control.

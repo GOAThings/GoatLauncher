@@ -107,13 +107,31 @@ enum class ButtonAction(val id: String) {
     LAUNCHER_SETTINGS("launcher_settings"),
     /** Desligar o ecrã (standby), como o botão de energia. */
     SLEEP("sleep"),
+    /** O temporizador para desligar: cada toque dá mais tempo (ver SleepTimer.press). */
+    SLEEP_TIMER("sleep_timer"),
     ;
 
     companion object {
         fun of(id: String?): ButtonAction? = entries.firstOrNull { it.id == id }
 
         /** As que esta TV sabe fazer: desligar o ecrã pela acessibilidade só existe no Android 9 (API 28) ou mais novo. */
-        fun available(sdk: Int): List<ButtonAction> = entries.filter { it != SLEEP || sdk >= 28 }
+        fun available(sdk: Int): List<ButtonAction> = entries.filter { (it != SLEEP && it != SLEEP_TIMER) || sdk >= 28 }
+    }
+}
+
+/**
+ * O botão ([keyCode], [scanCode]) passa a ser o que faz [action], no lugar do que a fazia (que fica sem nada). Com os
+ * botões todos ocupados e nenhum com ela, um botão novo não entra.
+ */
+fun List<ButtonMap>.withAction(action: ButtonAction, keyCode: Int, scanCode: Int): List<ButtonMap> {
+    val button = ButtonMap(keyCode, scanCode, "", action)
+    val same = indexOfFirst { it.keyCode == keyCode && it.scanCode == scanCode }
+    val old = indexOfFirst { it.action == action }
+    return when {
+        same >= 0 -> mapIndexedNotNull { i, b -> if (i == same) button else b.takeIf { i != old } }
+        old >= 0 -> mapIndexed { i, b -> if (i == old) button else b }
+        size >= ButtonMap.MAX -> this
+        else -> this + button
     }
 }
 
@@ -133,7 +151,8 @@ data class AccountSettings(
     /**
      * Só na disposição Android. "row": fila de cartões (do favorito com foco) por cima dos favoritos;
      * "shelf": destaque em ecrã inteiro (como o top shelf do tvOS); "spotlight": o destaque com os seguintes ao lado;
-     * "column": os favoritos numa coluna e o que a app com foco tem à direita; "carousel": cartões grandes ao centro.
+     * "column": os favoritos numa coluna e o que a app com foco tem à direita; "carousel": cartões grandes ao centro;
+     * "all": como o "spotlight", com uma só lista para todas as apps (não a do favorito com foco).
      */
     val continueStyle: String = STYLE_ROW,
     /** O tempo (ícone e temperatura) ao lado da saudação, em cima à direita. */
@@ -247,8 +266,10 @@ data class AccountSettings(
         const val STYLE_SPOTLIGHT = "spotlight"
         const val STYLE_COLUMN = "column"
         const val STYLE_CAROUSEL = "carousel"
+        /** Uma só lista para todas as apps. */
+        const val STYLE_ALL = "all"
         /** Pela ordem das Definições. */
-        val STYLES = listOf(STYLE_ROW, STYLE_SHELF, STYLE_SPOTLIGHT, STYLE_COLUMN, STYLE_CAROUSEL)
+        val STYLES = listOf(STYLE_ROW, STYLE_SHELF, STYLE_SPOTLIGHT, STYLE_COLUMN, STYLE_CAROUSEL, STYLE_ALL)
 
         const val LAYOUT_ANDROID = "android"
         const val LAYOUT_APPLE_TV = "appletv"

@@ -8,12 +8,16 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import cc.slokker.goatlauncher.data.LauncherApp
+import cc.slokker.goatlauncher.data.WatchNextItem
 import kotlin.math.abs
 
 /** O que pode estar por cima do Início, com o foco, enquanto está aberto. */
-sealed interface Overlay {
+internal sealed interface Overlay {
     /** O menu de uma app (pressão longa), desenhado por cima do ecrã. */
     data class Menu(val app: LauncherApp) : Overlay
+
+    /** O menu de um conteúdo do "Continuar a ver" (pressão longa), junto de [at]. */
+    data class Title(val item: WatchNextItem, val at: MenuAnchor) : Overlay
 
     /** Mudar o nome (uma janela à parte). */
     data class Rename(val app: LauncherApp) : Overlay
@@ -36,13 +40,25 @@ sealed interface Overlay {
  * [pinShown] diz se o código está à vista agora (o ViewModel decide; lê-se já, sem esperar pela composição).
  */
 @Stable
-class HomeState(initialFocus: String?, private val pinShown: () -> Boolean = { false }) {
+internal class HomeState(initialFocus: String?, private val pinShown: () -> Boolean = { false }) {
     /** A app que tem (ou teve por último) o foco. */
     var focusedPkg by mutableStateOf(initialFocus)
 
     /** A app para onde o foco vai no próximo pedido ([focusRequest] muda a cada [focusApp]). */
     var targetPkg by mutableStateOf(initialFocus)
     var focusRequest by mutableIntStateOf(0)
+        private set
+
+    /** O foco volta ao "Continuar a ver" (ao conteúdo cujo menu se fechou) quando isto muda. */
+    var sectionRequest by mutableIntStateOf(0)
+        private set
+
+    /** O conteúdo que se tirou da lista no menu dele (o id), até o foco voltar: antes disso a lista ainda o pode ter. */
+    var removedTitle: Long? = null
+        private set
+
+    /** O lugar que ele tinha: numa fila de cartões, o foco fica no que passa a estar aí. */
+    var returnCard by mutableIntStateOf(0)
         private set
 
     /** A app a mudar de lugar (null fora do "mover"). */
@@ -62,6 +78,11 @@ class HomeState(initialFocus: String?, private val pinShown: () -> Boolean = { f
     val overlay: Overlay? get() = overlays.lastOrNull()
 
     val menu: LauncherApp? get() = overlays.lastOrNull { it is Overlay.Menu }?.let { (it as Overlay.Menu).app }
+    val titleMenu: Overlay.Title? get() = overlays.lastOrNull { it is Overlay.Title } as Overlay.Title?
+
+    /** Está um menu por cima do Início (o de uma app ou o de um conteúdo). */
+    val menuOpen: Boolean get() = overlays.any { it.isMenu }
+    private val Overlay.isMenu get() = this is Overlay.Menu || this is Overlay.Title
     val renaming: LauncherApp? get() = overlays.lastOrNull { it is Overlay.Rename }?.let { (it as Overlay.Rename).app }
     val choosingIcon: LauncherApp? get() = overlays.lastOrNull { it is Overlay.Icon }?.let { (it as Overlay.Icon).app }
 
@@ -85,8 +106,8 @@ class HomeState(initialFocus: String?, private val pinShown: () -> Boolean = { f
     }
 
     /**
-     * Fecha [overlay] e devolve o foco para onde estava: o menu ao banner da app; o código ao que estava por baixo dele
-     * (as Definições, se estiverem abertas, ou a última app com foco). Mudar o nome e o ícone são janelas à parte: ao
+     * Fecha [overlay] e devolve o foco para onde estava: o menu ao banner da app, ou ao conteúdo; o código ao que estava
+     * por baixo dele (as Definições, se estiverem abertas, ou a última app com foco). Mudar o nome e o ícone são janelas à parte: ao
      * fecharem, a janela do Início volta a ter o foco onde o tinha (no banner), por isso não se pede nada. Se outra
      * coisa ficou por cima (ex.: o código certo abriu o menu), é essa que tem o foco, e nada muda.
      */
@@ -95,19 +116,33 @@ class HomeState(initialFocus: String?, private val pinShown: () -> Boolean = { f
         if (overlays.isNotEmpty()) return
         when (overlay) {
             is Overlay.Menu -> focusApp(overlay.app.packageName)
+            is Overlay.Title -> sectionRequest++
             is Overlay.Rename, is Overlay.Icon, Overlay.HomeSetup -> Unit
             Overlay.Pin -> if (onSettings) settingsRefocus++ else focusApp(focusedPkg ?: lastFavorite())
         }
     }
 
-    /** Fecha o menu (Voltar, ou uma das suas ações): o foco volta ao banner da app. */
+    /** Fecha o menu (Voltar, ou uma das suas ações): o foco volta ao banner da app, ou ao conteúdo. */
     fun closeMenu() {
-        overlays.lastOrNull { it is Overlay.Menu }?.let { close(it) }
+        overlays.lastOrNull { it.isMenu }?.let { close(it) }
+    }
+
+    /** "Tirar desta lista" no menu do conteúdo [id], que está no lugar [index] dela: fecha-o, e o foco fica nesse lugar. */
+    fun closeRemoved(id: Long, index: Int) {
+        removedTitle = id
+        returnCard = index
+        closeMenu()
+    }
+
+    /** O foco já voltou ao "Continuar a ver": a próxima vez que lá se entrar é outra vez pelo princípio. */
+    fun returned() {
+        removedTitle = null
+        returnCard = 0
     }
 
     /** O botão Home: fecha o menu e o ícone sem devolver o foco (o Início põe-no no primeiro favorito). */
     fun dismissForHome() {
-        overlays.removeAll { it is Overlay.Menu || it is Overlay.Icon }
+        overlays.removeAll { it.isMenu || it is Overlay.Icon }
     }
 
     fun startMove(pkg: String) {
@@ -133,6 +168,29 @@ class HomeState(initialFocus: String?, private val pinShown: () -> Boolean = { f
         fun neighbour(favorites: List<String>, pkg: String): String? {
             val i = favorites.indexOf(pkg)
             return favorites.getOrNull(i + 1) ?: favorites.getOrNull(i - 1)
+        }
+    }
+}
+
+/**
+ * O conteúdo em destaque: o lugar dele ([index]) na lista que começa por [first] (WatchNextItem.contentKey). Quando o
+ * primeiro dela passa a ser outro (viu-se outra coisa), o destaque volta ao princípio, onde ela está.
+ */
+internal data class ShelfPick(val first: String?, val index: Int) {
+    fun indexIn(items: List<WatchNextItem>): Int =
+        if (items.isEmpty() || items.first().contentKey != first) 0 else index.coerceIn(0, items.lastIndex)
+
+    companion object {
+        val Start = ShelfPick(null, 0)
+
+        /** O conteúdo no lugar [index] de [items]. */
+        fun of(items: List<WatchNextItem>, index: Int) = ShelfPick(items.firstOrNull()?.contentKey, index)
+
+        /** O lugar a [by] (1 ou -1) de [index], numa lista de [count]. Nas pontas fica onde está, ou ([wrap]) dá a volta. */
+        fun step(index: Int, count: Int, by: Int, wrap: Boolean): Int = when {
+            count <= 0 -> 0
+            wrap -> (index + by).mod(count)
+            else -> (index + by).coerceIn(0, count - 1)
         }
     }
 }
@@ -185,6 +243,8 @@ data class HomeKeyContext(
     val appCount: Int = 0,
     /** Apps por linha na grelha (Definições → Aparência): ↑ ↓ a mover andam uma linha destas. */
     val columns: Int = APPS_COLUMNS,
+    /** Em árabe o ecrã está ao contrário: a app que vem a seguir está à esquerda. */
+    val rtl: Boolean = false,
 )
 
 /**
@@ -196,8 +256,8 @@ fun homeKey(key: HomeKey, down: Boolean, up: Boolean, c: HomeKeyContext): HomeAc
     c.moving -> when (key) {
         HomeKey.Left, HomeKey.Right, HomeKey.Up, HomeKey.Down -> if (!down) HomeAction.Swallow else {
             val delta = when (key) {
-                HomeKey.Left -> -1
-                HomeKey.Right -> 1
+                HomeKey.Left -> if (c.rtl) 1 else -1
+                HomeKey.Right -> if (c.rtl) -1 else 1
                 HomeKey.Up -> -c.columns
                 else -> c.columns
             }

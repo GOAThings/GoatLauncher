@@ -16,6 +16,7 @@ import cc.slokker.goatlauncher.data.ParentalGate
 import cc.slokker.goatlauncher.data.ScreenTime
 import cc.slokker.goatlauncher.data.PhoneApps
 import cc.slokker.goatlauncher.data.PinAttemptStore
+import cc.slokker.goatlauncher.data.RemovedTitles
 import cc.slokker.goatlauncher.data.OnlineWallpapers
 import cc.slokker.goatlauncher.data.SessionStore
 import cc.slokker.goatlauncher.data.SettingsRepository
@@ -24,9 +25,11 @@ import cc.slokker.goatlauncher.data.Updater
 import cc.slokker.goatlauncher.data.WeatherSource
 import cc.slokker.goatlauncher.data.YouTubeSource
 import cc.slokker.goatlauncher.data.asChosen
+import cc.slokker.goatlauncher.data.without
 import cc.slokker.goatlauncher.data.WatchNextSource
 import cc.slokker.goatlauncher.data.api.BACKEND_URL
 import cc.slokker.goatlauncher.data.api.BackendApi
+import cc.slokker.goatlauncher.ui.state.WallpaperRotation
 import com.google.gson.Gson
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -108,7 +111,7 @@ class AppContainer(context: Context) {
     private val remoteCommands by lazy {
         RemoteCommands(
             context.applicationContext, launchable = { catalog.launchIntent(it) != null },
-            watchNext = { watchNext.load().orEmpty().values.flatten().sortedByDescending { it.lastEngagement } },
+            watchNext = { watchNext.load().orEmpty().values.flatten().without(removedTitles.titles.value).sortedByDescending { it.lastEngagement } },
             http = plainHttp,
             device = { settings.device.value },
             usedMs = screenTime::usedMs,
@@ -133,6 +136,8 @@ class AppContainer(context: Context) {
         apps.asChosen(device.names, device.icons, icons::load)
     }
     val watchNext by lazy { WatchNextSource(context, plainHttp) }
+    /** O que a pessoa tirou do "Continuar a ver" (no ecrã inicial e no GoatRemote). */
+    val removedTitles by lazy { RemovedTitles(context) }
 
     /** Cliente sem token (pedidos fora da conta Slokker, ex.: as fotos do dia do fundo). */
     private val plainHttp = OkHttpClient.Builder()
@@ -156,6 +161,13 @@ class AppContainer(context: Context) {
     }
 
     val wallpapers = OnlineWallpapers(context, plainHttp, ClientInfo.current.publicUserAgent, tmdbKey = { settings.account.value.tmdbKey?.value })
+
+    /**
+     * A rotação do fundo do ecrã inicial, enquanto ele existe. O protetor de ecrã usa esta: com outra, cada um trocava
+     * para a sua foto (e carregava-a), e ao acordar a TV o fundo mudava.
+     */
+    var homeWallpaper: WallpaperRotation? = null
+
     val videos = VideoCache(context, plainHttp, ClientInfo.current.publicUserAgent)
     val aerial = AerialCache(context, plainHttp, ClientInfo.current.publicUserAgent)
 

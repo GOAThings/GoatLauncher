@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -23,6 +22,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,9 +31,9 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import android.os.Build
 import android.os.SystemClock
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -53,11 +53,13 @@ import cc.slokker.goatlauncher.ui.common.LocalSlidingFocus
 import cc.slokker.goatlauncher.ui.common.SlidingFocus
 import cc.slokker.goatlauncher.ui.common.focusSoon
 import cc.slokker.goatlauncher.ui.common.onBackKey
+import cc.slokker.goatlauncher.ui.common.readingArrows
 import cc.slokker.goatlauncher.ui.common.requestFocusSafely
 import cc.slokker.goatlauncher.ui.common.slidingFocusHost
 import cc.slokker.goatlauncher.ui.home.BuildThenFade
 import cc.slokker.goatlauncher.ui.home.LocalFadeSlotActive
 import cc.slokker.goatlauncher.ui.theme.GoatColors
+import cc.slokker.goatlauncher.ui.theme.GoatShapes
 import java.io.File
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -89,7 +91,10 @@ fun SettingsScreen(
     var dir by remember { mutableStateOf<File?>(null) }
     // Botão do comando a configurar (keyCode, scanCode), entre "carrega no botão" e escolher a app.
     var buttonKey by remember { mutableStateOf<Pair<Int, Int>?>(null) }
-    val args = PageArgs(buttonKey)
+    val newVersion = vm.newVersion.collectAsStateWithLifecycle().value?.version
+    // A última versão nova que se mostrou ao abrir as Definições (cada uma abre-as só uma vez na linha dela).
+    var shownVersion by rememberSaveable { mutableStateOf<String?>(null) }
+    val args = PageArgs(buttonKey, newVersion)
 
     val leftFirst = remember { FocusRequester() }
     val leftGroup = remember { FocusRequester() }
@@ -107,8 +112,10 @@ fun SettingsScreen(
     var followJob by remember { mutableStateOf<Job?>(null) }
     // A hora da última tecla (as categorias só se constroem antes, invisíveis, com o comando parado).
     val lastKeyAt = remember { longArrayOf(0L) }
+    // As categorias ficam à esquerda (em árabe, à direita): ← e → querem dizer isso, para trás e para a frente.
+    val arrows = readingArrows()
     // ← mantido carregado: numa subpágina, só a primeira pressão sobe de página.
-    val leftHeld = remember { booleanArrayOf(false) }
+    val backHeld = remember { booleanArrayOf(false) }
 
     // Abrir uma página no painel e levar o foco para lá. As imagens da box abrem sempre na lista de discos.
     val open: (Page) -> Unit = {
@@ -138,8 +145,15 @@ fun SettingsScreen(
         }
         // As categorias só se constroem antes depois de as Definições estarem abertas e paradas um bocado.
         lastKeyAt[0] = SystemClock.uptimeMillis()
+        // Com uma versão nova (o símbolo na roda trouxe até aqui), abrem na linha dela; da próxima vez, onde estavam.
+        if (newVersion != null && newVersion != shownVersion) {
+            shownVersion = newVersion
+            page = Page.NewVersion
+        }
         if (autoFocus) (navRequesters[page.category(hasPin)] ?: leftFirst).let { if (!it.focusSoon()) leftFirst.focusSoon() }
     }
+    // Já não há versão nova (ex.: foi retirada): a página dela dá lugar à primeira.
+    LaunchedEffect(newVersion) { if (newVersion == null && page == Page.NewVersion) page = Page.Appearance }
     LaunchedEffect(paneFocusRequest) {
         if (paneFocusRequest == 0 || page == Page.WallpaperFiles || page == Page.WallpaperVideoFiles) return@LaunchedEffect
         // A página nova constrói-se primeiro (ver BuildThenFade): espera que o primeiro elemento dela exista.
@@ -166,7 +180,7 @@ fun SettingsScreen(
             .fillMaxSize()
             .onPreviewKeyEvent {
                 lastKeyAt[0] = SystemClock.uptimeMillis()
-                leftHeld[0] = it.key == Key.DirectionLeft && it.nativeKeyEvent.repeatCount > 0
+                backHeld[0] = it.key == arrows.backKey && it.nativeKeyEvent.repeatCount > 0
                 false
             }
             .onBackKey {
@@ -205,13 +219,12 @@ fun SettingsScreen(
                     Box(
                         Modifier
                             .weight(1f)
-                            .fadeEdges()
                             .slidingFocusHost(sliding)
                             .focusRequester(leftGroup)
                             // ← do painel volta à linha da categoria aberta (a procura pelo lado caía noutra).
                             .focusProperties {
                                 onEnter = {
-                                    if (requestedFocusDirection == FocusDirection.Left) navRequesters[page.category(hasPin)]?.requestFocus()
+                                    if (requestedFocusDirection == arrows.back) navRequesters[page.category(hasPin)]?.requestFocus()
                                 }
                             }
                             .focusGroup(),
@@ -239,7 +252,7 @@ fun SettingsScreen(
                     // volta ao início e o foco vai para ela quando reaparecer (senão caía na linha visível mais perto).
                     .focusProperties {
                         onEnter = {
-                            if (requestedFocusDirection == FocusDirection.Right && paneFirsts[page]?.enter() != true) {
+                            if (requestedFocusDirection == arrows.forward && paneFirsts[page]?.enter() != true) {
                                 cancelFocusChange()
                                 paneTop++
                                 paneFocusRequest++
@@ -249,9 +262,9 @@ fun SettingsScreen(
                         // página da categoria continua a ir para a coluna das categorias.
                         this.onExit = {
                             val up = page.parent(hasPin)
-                            if (requestedFocusDirection == FocusDirection.Left && up != null && up != Page.Main) {
+                            if (requestedFocusDirection == arrows.back && up != null && up != Page.Main) {
                                 cancelFocusChange()
-                                if (!leftHeld[0]) open(up)
+                                if (!backHeld[0]) open(up)
                             }
                         }
                     }
@@ -320,13 +333,16 @@ private fun PaneContent(
                 Text((page.parent(hasPin) ?: category).title(s, args), style = MaterialTheme.typography.labelLarge, color = GoatColors.TextFaint)
             }
         }
-        Text(page.title(s, args), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(start = 12.dp, bottom = 8.dp))
+        val subtitle = if (page == Page.NewVersion) s.haveVersion(vm.appVersion) else null
+        Text(page.title(s, args), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(start = 12.dp, bottom = if (subtitle == null) 8.dp else 2.dp))
+        if (subtitle != null) {
+            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = GoatColors.TextDim, modifier = Modifier.padding(start = 12.dp, bottom = 8.dp))
+        }
         Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            // As linhas desvanecem nas pontas em vez de ficarem cortadas a direito por baixo do título.
             // Um só destaque, que desliza de linha em linha (ver SlidingFocus).
             val sliding = remember { SlidingFocus() }
             CompositionLocalProvider(LocalSlidingFocus provides sliding) {
-                Box(Modifier.weight(1f).fillMaxHeight().fadeEdges().slidingFocusHost(sliding)) {
+                Box(Modifier.weight(1f).fillMaxHeight().slidingFocusHost(sliding)) {
                     PageBody(vm, page, first, open, dir, onDir, onButtonKey, args.buttonKey)
                 }
             }
@@ -355,6 +371,7 @@ private fun PageBody(
     val s = LocalStrings.current
     when (page) {
         Page.Main -> SettingsList(vm, page, first, open, spacing = 4.dp)
+        Page.NewVersion -> NewVersionPage(vm, first)
         Page.Appearance, Page.TopBar, Page.Wallpaper, Page.Apps, Page.Ambient, Page.Startup, Page.General, Page.Parental ->
             SettingsList(vm, page, first, open)
         Page.WallpaperFiles -> ImageBrowser(
@@ -430,6 +447,25 @@ private fun PageBody(
                 },
             )
         }
+        Page.SleepTimer -> SleepTimerPage(vm, first, onButton = { open(Page.SleepTimerButton) })
+        Page.SleepTimerButton -> {
+            val device by vm.device.collectAsStateWithLifecycle()
+            val done = { open(Page.SleepTimer) }
+            ButtonCapturePage(
+                first,
+                onCaptured = { (key, scan) ->
+                    vm.setSleepTimerButton(key, scan)
+                    done()
+                },
+                onCancel = done,
+                onRemove = device.sleepTimerButton?.let { button ->
+                    {
+                        vm.setButton(button.keyCode, button.scanCode, null)
+                        done()
+                    }
+                },
+            )
+        }
         Page.PinSetup -> PinSetupPage(vm, onDone = { open(Page.Parental) })
         Page.LockedApps -> LockedAppsPage(vm, first)
         Page.Report -> ReportPage(vm, first)
@@ -441,7 +477,7 @@ internal fun Page.category(hasPin: Boolean): Page =
     generateSequence(this) { it.parent(hasPin) }.takeWhile { it != Page.Main }.lastOrNull() ?: this
 
 /** O painel das Definições (e do que se abre com o aspeto delas, como mudar o ícone). */
-internal val PaneShape = RoundedCornerShape(26.dp)
+internal val PaneShape = GoatShapes.Panel
 
 /** A coluna das categorias. */
 private val CategoriesWidth = 300.dp
@@ -461,7 +497,10 @@ private const val SCROLL_TOP_AFTER_FRAMES = 4
 private const val PANE_KEEP = 12
 
 /** As categorias a construir antes, invisíveis (o Controlo parental pede o código: fica de fora). */
-private val PanePrebuild = listOf(Page.Appearance, Page.TopBar, Page.Wallpaper, Page.Apps, Page.Ambient, Page.Startup, Page.Buttons, Page.General, Page.Account)
+private val PanePrebuild = listOfNotNull(
+    Page.Appearance, Page.TopBar, Page.Wallpaper, Page.Apps, Page.Ambient, Page.Startup, Page.Buttons,
+    Page.SleepTimer.takeIf { Build.VERSION.SDK_INT >= Build.VERSION_CODES.P }, Page.General, Page.Account,
+)
 private const val PANE_PREBUILD_IDLE_MS = 1_200L
 
 /** Pede o foco e diz se o conseguiu (false se o elemento não estiver composto, ex.: fora do ecrã numa lista). */

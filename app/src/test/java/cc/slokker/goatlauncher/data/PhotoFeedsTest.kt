@@ -97,6 +97,19 @@ class PhotoFeedsTest {
     }
 
     @Test
+    fun theNextPhotoIsNeitherTheLastOneNorTheOneOnTheScreen() {
+        val (a, b, c) = listOf("a", "b", "c").map { OnlinePhoto("https://x/$it.jpg", it) }
+        repeat(50) {
+            assertEquals(c, listOf(a, b, c).another(last = a.url, onScreen = b.url))
+            // A última que saiu não serviu (já não está na lista): a que está no ecrã também não volta.
+            assertEquals(c, listOf(b, c).another(last = a.url, onScreen = b.url))
+        }
+        // Sem outra, fica a que está.
+        assertEquals(b, listOf(b).another(last = a.url, onScreen = b.url))
+        assertEquals(a, listOf(a).another(last = null, onScreen = null))
+    }
+
+    @Test
     fun aDamagedCacheReadsAsEmpty() {
         assertEquals(emptyList<OnlinePhoto>(), PhotoPool.readList("not json"))
         assertEquals(emptyList<OnlinePhoto>(), PhotoPool.readList(null))

@@ -40,6 +40,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import cc.slokker.goatlauncher.data.AccountSettings
 import cc.slokker.goatlauncher.data.LauncherApp
+import cc.slokker.goatlauncher.data.WatchNextRows
 import cc.slokker.goatlauncher.data.WeatherNow
 import cc.slokker.goatlauncher.ui.LauncherViewModel
 import cc.slokker.goatlauncher.ui.LocalStrings
@@ -105,13 +106,23 @@ fun AppearancePreview(vm: LauncherViewModel, modifier: Modifier = Modifier) {
 
     val favorites = apps.orEmpty().take(FavoriteCount)
     val focusApp = favorites.firstOrNull { !watchNext[it.packageName].isNullOrEmpty() } ?: favorites.firstOrNull()
-    val items = if (account.showContinueWatching) focusApp?.let { watchNext[it.packageName] }.orEmpty() else emptyList()
     val style = HomeStyle.of(account)
+    // Uma só lista para todas as apps: a app do destaque é a do primeiro conteúdo, não a que tem o foco.
+    val oneList = style == HomeStyle.AllApps
+    val byPackage = remember(apps) { apps.orEmpty().associateBy { it.packageName } }
+    val items = remember(account.showContinueWatching, oneList, focusApp, watchNext, byPackage) {
+        when {
+            !account.showContinueWatching -> emptyList()
+            oneList -> WatchNextRows.ofAllApps(watchNext, byPackage.keys)
+            else -> focusApp?.let { watchNext[it.packageName] }.orEmpty()
+        }
+    }
+    val sectionApp = if (oneList) items.firstOrNull()?.let { byPackage[it.packageName] } else focusApp
     // Como no ecrã inicial: o primeiro conteúdo enche o fundo no destaque e nas apps ao lado, se tiver a forma do ecrã.
     val heroItem = items.firstOrNull()?.takeIf { style.heroBackdrop }
     val backdrop = rememberHeroBackdrop(heroItem)
     val focusStyle = remember(account) { FocusStyle.of(account) }
-    val shape = RoundedCornerShape(12.dp)
+    val shape = GoatShapes.Panel
 
     Box(
         modifier
@@ -152,13 +163,20 @@ fun AppearancePreview(vm: LauncherViewModel, modifier: Modifier = Modifier) {
                         HomeBody(
                             style = style,
                             section = { m ->
-                                ContinueSection(style, focusApp, items, index = 0, showLogo = !backdrop.fullBleed, actions = SectionActions.None, modifier = m)
+                                ContinueSection(
+                                    style, sectionApp, items,
+                                    index = 0,
+                                    showLogo = !backdrop.fullBleed,
+                                    actions = SectionActions.None,
+                                    modifier = m,
+                                    appNames = remember(byPackage) { byPackage.mapValues { it.value.label } },
+                                )
                             },
                             favorites = {
                                 when (style) {
                                     HomeStyle.AppleTv -> Dock(dockColor(night)) { FavoritesRow { tiles() } }
                                     HomeStyle.SideColumn -> FavoritesColumn { tiles(width = HomeMetrics.ColumnTileWidth, label = false) }
-                                    HomeStyle.CardRow, HomeStyle.Shelf, HomeStyle.Spotlight, HomeStyle.Carousel -> FavoritesRow { tiles() }
+                                    HomeStyle.CardRow, HomeStyle.Shelf, HomeStyle.Spotlight, HomeStyle.Carousel, HomeStyle.AllApps -> FavoritesRow { tiles() }
                                 }
                             },
                             // A ajuda "Mantém OK para reordenar" já se apagou no ecrã inicial: só o lugar dela.

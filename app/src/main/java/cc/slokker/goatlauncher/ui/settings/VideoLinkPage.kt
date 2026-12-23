@@ -1,9 +1,7 @@
 package cc.slokker.goatlauncher.ui.settings
 
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,7 +46,7 @@ internal fun VideoLinkPage(vm: LauncherViewModel, first: FocusRequester, onDone:
             if (ok) onDone()
         }
     }
-    LazyColumn(state = rememberPaneListState(), contentPadding = PaddingValues(vertical = 4.dp)) {
+    PaneList {
         item {
             Text(s.videoLinkAbout, style = MaterialTheme.typography.bodySmall, color = GoatColors.TextFaint, modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 6.dp))
         }

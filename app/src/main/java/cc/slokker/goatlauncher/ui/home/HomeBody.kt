@@ -17,9 +17,10 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -38,8 +39,10 @@ import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -48,6 +51,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -58,15 +62,22 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import cc.slokker.goatlauncher.data.LauncherApp
 import cc.slokker.goatlauncher.data.WatchNextItem
+import cc.slokker.goatlauncher.data.areLastChannels
+import cc.slokker.goatlauncher.ui.LocalStrings
 import cc.slokker.goatlauncher.ui.home.HomeMetrics.ColumnTileGap
 import cc.slokker.goatlauncher.ui.home.HomeMetrics.DockPadding
+import cc.slokker.goatlauncher.ui.home.HomeMetrics.DockPaddingV
 import cc.slokker.goatlauncher.ui.home.HomeMetrics.DockShape
 import cc.slokker.goatlauncher.ui.home.HomeMetrics.TileGap
 import cc.slokker.goatlauncher.ui.home.HomeMetrics.TilesRowWidth
@@ -87,13 +98,19 @@ import kotlin.math.abs
 internal class SectionActions(
     /** OK num conteúdo: continua-o na app. */
     val open: (WatchNextItem) -> Unit = {},
+    /** Manter OK num conteúdo (ou o botão Menu): abre o menu dele nesse sítio. */
+    val hold: (WatchNextItem, MenuAnchor) -> Unit = { _, _ -> },
     /** ‹ › no destaque e no carrossel. */
     val prev: () -> Unit = {},
     val next: () -> Unit = {},
     /** O cartão [i] da fila ficou com o foco (apps ao lado: o destaque passa para ele). */
     val focusItem: (Int) -> Unit = {},
-    /** ↓ nos cartões da Apple TV: volta à app dona deles. */
+    /** ↓ volta à app do "Continuar a ver" (ver [downGoesTo]). */
     val down: (LauncherApp) -> Unit = {},
+    /** Por onde o foco volta à secção quando se fecha o menu de um conteúdo (null na pré-visualização). */
+    val focus: FocusRequester? = null,
+    /** O cartão que fica com o foco se o que o tinha saiu da fila (o que ficou no lugar dele); senão é o primeiro. */
+    val returnCard: () -> Int = { 0 },
 ) {
     companion object {
         val None = SectionActions()
@@ -103,29 +120,52 @@ internal class SectionActions(
 /**
  * A disposição do Início no estilo [style]. [section] é o "Continuar a ver" (recebe o modificador do sítio dele),
  * [favorites] a caixa dos favoritos (fila, coluna ou doca), [moveHint] a ajuda "Mantém OK para reordenar".
- * Apple TV: [scroll] desce para [below] (as outras apps), por baixo do primeiro ecrã.
+ * Apple TV: a [page] desce para [below] (as outras apps), por baixo do primeiro ecrã.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun HomeBody(
     style: HomeStyle,
     section: @Composable (Modifier) -> Unit,
     favorites: @Composable () -> Unit,
     moveHint: @Composable (Modifier) -> Unit,
-    scroll: ScrollState? = null,
+    page: HomePage? = null,
     below: @Composable () -> Unit = {},
 ) {
     when (style) {
         // ---- Apple TV: cartões grandes, a doca dos favoritos e, a descer, as outras apps ----
         HomeStyle.AppleTv -> BoxWithConstraints(Modifier.fillMaxSize()) {
-            val viewport = maxHeight
-            Column(Modifier.fillMaxSize().then(if (scroll != null) Modifier.verticalScroll(scroll) else Modifier)) {
-                // O primeiro ecrã: os cartões em cima e a doca em baixo; a grelha começa por baixo dele.
-                Column(Modifier.fillMaxWidth().height(viewport), horizontalAlignment = Alignment.CenterHorizontally) {
+            val screen = maxHeight
+            // O primeiro ecrã: os cartões em cima e a doca em baixo; as outras apps começam por baixo dele.
+            val firstScreen: @Composable () -> Unit = {
+                Column(Modifier.fillMaxWidth().height(screen), horizontalAlignment = Alignment.CenterHorizontally) {
                     section(Modifier.weight(1f).fillMaxWidth())
                     moveHint(Modifier.padding(bottom = 8.dp))
-                    favorites()
+                    Box(if (page != null) Modifier.onSizeChanged { page.dockHeight(it.height) } else Modifier) { favorites() }
                 }
-                below()
+            }
+            if (page == null) {
+                firstScreen()
+                return@BoxWithConstraints
+            }
+            val density = LocalDensity.current
+            SideEffect { page.fit(screen, density) }
+            CompositionLocalProvider(LocalBringIntoViewSpec provides page) {
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        // A descer, a doca e as filas passam por trás da barra de cima e apagam-se aí.
+                        .extend(up = BehindBar, down = SafeV)
+                        // De um lado ao outro do ecrã: o que rola é cortado à volta, e com as margens de fora os cartões
+                        // que continuam para lá do ecrã acabavam antes da borda.
+                        .bleed(SafeH)
+                        .fadeBehindBar { page.scroll.value > 0 }
+                        .verticalScroll(page.scroll)
+                        .padding(start = SafeH, top = BehindBar, end = SafeH),
+                ) {
+                    firstScreen()
+                    below()
+                }
             }
         }
         // ---- Apps ao lado: os favoritos à esquerda, o que a app com foco tem à direita ----
@@ -143,7 +183,7 @@ internal fun HomeBody(
         // A secção fica numa caixa de tamanho fixo, encostada a baixo: enquanto ela muda de altura (a troca entre
         // favoritos anima o tamanho), só a caixa volta a medir. Solta na coluna, a fila dos favoritos ficava com
         // outro espaço a cada frame e media-se outra vez durante toda a animação.
-        HomeStyle.Shelf, HomeStyle.Spotlight -> Column(Modifier.fillMaxSize()) {
+        HomeStyle.Shelf, HomeStyle.Spotlight, HomeStyle.AllApps -> Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomStart) { section(Modifier) }
             Spacer(Modifier.height(28.dp))
             FavoritesBlock(favorites, moveHint)
@@ -208,7 +248,7 @@ internal fun Dock(tint: Color, content: @Composable BoxScope.() -> Unit) {
         Modifier
             .requiredWidth(TilesRowWidth + DockPadding * 2)
             .background(tint, DockShape)
-            .padding(horizontal = DockPadding, vertical = 18.dp),
+            .padding(horizontal = DockPadding, vertical = DockPaddingV),
         contentAlignment = Alignment.Center,
         content = content,
     )
@@ -217,6 +257,7 @@ internal fun Dock(tint: Color, content: @Composable BoxScope.() -> Unit) {
 /**
  * O "Continuar a ver" de [app] no estilo [style]: os [items], com o [index] em destaque. Entre apps troca com um fade
  * (o estilo de cada um). [showLogo]: o conteúdo não enche o fundo, por isso o logo aparece no texto do destaque.
+ * Na lista de todas as apps, [app] é a do conteúdo em destaque e [appNames] o nome de cada uma, por pacote.
  */
 @Composable
 internal fun ContinueSection(
@@ -227,6 +268,7 @@ internal fun ContinueSection(
     showLogo: Boolean,
     actions: SectionActions,
     modifier: Modifier = Modifier,
+    appNames: Map<String, String> = emptyMap(),
 ) {
     val current = app?.takeIf { items.isNotEmpty() }
     when (style) {
@@ -244,16 +286,7 @@ internal fun ContinueSection(
             keepAlive = 1,
         ) { section ->
             if (section != null) {
-                // ↓ volta à app dona dos cartões (não à que estiver por baixo deles), como no tvOS.
-                TopShelfRow(
-                    section.second,
-                    onOpen = actions.open,
-                    modifier = Modifier.onPreviewKeyEvent { e ->
-                        if (e.key != Key.DirectionDown) return@onPreviewKeyEvent false
-                        if (e.type == KeyEventType.KeyDown) actions.down(section.first)
-                        true
-                    },
-                )
+                TopShelfRow(section.second, actions = actions, modifier = Modifier.downGoesTo(section.first, actions))
             } else {
                 Spacer(Modifier.fillMaxSize())
             }
@@ -283,7 +316,7 @@ internal fun ContinueSection(
                         label = "sideHero",
                     ) { shown -> HeroText(section.first, shown, showLogo = showLogo) }
                     Spacer(Modifier.height(24.dp))
-                    ContinueWatchingRow(section.first, section.second, onOpen = actions.open, onFocusItem = actions.focusItem)
+                    ContinueWatchingRow(section.first, section.second, actions, onFocusItem = actions.focusItem)
                 }
             } else {
                 Spacer(Modifier.fillMaxSize())
@@ -306,48 +339,54 @@ internal fun ContinueSection(
                     app = shown,
                     items = items,
                     index = index,
-                    onPrev = actions.prev,
-                    onNext = actions.next,
-                    onOpen = { items.getOrNull(index)?.let(actions.open) },
-                    modifier = Modifier.fillMaxSize().padding(vertical = 16.dp),
+                    actions = actions,
+                    modifier = Modifier.fillMaxSize().padding(vertical = 16.dp).downGoesTo(shown, actions),
                 )
             } else {
                 Spacer(Modifier.fillMaxSize())
             }
         }
         // Como na Apple TV: o destaque novo constrói-se primeiro (na SHIELD ~30 ms) e só depois há fade.
-        HomeStyle.Shelf, HomeStyle.Spotlight -> BuildThenFade(
+        HomeStyle.Shelf, HomeStyle.Spotlight, HomeStyle.AllApps -> BuildThenFade(
             modulateAlpha = true,
             target = current,
-            keyOf = { it?.packageName },
+            // Numa só lista de todas as apps, ir de uma para outra é só mudar de conteúdo (ver ShelfHero).
+            keyOf = { if (style == HomeStyle.AllApps) it != null else it?.packageName },
             outMs = 140,
             inMs = 260,
             inDelayMs = 80,
             modifier = modifier,
             // O que sai fica construído (invisível): desfazê-lo no fim do fade custava um frame.
             keepAlive = 1,
+            // Encostados a baixo: o guardado continua a medir-se na mesma caixa e pode ser mais alto do que o atual.
+            contentAlignment = Alignment.BottomStart,
         ) { shown ->
             val item = items.getOrNull(index)
             if (shown != null && item != null && item.packageName == shown.packageName) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                // Os que vêm depois deste (e, no fim da lista, os do princípio).
+                val following = remember(items, index) { items.drop(index + 1) + items.take(index) }
+                val channels = remember(items) { items.areLastChannels }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.Bottom) {
                     ShelfHero(
                         app = shown,
                         item = item,
                         count = items.size,
                         showLogo = showLogo,
-                        onPrev = actions.prev,
-                        onNext = actions.next,
-                        onOpen = { actions.open(item) },
+                        channels = if (channels && style == HomeStyle.Shelf) following else emptyList(),
+                        actions = actions,
+                        // O painel ao lado tem sempre a largura dele: um título comprido corta-se antes de lá chegar.
+                        modifier = Modifier.weight(1f).downGoesTo(shown, actions),
                     )
-                    if (style == HomeStyle.Spotlight && item.isChannel) {
+                    val next = following.take(UP_NEXT_SHOWN)
+                    val more = following.size - next.size
+                    when {
+                        style == HomeStyle.Shelf -> Unit
+                        style == HomeStyle.AllApps -> UpNextPanel(next, more, details = DetailsStyle.Brief, appNames = appNames)
+                        // O GoatTV: os últimos canais, com o que está a dar em cada um.
+                        channels -> UpNextPanel(next, more, details = DetailsStyle.Brief, title = LocalStrings.current.lastChannels)
                         // Um canal: o que vai dar nele, não os outros canais da app.
-                        Spacer(Modifier.weight(1f))
-                        ChannelUpNextPanel(item)
-                    } else if (style == HomeStyle.Spotlight) {
-                        // Destaque e a seguir: os que vêm depois deste (e, no fim da lista, os do princípio).
-                        val next = (items.drop(index + 1) + items.take(index)).take(UP_NEXT_SHOWN)
-                        Spacer(Modifier.weight(1f))
-                        UpNextPanel(next, more = items.size - 1 - next.size)
+                        item.isChannel -> ChannelUpNextPanel(item)
+                        else -> UpNextPanel(next, more)
                     }
                 }
             } else {
@@ -366,12 +405,22 @@ internal fun ContinueSection(
             label = "continue",
         ) { section ->
             if (section != null) {
-                ContinueWatchingRow(section.first, section.second, onOpen = actions.open)
+                ContinueWatchingRow(section.first, section.second, actions, modifier = Modifier.downGoesTo(section.first, actions))
             } else {
                 Spacer(Modifier.fillMaxWidth())
             }
         }
     }
+}
+
+/**
+ * ↓ no "Continuar a ver" de [app] volta a ela (ver [SectionActions.down]), como no tvOS. Por si, o foco ia para o banner
+ * que estivesse por baixo do meio do destaque: quem subia da primeira app descia na terceira.
+ */
+private fun Modifier.downGoesTo(app: LauncherApp, actions: SectionActions): Modifier = onPreviewKeyEvent { e ->
+    if (e.key != Key.DirectionDown) return@onPreviewKeyEvent false
+    if (e.type == KeyEventType.KeyDown) actions.down(app)
+    true
 }
 
 /** Quantos conteúdos seguintes mostra o painel da "Destaque e a seguir". */
@@ -472,8 +521,8 @@ private fun DrawScope.drawCropped(painter: Painter, alpha: Float) {
 
 /**
  * Os véus por cima do fundo, para o texto se ler sobre qualquer imagem: em cima e em baixo (sempre), à esquerda
- * ([side], com destaque), por cima de tudo ([columnDim], apps ao lado sobre uma imagem) e o das Apps e Definições
- * ([appsDim]). Os valores leem-se só ao desenhar (animá-los não volta a compor o ecrã).
+ * ([side], com destaque; à direita em árabe, onde o texto está), por cima de tudo ([columnDim], apps ao lado sobre uma
+ * imagem) e o das Apps e Definições ([appsDim]). Os valores leem-se só ao desenhar (animá-los não volta a compor o ecrã).
  */
 @Composable
 internal fun HomeScrims(side: () -> Float, columnDim: () -> Float, appsDim: () -> Float) {
@@ -491,8 +540,16 @@ internal fun HomeScrims(side: () -> Float, columnDim: () -> Float, appsDim: () -
     )
     // A transparência vai no próprio desenho, sem camadas: uma camada do ecrã inteiro a meio de um fade custava, na SHIELD
     // a 4K, uns 10 ms de GPU por frame.
-    val sideBrush = remember {
-        Brush.horizontalGradient(0f to Color.Black.copy(alpha = 0.7f), 0.45f to Color.Black.copy(alpha = 0.35f), 0.75f to Color.Transparent)
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val sideBrush = remember(rtl) {
+        val end = Float.POSITIVE_INFINITY
+        Brush.horizontalGradient(
+            0f to Color.Black.copy(alpha = 0.7f),
+            0.45f to Color.Black.copy(alpha = 0.35f),
+            0.75f to Color.Transparent,
+            startX = if (rtl) end else 0f,
+            endX = if (rtl) 0f else end,
+        )
     }
     Spacer(
         Modifier.fillMaxSize().drawBehind {

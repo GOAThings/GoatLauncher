@@ -1,6 +1,7 @@
 package cc.slokker.goatlauncher.ui.home
 
-import cc.slokker.goatlauncher.ui.common.OkKeys
+import cc.slokker.goatlauncher.ui.common.ArmedScale
+import cc.slokker.goatlauncher.ui.common.OkPress
 import cc.slokker.goatlauncher.ui.home.HomeMetrics.CarouselMax
 import cc.slokker.goatlauncher.ui.home.HomeMetrics.CarouselSideScale
 import cc.slokker.goatlauncher.ui.home.HomeMetrics.CarouselGap
@@ -36,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -48,8 +50,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.zIndex
 import kotlin.math.abs
 import kotlin.math.min
@@ -141,11 +145,19 @@ private fun HeroLines(app: LauncherApp, item: WatchNextItem, modifier: Modifier 
 }
 
 /**
- * Ao lado do destaque: os conteúdos seguintes da mesma app (até três), por ordem. Só mostra; ‹ › no destaque é
- * que passa por eles. [more] conta os que não cabem.
+ * Ao lado do destaque: os conteúdos seguintes (até três), por ordem. Só mostra; ‹ › no destaque é que passa por eles.
+ * [more] conta os que não cabem. [appNames]: numa lista de várias apps, o nome de cada uma, por pacote, antes dos
+ * detalhes ("YouTube · faltam 14 min"); vazio quando são todos da app do destaque.
  */
 @Composable
-fun UpNextPanel(items: List<WatchNextItem>, more: Int, modifier: Modifier = Modifier) {
+fun UpNextPanel(
+    items: List<WatchNextItem>,
+    more: Int,
+    modifier: Modifier = Modifier,
+    title: String = LocalStrings.current.upNextTitle,
+    details: DetailsStyle = DetailsStyle.Card,
+    appNames: Map<String, String> = emptyMap(),
+) {
     val s = LocalStrings.current
     val now = currentMinute()
     if (items.isEmpty()) return
@@ -157,7 +169,7 @@ fun UpNextPanel(items: List<WatchNextItem>, more: Int, modifier: Modifier = Modi
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
-            (if (more > 0) "${s.upNextTitle} · +$more" else s.upNextTitle).uppercase(s.locale),
+            (if (more > 0) "$title · +$more" else title).uppercase(s.locale),
             style = MaterialTheme.typography.labelSmall.copy(letterSpacing = tracking(1.6f)),
             color = GoatColors.TextFaint,
         )
@@ -174,9 +186,9 @@ fun UpNextPanel(items: List<WatchNextItem>, more: Int, modifier: Modifier = Modi
                 Thumb(item, Modifier.size(width = 96.dp, height = 54.dp))
                 Column(Modifier.weight(1f)) {
                     Text(item.title, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    val details = detailsLine(item, s, now, DetailsStyle.Card)
-                    if (details.isNotEmpty()) {
-                        Text(details, style = MaterialTheme.typography.bodySmall, color = GoatColors.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val line = (listOfNotNull(appNames[item.packageName]) + detailsParts(item, s, now, details)).joinToString(" · ")
+                    if (line.isNotEmpty()) {
+                        Text(line, style = MaterialTheme.typography.bodySmall, color = GoatColors.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -249,44 +261,45 @@ private fun Thumb(item: WatchNextItem, modifier: Modifier) {
 }
 
 /**
- * O carrossel: o conteúdo [index] da app ao centro, em grande, e os vizinhos mais pequenos dos lados. Recebe o
- * foco (↑ a partir dos favoritos): ‹ › anda, OK continua.
+ * O carrossel: o conteúdo [index] da app ao centro, em grande, e os vizinhos mais pequenos dos lados (o seguinte à
+ * direita; em árabe, à esquerda). Recebe o foco (↑ a partir dos favoritos): ‹ › anda, OK continua, manter OK abre o
+ * menu do conteúdo (ao centro do ecrã).
  */
 @Composable
-fun CarouselShelf(
+internal fun CarouselShelf(
     app: LauncherApp,
     items: List<WatchNextItem>,
     index: Int,
-    onPrev: () -> Unit,
-    onNext: () -> Unit,
-    onOpen: () -> Unit,
+    actions: SectionActions,
     modifier: Modifier = Modifier,
 ) {
-    val s = LocalStrings.current
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
-    if (items.getOrNull(index) == null) return
+    val press = remember { OkPress() }
+    val armedScale by animateFloatAsState(if (press.armed) ArmedScale else 1f, tween(120), label = "armed")
+    val current = items.getOrNull(index) ?: return
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
+            .returnsFocus(actions)
+            .onFocusChanged { if (!it.isFocused) press.reset() }
             .onPreviewKeyEvent { e ->
                 when (e.key) {
-                    Key.DirectionLeft -> {
-                        if (e.type == KeyEventType.KeyDown) onPrev()
+                    Key.DirectionLeft, Key.DirectionRight -> {
+                        if (e.type == KeyEventType.KeyDown) {
+                            if ((e.key == Key.DirectionRight) != rtl) actions.next() else actions.prev()
+                        }
                         true
                     }
-                    Key.DirectionRight -> {
-                        if (e.type == KeyEventType.KeyDown) onNext()
-                        true
-                    }
-                    in OkKeys -> {
-                        if (e.type == KeyEventType.KeyUp) onOpen()
-                        true
-                    }
-                    else -> false
+                    else -> press.handle(e, onClick = { actions.open(current) }, onHold = { actions.hold(current, MenuAnchor(null)) })
                 }
             }
-            .focusable(interactionSource = interaction),
+            .focusable(interactionSource = interaction)
+            .graphicsLayer {
+                scaleX = armedScale
+                scaleY = armedScale
+            },
         contentAlignment = Alignment.Center,
     ) {
         val height = maxHeight.coerceAtMost(CarouselMax)
@@ -303,7 +316,7 @@ fun CarouselShelf(
                     Modifier
                         .zIndex(2f - abs(pos))
                         .graphicsLayer {
-                            translationX = pos * stepPx
+                            translationX = (if (rtl) -pos else pos) * stepPx
                             val scale = 1f - (1f - CarouselSideScale) * side
                             scaleX = scale
                             scaleY = scale

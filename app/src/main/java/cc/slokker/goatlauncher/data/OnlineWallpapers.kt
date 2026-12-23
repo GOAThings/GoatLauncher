@@ -55,9 +55,6 @@ class OnlineWallpapers(context: Context, http: OkHttpClient, userAgent: String, 
         KeyCheck.OK
     }
 
-    /** A última foto mostrada de [wallpaper] (para o protetor de ecrã e ao abrir o launcher). */
-    suspend fun lastShown(wallpaper: Wallpaper): OnlinePhoto? = source(wallpaper)?.let { it.pool.lastShown(it.id) }
-
     /** Os ficheiros das preferências de cada fonte (nunca mudam de nome: ver PersistedNamesTest). */
     internal companion object {
         const val WIKIMEDIA_PREFS = "wikimedia_wallpapers"

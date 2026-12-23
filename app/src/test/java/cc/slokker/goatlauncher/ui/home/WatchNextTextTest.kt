@@ -6,7 +6,7 @@ import cc.slokker.goatlauncher.ui.state.TestStrings
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** A linha de detalhes dos cartões do "Continuar a ver": as três maneiras (cartão, Apple TV, destaque). */
+/** A linha de detalhes dos cartões do "Continuar a ver", em cada uma das maneiras de a escrever. */
 class WatchNextTextTest {
     private val s = TestStrings.create()
 
@@ -39,6 +39,9 @@ class WatchNextTextTest {
         assertEquals("$se · $left", line(i, DetailsStyle.TopShelf))
         // O destaque mostra também o nome do episódio.
         assertEquals("$se · Piloto · $left", line(i, DetailsStyle.Hero))
+        // Depois do nome da app ("RealFin · T2 E5 · faltam 20 min"), só o essencial.
+        assertEquals("$se · $left", line(i, DetailsStyle.Brief))
+        assertEquals("", line(item(episodeTitle = "Piloto"), DetailsStyle.Brief))
     }
 
     @Test
@@ -64,6 +67,7 @@ class WatchNextTextTest {
         assertEquals("Jornal", line(i, DetailsStyle.Card, now = 500))
         assertEquals("Filme", line(i, DetailsStyle.Hero, now = 1_500))
         assertEquals("Filme", line(i, DetailsStyle.TopShelf, now = 1_500))
+        assertEquals("Jornal", line(i, DetailsStyle.Brief, now = 500))
     }
 
     @Test

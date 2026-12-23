@@ -7,7 +7,11 @@ import org.junit.Test
 class SettingsCategoryTest {
     @Test
     fun aCategoryIsItsOwnCategory() {
-        for (p in listOf(Page.Appearance, Page.TopBar, Page.Wallpaper, Page.Apps, Page.Ambient, Page.Startup, Page.Buttons, Page.General, Page.Account, Page.Report)) {
+        val categories = listOf(
+            Page.NewVersion, Page.Appearance, Page.TopBar, Page.Wallpaper, Page.Apps, Page.Ambient, Page.Startup, Page.Buttons, Page.SleepTimer,
+            Page.General, Page.Account, Page.Report,
+        )
+        for (p in categories) {
             assertEquals(p, p.category(hasPin = true))
         }
     }
@@ -18,6 +22,7 @@ class SettingsCategoryTest {
         assertEquals(Page.Apps, Page.HiddenApps.category(hasPin = false))
         assertEquals(Page.General, Page.Language.category(hasPin = false))
         assertEquals(Page.Buttons, Page.ButtonApp.category(hasPin = false))
+        assertEquals(Page.SleepTimer, Page.SleepTimerButton.category(hasPin = false))
         assertEquals(Page.Account, Page.YouTube.category(hasPin = false))
         assertEquals(Page.Parental, Page.LockedApps.category(hasPin = true))
     }

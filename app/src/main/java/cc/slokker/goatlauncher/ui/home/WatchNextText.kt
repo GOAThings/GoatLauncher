@@ -24,7 +24,7 @@ import kotlinx.coroutines.delay
  * ("T2 E5 · faltam 20 min · o programa a dar"), a barra de progresso e a hora (um relógio ao minuto para o ecrã todo).
  */
 
-/** As três maneiras de escrever os detalhes de um conteúdo, uma por tipo de cartão. */
+/** As maneiras de escrever os detalhes de um conteúdo, uma por tipo de cartão. */
 enum class DetailsStyle {
     /** Cartões pequenos (fila de cartões, "A seguir"): a temporada e o episódio, ou senão o nome do episódio. */
     Card,
@@ -34,6 +34,9 @@ enum class DetailsStyle {
 
     /** O destaque e o carrossel: a temporada e o episódio e também o nome do episódio (se não for o título). */
     Hero,
+
+    /** Uma linha ao lado do destaque com o nome da app antes, ou de um canal: só a temporada e o episódio. */
+    Brief,
 }
 
 /** As partes dos detalhes de [item] às [now] horas, pela ordem em que se mostram (vazia se não houver nada). */
@@ -43,6 +46,7 @@ fun detailsParts(item: WatchNextItem, s: Strings, now: Long, style: DetailsStyle
         DetailsStyle.Card -> listOf(seasonEpisode ?: item.episodeTitle)
         DetailsStyle.TopShelf -> listOf(seasonEpisode ?: item.episodeTitle?.takeIf { it != item.title })
         DetailsStyle.Hero -> listOf(seasonEpisode, item.episodeTitle?.takeIf { it != item.title })
+        DetailsStyle.Brief -> listOf(seasonEpisode)
     }
     return (
         episode + listOf(

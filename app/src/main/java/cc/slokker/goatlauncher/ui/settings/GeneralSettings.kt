@@ -4,10 +4,8 @@ import cc.slokker.goatlauncher.ui.Strings
 import androidx.compose.ui.input.key.key
 import androidx.compose.runtime.key
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -65,7 +63,7 @@ internal fun LocationPage(vm: LauncherViewModel, first: FocusRequester) {
             searching = false
         }
     }
-    LazyColumn(state = rememberPaneListState(), contentPadding = PaddingValues(vertical = 4.dp)) {
+    PaneList {
         item {
             Text(s.locationHint, style = MaterialTheme.typography.bodySmall, color = GoatColors.TextFaint, modifier = Modifier.padding(start = 12.dp, bottom = 6.dp))
         }
@@ -109,7 +107,7 @@ internal fun LanguagePage(vm: LauncherViewModel, first: FocusRequester) {
     val account by vm.account.collectAsStateWithLifecycle()
     val current = Strings.normalize(account.language)
     val options = listOf("auto" to s.languageAuto) + Strings.LANGUAGES
-    LazyColumn(state = rememberPaneListState(), contentPadding = PaddingValues(vertical = 4.dp)) {
+    PaneList {
         items(options, key = { it.first }) { (code, name) ->
             ChoiceRow(
                 title = name,

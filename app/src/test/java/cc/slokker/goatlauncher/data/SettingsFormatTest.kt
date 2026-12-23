@@ -143,7 +143,7 @@ class SettingsFormatTest {
         assertEquals(Wallpaper.DEFAULT, bad.wallpaper)
         // Os valores escritos nunca mudam de nome.
         assertEquals(
-            listOf("row", "shelf", "spotlight", "column", "carousel", "android", "appletv", "photos", "bounce", "aerial", "both", "continue", "recommended"),
+            listOf("row", "shelf", "spotlight", "column", "carousel", "all", "android", "appletv", "photos", "bounce", "aerial", "both", "continue", "recommended"),
             AccountSettings.STYLES + listOf(
                 AccountSettings.LAYOUT_ANDROID, AccountSettings.LAYOUT_APPLE_TV, AccountSettings.AMBIENT_PHOTOS, AccountSettings.AMBIENT_BOUNCE, AccountSettings.AMBIENT_AERIAL,
                 AccountSettings.YT_BOTH, AccountSettings.YT_CONTINUE, AccountSettings.YT_RECOMMENDED,

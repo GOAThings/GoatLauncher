@@ -38,9 +38,12 @@ class PersistedNamesTest {
         assertEquals(listOf("screen_time", "day", "used_ms"), listOf(ScreenTime.PREFS, ScreenTime.KEY_DAY, ScreenTime.KEY_USED_MS))
         assertEquals(listOf("app_index", "hash", "account"), listOf(AppIndex.Prefs.FILE, AppIndex.Prefs.HASH, AppIndex.Prefs.ACCOUNT))
         assertEquals(
-            listOf("youtube", "refresh", "access", "access_until", "client_id", "client_secret", "client_at", "client_version", "device_id"),
-            with(YouTubeSource.Prefs) { listOf(FILE, REFRESH, ACCESS, ACCESS_UNTIL, CLIENT_ID, CLIENT_SECRET, CLIENT_AT, CLIENT_VERSION, DEVICE_ID) },
+            listOf("youtube", "refresh", "access", "access_until", "client_id", "client_secret", "client_at", "client_version", "device_id", "seen"),
+            with(YouTubeSource.Prefs) { listOf(FILE, REFRESH, ACCESS, ACCESS_UNTIL, CLIENT_ID, CLIENT_SECRET, CLIENT_AT, CLIENT_VERSION, DEVICE_ID, SEEN) },
         )
+        // Os conteúdos tirados do "Continuar a ver": as chaves são os números deles, em base 36.
+        assertEquals("removed_titles" to 36, RemovedTitles.PREFS to RemovedTitles.RADIX)
+        assertEquals(listOf("sleep_timer", "at", "minutes"), listOf(SleepTimer.PREFS, SleepTimer.KEY_AT, SleepTimer.KEY_MINUTES))
         assertEquals(
             listOf("weather", "temp", "code", "day", "lat", "lon", "city", "loc_at", "forecast"),
             with(WeatherSource.Prefs) { listOf(FILE, TEMP, CODE, DAY, LAT, LON, CITY, LOC_AT, FORECAST) },

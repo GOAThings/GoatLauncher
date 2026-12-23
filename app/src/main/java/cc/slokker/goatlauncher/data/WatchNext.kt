@@ -42,25 +42,35 @@ data class WatchNextItem(
     /** Canal em direto do GoatTV: os programas depois do que está a dar (da descrição longa), o primeiro às [airEnd]. */
     val schedule: List<Programme> = emptyList(),
 ) {
+    /** O que identifica o conteúdo de uma leitura para a outra: a app e o link dele (ou o título, sem link). */
+    val contentKey: String get() = packageName + "\u0000" + (intentUri ?: title)
+
+    /** A [contentKey] num número (ver [stableId]). */
+    val contentId: Long get() = stableId(contentKey)
+
     /**
      * O que está a dar às [now] num canal em direto: o programa publicado, ou um dos seguintes se esse já acabou (a
-     * app pode não ter voltado a publicar). null sem programa, ou com todos já passados.
+     * app pode não ter voltado a publicar). null sem programa, ou com todos já passados. Um que não diz quando acaba
+     * só conta durante [UNTIMED_MS]: senão ficava lá como se ainda estivesse a dar, às vezes há dias.
      */
     fun onAir(now: Long): OnAir? {
         if (!isChannel) return null
         val title = airing ?: return null
-        if (airEnd <= 0 || now < airEnd) {
-            return OnAir(title, progress(airStart, airEnd, now), airEnd.takeIf { it > 0 }, schedule.firstOrNull()?.title)
-        }
+        if (airEnd <= 0) return if (tooOld(now)) null else OnAir(title, null, null, schedule.firstOrNull()?.title)
+        if (now < airEnd) return OnAir(title, progress(airStart, airEnd, now), airEnd, schedule.firstOrNull()?.title)
         val i = schedule.indexOfLast { it.startMs in 1..now }
         val current = schedule.getOrNull(i) ?: return null
         val next = schedule.getOrNull(i + 1)
-        // O último da lista não tem hora de fim: fica até a app voltar a publicar.
+        // O último da lista não tem hora de fim.
+        if (next == null && now - current.startMs >= UNTIMED_MS) return null
         return OnAir(current.title, next?.let { progress(current.startMs, it.startMs, now) }, next?.startMs, next?.title)
     }
 
     /** Os programas que ainda não começaram às [now] (os do painel "A seguir" do destaque). */
-    fun upcoming(now: Long): List<Programme> = schedule.filter { it.startMs <= 0 || it.startMs > now }
+    fun upcoming(now: Long): List<Programme> = schedule.filter { if (it.startMs > 0) it.startMs > now else !tooOld(now) }
+
+    /** Viu-se este canal há mais de [UNTIMED_MS]: um programa sem horas já não deve estar a dar. */
+    private fun tooOld(now: Long): Boolean = lastEngagement > 0 && now - lastEngagement >= UNTIMED_MS
 
     private fun progress(start: Long, end: Long, now: Long): Float? =
         if (end > start && start > 0) ((now - start).toFloat() / (end - start)).coerceIn(0f, 1f) else null
@@ -112,18 +122,26 @@ data class WatchNextItem(
 
         /** A maior duração que se acredita: 12 h (um jogo ou uma maratona cabem; um episódio de 33 h não). */
         const val MAX_DURATION_MS = 12 * 60 * 60 * 1000L
+
+        /** Durante quanto tempo se acredita que um programa sem hora de fim ainda está a dar: 3 h. */
+        const val UNTIMED_MS = 3 * 60 * 60 * 1000L
     }
 }
 
 /** O programa de um canal em direto: [title], a parte já dada ([progress]), a hora a que acaba e o seguinte. */
 data class OnAir(val title: String, val progress: Float?, val endsAt: Long?, val next: String?)
 
+/** Uma lista só de canais já vistos: os últimos canais do GoatTV (ver [WatchNextRows.withChannels]). */
+internal val List<WatchNextItem>.areLastChannels: Boolean
+    get() = size > 1 && all { it.isChannel && it.type == WatchNextItem.TYPE_CONTINUE }
+
 /** Um programa que ainda vai dar num canal, a começar às [startMs] (0 = não se sabe). */
 @Immutable
 data class Programme(val title: String, val startMs: Long)
 
 /**
- * O que o GoatTV publica no Watch Next só para o launcher. É um contrato entre os dois repositórios: quem o produz é o
+ * O que o GoatTV publica no Watch Next (o último canal) e na fila dele (os canais recentes, com as horas do programa a
+ * partir da 0.32.0) só para o launcher. É um contrato entre os dois repositórios: quem o produz é o
  * `scheduleText` de `itv/app/src/main/java/cc/slokker/itv/data/HomeScreen.kt` (com `HOME_UPCOMING` programas, ver
  * AppViewModel), e o GoatTvScheduleTest tem uma cópia dele. Mudar um lado obriga a mudar o outro (e o teste).
  */
@@ -133,6 +151,16 @@ internal object GoatTvContract {
 
     /** O GoatTV põe lá até cinco títulos, um por linha. */
     const val MAX_SCHEDULE = 1_500
+}
+
+/**
+ * Um número que é sempre o mesmo para o mesmo [key] (FNV-1a de 64 bits), longe dos ids que o sistema dá (1, 2, 3…): para
+ * reconhecer um conteúdo que a app apaga e volta a publicar, sem guardar o título nem o link dele.
+ */
+internal fun stableId(key: String): Long {
+    var h = 0xcbf29ce484222325uL
+    for (c in key) h = (h xor c.code.toULong()) * 0x100000001b3uL
+    return (h shr 2).toLong() or (1L shl 62)
 }
 
 /**
@@ -192,15 +220,47 @@ internal object WatchNextRows {
      * Os canais das apps ([previews], os programas que cada app publica nas suas filas do ecrã inicial do sistema)
      * enchem o "Continuar a ver" das apps que não têm nada no Watch Next ([watchNext]): uma app com Watch Next fica só
      * com ele. Os programas entram como recomendações (ainda por começar), pela ordem da app, até [MAX_PER_APP].
+     *
+     * O GoatTV é diferente: no Watch Next só tem o último canal visto, e a fila dele são os canais recentes. Vão todos,
+     * o último primeiro (ver [lastChannels]).
      */
     fun withChannels(watchNext: Map<String, List<WatchNextItem>>, previews: List<WatchNextItem>): Map<String, List<WatchNextItem>> {
-        val fill = previews
-            .filter { watchNext[it.packageName].isNullOrEmpty() }
-            .distinctBy { it.packageName + "\u0000" + (it.intentUri ?: it.title) }
-            .groupBy { it.packageName }
-            .mapValues { (_, items) -> items.take(MAX_PER_APP) }
+        val rows = previews.distinctBy { it.contentKey }.groupBy { it.packageName }
+        val fill = HashMap<String, List<WatchNextItem>>()
+        for (pkg in rows.keys + watchNext.keys.filter { it in GoatTvContract.PACKAGES }) {
+            val own = watchNext[pkg].orEmpty()
+            val row = rows[pkg].orEmpty()
+            when {
+                pkg in GoatTvContract.PACKAGES -> fill[pkg] = lastChannels(own, row)
+                // As apps apagam e voltam a publicar as filas: o id do sistema muda, o do link não.
+                own.isEmpty() -> fill[pkg] = row.take(MAX_PER_APP).map { it.copy(id = it.contentId) }
+            }
+        }
         return if (fill.isEmpty()) watchNext else watchNext + fill
     }
+
+    /**
+     * Os últimos canais vistos no GoatTV: o do Watch Next ([own]) e os da fila dele ([row]), que o trazem outra vez. São
+     * canais já vistos, não recomendações. O programa que está a dar só se mostra com horas (sem elas não se sabe quando
+     * acabou, e ficava lá um de há dias). O id é o do link: o GoatTV publica a fila de novo a cada canal, e com outro id
+     * o cartão com foco era outro e o foco perdia-se.
+     */
+    private fun lastChannels(own: List<WatchNextItem>, row: List<WatchNextItem>): List<WatchNextItem> =
+        (own + row.map { it.copy(type = WatchNextItem.TYPE_CONTINUE, airing = if (it.airEnd > 0) it.airing else null) })
+            .distinctBy { it.contentKey }
+            .take(MAX_PER_APP)
+            .map { it.copy(id = it.contentId) }
+
+    /**
+     * Uma só lista com o que se estava a ver em todas as [apps] (os pacotes que se veem no Início), o mais recente
+     * primeiro. Fica de fora o que ainda não se começou (as recomendações) e o que não diz quando se viu: do GoatTV
+     * entra o último canal, não os outros da fila dele.
+     */
+    fun ofAllApps(watchNext: Map<String, List<WatchNextItem>>, apps: Set<String>): List<WatchNextItem> =
+        watchNext.filterKeys { it in apps }.values.flatten()
+            .filter { it.type != WatchNextItem.TYPE_RECOMMENDED && it.lastEngagement > 0 }
+            .sortedByDescending { it.lastEngagement }
+            .take(MAX_PER_APP)
 
     /** Por pacote, o mais recente primeiro, sem repetidas, até [MAX_PER_APP] por app e [MAX_TOTAL] ao todo. */
     fun newestByApp(rows: List<WatchNextItem>): Map<String, List<WatchNextItem>> {
@@ -208,7 +268,7 @@ internal object WatchNextRows {
         return rows
             .sortedByDescending { it.lastEngagement }
             // Entradas repetidas (ex.: a app perdeu o id da que publicou e criou outra): fica a mais recente.
-            .distinctBy { it.packageName + "\u0000" + (it.intentUri ?: it.title) }
+            .distinctBy { it.contentKey }
             .filter { item ->
                 val seen = perApp[item.packageName] ?: 0
                 perApp[item.packageName] = seen + 1
@@ -231,7 +291,7 @@ interface WatchNextFeed {
 /**
  * Lê o Watch Next do TvProvider (o mesmo que o Google TV e o Projectivy usam) e agrupa-o por app. As apps sem nada no
  * Watch Next ficam com os programas dos seus canais (as filas que publicam para o ecrã inicial do sistema), se o
- * sistema os mostrar a outras apps (ver [WatchNextRows.withChannels]).
+ * sistema os mostrar a outras apps, e o GoatTV com os últimos canais (ver [WatchNextRows.withChannels]).
  * Precisa de READ_TV_LISTINGS (ver o manifesto); sem ela, o sistema só devolve os programas da própria app.
  * O TvProvider não aceita `selection` a quem não é do sistema: lê-se tudo e filtra-se aqui.
  */

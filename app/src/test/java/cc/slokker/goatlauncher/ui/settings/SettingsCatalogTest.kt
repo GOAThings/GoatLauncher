@@ -148,6 +148,26 @@ class SettingsCatalogTest {
     }
 
     @Test
+    fun aNewVersionIsTheFirstRowOfAll() {
+        fun first(values: SettingsValues) = SettingsCatalog.on(Page.Main).first { it.visible(values) }.key
+        assertEquals("group_top", first(defaults))
+        assertEquals("group_new_version", first(defaults.copy(newVersion = "9.9.9")))
+        // A página dela diz qual é; sem versão nova, é a das atualizações.
+        assertEquals(s.versionNumber("9.9.9"), Page.NewVersion.title(s, PageArgs(newVersion = "9.9.9")))
+        assertEquals(s.updates, Page.NewVersion.title(s))
+    }
+
+    @Test
+    fun theSleepTimerSaysWhenTheTvGoesOff() {
+        assertEquals(s.idleOff, sleepTimerLabel(null, clock24h = true, s))
+        val at = java.util.Calendar.getInstance().apply { set(2026, 11, 23, 23, 45, 0) }.timeInMillis
+        assertEquals("${s.duration(30)} · ${s.sleepsAt("23:45")}", sleepTimerLabel(cc.slokker.goatlauncher.data.SleepAt(at, 30), clock24h = true, s))
+        val button = ButtonMap(230, 7, "", cc.slokker.goatlauncher.data.ButtonAction.SLEEP_TIMER)
+        assertNull(DeviceSettings(buttons = listOf(ButtonMap(1, 0, "x"))).sleepTimerButton)
+        assertEquals(button, DeviceSettings(buttons = listOf(ButtonMap(1, 0, "x"), button)).sleepTimerButton)
+    }
+
+    @Test
     fun lockHoursStartAtEightPm() {
         val hours = all().filterIsInstance<Setting.Toggle>().single { it.key == "lock_hours" }
         val on = hours.write.apply(defaults, true)

@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -22,6 +23,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cc.slokker.goatlauncher.ui.LauncherViewModel
 import cc.slokker.goatlauncher.ui.LocalStrings
 import cc.slokker.goatlauncher.ui.common.SectionLabel
+import cc.slokker.goatlauncher.ui.common.fadeEdges
 
 /**
  * Uma página de definições feita do catálogo (SettingsCatalog): as linhas visíveis de [page], pela ordem, numa lista.
@@ -43,12 +45,19 @@ internal fun SettingsList(
     val context = LocalContext.current
     val account by vm.account.collectAsStateWithLifecycle()
     val device by vm.device.collectAsStateWithLifecycle()
-    val values = SettingsValues(account, device)
+    val newVersion by vm.newVersion.collectAsStateWithLifecycle()
+    val values = SettingsValues(account, device, newVersion?.version)
     val scope = SettingsScope(vm, values, s, context, onPage, onFocusPage, navRequester)
     val shown = SettingsCatalog.on(page).filter { it.visible(values) }
     val firstKey = shown.firstOrNull { it.focusable }?.key
+    val listState = rememberPaneListState()
+    val focused = remember { booleanArrayOf(false) }
+    // A versão nova entra por cima da primeira linha, e a lista ficava parada nessa: volta ao início (mas não com o foco
+    // cá dentro, ex.: em "Verificar atualizações", lá em baixo).
+    if (page == Page.Main) LaunchedEffect(values.newVersion) { if (values.newVersion != null && !focused[0]) listState.scrollToItem(0) }
     LazyColumn(
-        state = rememberPaneListState(),
+        modifier = Modifier.fadeEdges(listState).onFocusChanged { focused[0] = it.hasFocus },
+        state = listState,
         contentPadding = PaddingValues(vertical = 4.dp),
         verticalArrangement = if (spacing != null) Arrangement.spacedBy(spacing) else Arrangement.Top,
     ) {
@@ -63,9 +72,16 @@ internal fun SettingsList(
  */
 internal val LocalPaneTop = compositionLocalOf { 0 }
 
+/** A lista de uma página do painel que não vem do catálogo: volta ao início quando é pedido, e as pontas apagam-se. */
+@Composable
+internal fun PaneList(content: LazyListScope.() -> Unit) {
+    val state = rememberPaneListState()
+    LazyColumn(modifier = Modifier.fadeEdges(state), state = state, contentPadding = PaddingValues(vertical = 4.dp), content = content)
+}
+
 /** O estado de uma lista do painel: volta ao início quando [LocalPaneTop] sobe (fora do painel nunca sobe). */
 @Composable
-internal fun rememberPaneListState(): LazyListState {
+private fun rememberPaneListState(): LazyListState {
     val state = rememberLazyListState()
     val top = LocalPaneTop.current
     LaunchedEffect(top) { if (top > 0) state.scrollToItem(0) }

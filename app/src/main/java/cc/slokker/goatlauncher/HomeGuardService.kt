@@ -36,6 +36,9 @@ class HomeGuardService : AccessibilityService() {
     private var settingsJob: Job? = null
     private var screenTimeJob: Job? = null
 
+    /** O que o botão do temporizador mostra por cima das apps (criada ao primeiro toque). */
+    private var sleepMessage: SleepTimerMessage? = null
+
     override fun onServiceConnected() {
         instance = this
         val container = (application as LauncherApp).container
@@ -46,6 +49,7 @@ class HomeGuardService : AccessibilityService() {
     override fun onDestroy() {
         settingsJob?.cancel()
         screenTimeJob?.cancel()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) sleepMessage?.close()
         if (instance === this) instance = null
         super.onDestroy()
     }
@@ -130,7 +134,7 @@ class HomeGuardService : AccessibilityService() {
     }
 
     /** O que um botão do comando faz quando não abre uma app. */
-    private fun run(action: ButtonAction) {
+    fun run(action: ButtonAction) {
         Log.i(TAG, "Botão: ${action.id}")
         when (action) {
             ButtonAction.HOME -> openLauncher()
@@ -139,8 +143,12 @@ class HomeGuardService : AccessibilityService() {
             ButtonAction.SEARCH -> SystemIntents.start(this, SystemIntents.search(this))
             ButtonAction.ANDROID_SETTINGS -> SystemIntents.start(this, SystemIntents.androidSettings())
             ButtonAction.LAUNCHER_SETTINGS -> AutoStart.start(this, AutoStart.settingsIntent(this))
-            // Só no Android 9 ou mais novo (nos outros a ação não aparece nas Definições).
-            ButtonAction.SLEEP -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN)
+            // Só no Android 9 ou mais novo (nos outros estas ações não aparecem nas Definições).
+            ButtonAction.SLEEP -> sleep()
+            ButtonAction.SLEEP_TIMER -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                val message = sleepMessage ?: SleepTimerMessage(this).also { sleepMessage = it }
+                message.show((application as LauncherApp).container.sleepTimer.press(again = message.showing))
+            }
         }
     }
 

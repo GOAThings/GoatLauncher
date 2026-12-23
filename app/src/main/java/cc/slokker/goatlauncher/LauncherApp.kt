@@ -1,6 +1,10 @@
 package cc.slokker.goatlauncher
 
 import android.app.Application
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import cc.slokker.goatlauncher.data.BugReport
 import coil3.ImageLoader
 import coil3.PlatformContext
@@ -24,6 +28,10 @@ class LauncherApp : Application(), SingletonImageLoader.Factory {
         container.settings.startSync()
         container.start()
         AutoStart.watchWake(this)
+        // Desligada a TV (no comando, ou por outro aparelho ligado a ela), o temporizador acabou.
+        registerReceiver(object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) = container.sleepTimer.tvOff()
+        }, IntentFilter(Intent.ACTION_SCREEN_OFF))
     }
 
     /** O carregador de imagens de sempre, só com o cliente HTTP da app (ver [AppContainer.imageHttp]). */

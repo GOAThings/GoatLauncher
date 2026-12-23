@@ -79,6 +79,77 @@ class UpdatesControllerTest {
     }
 
     @Test
+    fun theNewVersionStaysKnownUntilTheAppIsUpToDate() = runBlocking {
+        updater.latest = { release }
+        updates.start()
+        assertEquals(null, updates.newVersion.value)
+        updates.check(manual = true)
+        assertEquals(release, updates.newVersion.value)
+        // A instalar, cancelada ou falhada: o símbolo na roda fica.
+        updates.install()
+        assertEquals(UpdateState.Installing(release), updates.state.value)
+        assertEquals(release, updates.newVersion.value)
+        updater.failures.emit("INSTALL_FAILED_X")
+        assertEquals(UpdateState.Failed("INSTALL_FAILED_X"), updates.state.value)
+        assertEquals(release, updates.newVersion.value)
+        // OK depois da falha tenta outra vez a mesma versão, sem voltar a procurar.
+        val calls = updater.latestCalls
+        updates.install()
+        assertEquals(calls, updater.latestCalls)
+        assertEquals(2, updater.installed.size)
+        // Afinal já não há nenhuma mais recente (ex.: foi retirada).
+        updater.cancels.emit(Unit)
+        updater.latest = { null }
+        updates.check(manual = false)
+        assertEquals(null, updates.newVersion.value)
+    }
+
+    @Test
+    fun backOnTheHomeScreenItChecksOnlyWhenItIsTime() = runBlocking {
+        updater.latest = { null }
+        // Antes da primeira procura (a do start), voltar ao ecrã inicial não procura.
+        updates.checkIfDue()
+        assertEquals(0, updater.latestCalls)
+        updates.check(manual = false)
+        test.settle()
+        now += 11 * 60 * 60_000L
+        updates.checkIfDue()
+        assertEquals(1, updater.latestCalls)
+        now += 61 * 60_000L
+        updates.checkIfDue()
+        test.settle()
+        assertEquals(2, updater.latestCalls)
+        // Sem rede: volta a tentar passados 10 minutos, sem esperar 12 horas.
+        now += 13 * 60 * 60_000L
+        updater.latest = { throw IOException("sem rede") }
+        updates.checkIfDue()
+        test.settle()
+        assertEquals(3, updater.latestCalls)
+        now += 5 * 60_000L
+        updates.checkIfDue()
+        assertEquals(3, updater.latestCalls)
+        now += 6 * 60_000L
+        updater.latest = { release }
+        updates.checkIfDue()
+        test.settle()
+        assertEquals(4, updater.latestCalls)
+        assertEquals(release, updates.newVersion.value)
+    }
+
+    @Test
+    fun onlyADebugBuildShowsAMadeUpVersion() {
+        updates.debugShow(release)
+        assertEquals(null, updates.newVersion.value)
+        updater.enabled = false
+        updates.debugShow(release)
+        assertEquals(release, updates.newVersion.value)
+        assertEquals(UpdateState.Available(release), updates.state.value)
+        updates.debugShow(null)
+        assertEquals(null, updates.newVersion.value)
+        assertEquals(UpdateState.Idle, updates.state.value)
+    }
+
+    @Test
     fun aDebugBuildDoesNotCheck() = runBlocking {
         updater.enabled = false
         updates.check(manual = true)

@@ -120,7 +120,7 @@ fun ImageBrowser(
         val list = entries ?: return@Column
         // Cada pasta começa no topo (senão a lista ficava no sítio da pasta anterior e o foco não tinha onde cair).
         val listState = remember(dir) { LazyListState() }
-        LazyColumn(state = listState, contentPadding = PaddingValues(vertical = 4.dp)) {
+        LazyColumn(modifier = Modifier.fadeEdges(listState), state = listState, contentPadding = PaddingValues(vertical = 4.dp)) {
             if (dir != null) {
                 item(key = "..") {
                     GlassRow(
@@ -193,12 +193,13 @@ fun TvTextField(
     placeholder: String,
     modifier: Modifier = Modifier,
     onDone: (() -> Unit)? = null,
-    // ← no início do texto fica no campo (numa subpágina onde ← faz de Voltar, não se sai dela a escrever).
+    // ← (em árabe, →) no início do texto fica no campo: numa subpágina onde faz de Voltar, não se sai dela a escrever.
     keepLeft: Boolean = false,
     // Um endereço web: teclado com / e .com, sem correção automática.
     url: Boolean = false,
 ) {
     val focusManager = LocalFocusManager.current
+    val arrows = readingArrows()
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
@@ -215,7 +216,7 @@ fun TvTextField(
             .onPreviewKeyEvent { e ->
                 if (e.key == Key.DirectionDown && e.type == KeyEventType.KeyDown) focusManager.moveFocus(FocusDirection.Down) else false
             }
-            .onKeyEvent { e -> keepLeft && e.key == Key.DirectionLeft }
+            .onKeyEvent { e -> keepLeft && e.key == arrows.backKey }
             .glass(GoatShapes.Control, tint = Color(0x33FFFFFF)),
         decorationBox = { inner ->
             Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
