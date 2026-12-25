@@ -11,6 +11,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,6 +28,8 @@ import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Icon
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Text
 import cc.slokker.goatlauncher.HomeGuardService
 import cc.slokker.goatlauncher.data.AccountSettings
 import cc.slokker.goatlauncher.data.ApodFeed
@@ -45,6 +48,7 @@ import cc.slokker.goatlauncher.ui.common.Toggle
 import cc.slokker.goatlauncher.ui.home.FocusEffectKind
 import cc.slokker.goatlauncher.ui.home.HomeStyle
 import cc.slokker.goatlauncher.ui.state.UpdateState
+import cc.slokker.goatlauncher.ui.theme.GoatColors
 import cc.slokker.goatlauncher.ui.theme.GoatShapes
 
 /*
@@ -292,7 +296,8 @@ internal object SettingsCatalog {
         section(main, "home_screen", Strings::homeScreen),
         group(
             main, "group_home",
-            nav("top_bar", main, Strings::topBar, Page.TopBar, icon = { GoatIcons.Sun }, subtitle = { "${s.clockStyle}: ${clockStyleName(account.clockStyle, s)}" }),
+            nav("top_bar", main, Strings::topBar, Page.TopBar, icon = { GoatIcons.Sun },
+                subtitle = { if (isFull(values)) null else "${s.clockStyle}: ${clockStyleName(account.clockStyle, s)}" }),
             nav("wallpaper", main, Strings::wallpaper, Page.Wallpaper, icon = { GoatIcons.Image },
                 subtitle = { wallpaperName(account.wallpaper, s) }),
             nav("apps", main, Strings::apps, Page.Apps, icon = { GoatIcons.Apps }, subtitle = { s.hiddenCount(device.hidden.size) }),
@@ -353,26 +358,46 @@ internal object SettingsCatalog {
     } + listOf(
         choice("theme_custom", appearance, Strings::themeCustom, hint = Strings::themeCustomHint,
             visible = { Themes.current(it.account) == null }, selected = { true }, write = account { a, _ -> a }),
+        // O tema Apple TV é o dos filmes da semana, que precisam da chave do utilizador: diz-se logo onde se põe.
+        nav("films_key", appearance, Strings::moviesThisWeek, Page.TmdbKey, subtitle = { s.tmdbNeedsKey },
+            visible = { isFull(it) && it.account.tmdbKey == null }),
+        // Só com uma app nesta TV que saiba abrir um filme.
+        custom("movie_app", appearance, visible = ::hasFilms) { modifier ->
+            val apps by vm.movieApps.collectAsStateWithLifecycle()
+            val chosen by vm.movieApp.collectAsStateWithLifecycle()
+            if (apps.isNotEmpty()) {
+                GlassRow(
+                    title = s.playMoviesIn,
+                    subtitle = chosen?.label ?: s.movieAppAsk,
+                    onClick = { onPage(Page.MovieApp) },
+                    trailing = { Chevron() },
+                    modifier = modifier,
+                )
+            }
+        },
         section(appearance, "layout", Strings::layout),
         choice("layout_android", appearance, { HomeStyle.ANDROID_TV_NAME }, hint = Strings::layoutAndroidHint,
             selected = { it.account.layout == AccountSettings.LAYOUT_ANDROID },
-            write = account { a, _ -> a.copy(layout = AccountSettings.LAYOUT_ANDROID) }),
+            write = account { a, _ -> a.copy(layout = AccountSettings.LAYOUT_ANDROID, fullAppleTv = false) }),
         choice("layout_apple", appearance, { HomeStyle.APPLE_TV_NAME }, hint = Strings::layoutAppleHint,
-            selected = { it.account.layout != AccountSettings.LAYOUT_ANDROID },
-            write = account { a, _ -> a.copy(layout = AccountSettings.LAYOUT_APPLE_TV) }),
+            selected = { !isAndroid(it) && !isFull(it) },
+            write = account { a, _ -> a.copy(layout = AccountSettings.LAYOUT_APPLE_TV, fullAppleTv = false) }),
+        choice("layout_apple_full", appearance, Strings::layoutAppleFull, hint = Strings::layoutAppleFullHint,
+            selected = ::isFull, write = account { a, _ -> a.withFullAppleTv() }),
         // O "Continuar a ver" logo a seguir à disposição: na Android escolhe-se o estilo (ou desliga-se); a Apple TV
         // tem sempre os cartões grandes, por isso só se liga ou desliga.
         section(appearance, "continue_style", Strings::continueStyle, visible = ::isAndroid),
     ) + HomeStyle.ANDROID.map { style ->
         choice(style.continueStyle!!, appearance, style::styleLabel, visible = ::isAndroid,
-            selected = { it.account.showContinueWatching && it.account.continueStyle == style.continueStyle },
-            write = account { a, _ -> a.copy(continueStyle = style.continueStyle, showContinueWatching = true) })
+            selected = { it.account.continueShown && it.account.continueStyle == style.continueStyle },
+            write = account { a, _ -> a.withContinueWatching(true, style.continueStyle) })
     } + listOf(
         choice("continue_off", appearance, Strings::idleOff, visible = ::isAndroid,
-            selected = { !it.account.showContinueWatching }, write = account { a, _ -> a.copy(showContinueWatching = false) }),
+            selected = { !it.account.continueShown }, write = account { a, _ -> a.withContinueWatching(false) }),
         toggle("continue_watching", appearance, Strings::continueWatching, hint = Strings::continueWatchingHint,
-            visible = { !isAndroid(it) }, read = { it.account.showContinueWatching },
-            write = account { a, on -> a.copy(showContinueWatching = on) }),
+            visible = { !isAndroid(it) }, read = { it.account.continueShown },
+            write = account { a, on -> a.withContinueWatching(on) }),
+        custom("continue_or_movies", appearance, focusable = false, visible = { it.account.showsMovies }) { _ -> Note(s.moviesOrContinue) },
         section(appearance, "focused_card", Strings::focusedCard),
         // OK passa ao efeito seguinte (pela ordem de FOCUS_EFFECTS, e volta ao primeiro); a pré-visualização ao lado mostra-o.
         cycle("focus_effect", appearance, Strings::focusEffect, options = { FocusEffectKind.entries },
@@ -390,7 +415,7 @@ internal object SettingsCatalog {
         },
         // Os cartões das apps: quantos por linha na grelha (Apps) e os cantos (o efeito de foco segue-os).
         section(appearance, "cards", Strings::cards),
-        cycle("apps_columns", appearance, Strings::appsPerRow, options = { AccountSettings.APPS_COLUMNS_OPTIONS },
+        cycle("apps_columns", appearance, Strings::appsPerRow, visible = { !isFull(it) }, options = { AccountSettings.APPS_COLUMNS_OPTIONS },
             read = { it.account.appsColumns }, label = { n, _ -> n.toString() },
             write = account { a, n -> a.copy(appsColumns = n) }),
         cycle("card_corners", appearance, Strings::cardCorners, options = { AccountSettings.CORNERS },
@@ -399,16 +424,20 @@ internal object SettingsCatalog {
         // Os outros (relógio, saudação, tempo, botões da barra de cima) estão na página Relógio e barra de cima.
         section(appearance, "home_screen", Strings::homeScreen),
         toggle("clock_24h", topBar, Strings::clock24h, read = { it.account.clock24h }, write = account { a, on -> a.copy(clock24h = on) }),
-        cycle("clock_style", topBar, Strings::clockStyle, options = { AccountSettings.CLOCK_STYLES },
+        // O tema Apple TV só tem as horas e a roda: o resto da barra não aparece, e diz-se porquê.
+        custom("top_bar_full", topBar, focusable = false, visible = ::isFull) { _ -> Note(s.topBarFullHint) },
+        cycle("clock_style", topBar, Strings::clockStyle, visible = ::hasTopBar, options = { AccountSettings.CLOCK_STYLES },
             read = { it.account.clockStyle }, label = ::clockStyleName,
             write = account { a, c -> a.copy(clockStyle = c) }),
-        toggle("greeting", topBar, Strings::greeting, read = { it.account.showGreeting }, write = account { a, on -> a.copy(showGreeting = on) }),
-        toggle("weather", topBar, Strings::weather, read = { it.account.showWeather }, write = account { a, on -> a.copy(showWeather = on) }),
+        toggle("greeting", topBar, Strings::greeting, visible = ::hasTopBar, read = { it.account.showGreeting },
+            write = account { a, on -> a.copy(showGreeting = on) }),
+        toggle("weather", topBar, Strings::weather, visible = ::hasTopBar, read = { it.account.showWeather },
+            write = account { a, on -> a.copy(showWeather = on) }),
         toggle("app_name", appearance, Strings::showAppName, read = { it.account.showAppName }, write = account { a, on -> a.copy(showAppName = on) }),
         // Os botões da barra de cima (as Definições ficam sempre).
-        toggle("night_button", topBar, Strings::nightButton, read = { it.account.showNightButton },
+        toggle("night_button", topBar, Strings::nightButton, visible = ::hasTopBar, read = { it.account.showNightButton },
             write = account { a, on -> a.copy(showNightButton = on) }),
-        toggle("network_button", topBar, Strings::networkButton, read = { it.account.showNetworkButton },
+        toggle("network_button", topBar, Strings::networkButton, visible = ::hasTopBar, read = { it.account.showNetworkButton },
             write = account { a, on -> a.copy(showNetworkButton = on) }),
         cycle("text_size", appearance, Strings::textSize, options = { AccountSettings.TEXT_SIZES },
             read = { it.account.textSize }, label = ::textSizeName,
@@ -427,7 +456,7 @@ internal object SettingsCatalog {
             write = account { a, _ -> a.copy(wallpaper = Wallpaper(Wallpaper.TYPE_NASA, ApodFeed.ID)) }),
         // Os fundos dos filmes mais vistos da semana (TMDB), com a chave do próprio utilizador: sem ela, abre a página da chave.
         custom("tmdb_movies", wallpaper) { modifier ->
-            val on = account.wallpaper.type == Wallpaper.TYPE_TMDB
+            val on = account.showsMovies
             val hasKey = account.tmdbKey != null
             GlassRow(
                 title = s.moviesThisWeek,
@@ -437,6 +466,7 @@ internal object SettingsCatalog {
                 modifier = modifier,
             )
         },
+        custom("movies_or_continue", wallpaper, focusable = false, visible = { it.account.tmdbKey != null }) { _ -> Note(s.moviesOrContinue) },
         custom("tmdb_key", wallpaper, visible = { it.account.tmdbKey != null }) { modifier ->
             GlassRow(
                 title = s.tmdbKey,
@@ -455,10 +485,10 @@ internal object SettingsCatalog {
             visible = { it.account.wallpaper.type == Wallpaper.TYPE_WIKIMEDIA || it.account.wallpaper.type == Wallpaper.TYPE_NASA },
             read = { it.account.photoMinWidth }, label = ::resolutionName,
             write = account { a, px -> a.copy(photoMinWidth = px) }),
-        // ---- Vídeo: em ciclo, sem som; descarrega-se ao ser escolhido ----
-        section(wallpaper, "video", Strings::videoSection),
+        // ---- Vídeo: em ciclo, sem som; descarrega-se ao ser escolhido. O tema Apple TV só tem imagens paradas ----
+        section(wallpaper, "video", Strings::videoSection, visible = ::hasVideos),
     ) + VideoWallpapers.ALL.map { video ->
-        choice("video_${video.id}", wallpaper, video.title, hint = { "${video.author} · ${video.license}" },
+        choice("video_${video.id}", wallpaper, video.title, hint = { "${video.author} · ${video.license}" }, visible = ::hasVideos,
             selected = { it.account.wallpaper.isVideo && it.account.wallpaper.value == video.id },
             write = account { a, _ -> a.copy(wallpaper = Wallpaper(Wallpaper.TYPE_VIDEO, video.id)) },
             leading = {
@@ -474,7 +504,7 @@ internal object SettingsCatalog {
                 )
             })
     } + listOf(
-        custom("box_video", wallpaper) { modifier ->
+        custom("box_video", wallpaper, visible = ::hasVideos) { modifier ->
             val current = account.wallpaper
             val isFile = current.isVideo && VideoWallpapers.isFile(current.value)
             GlassRow(
@@ -486,7 +516,7 @@ internal object SettingsCatalog {
                 modifier = modifier,
             )
         },
-        custom("video_link", wallpaper) { modifier ->
+        custom("video_link", wallpaper, visible = ::hasVideos) { modifier ->
             val current = account.wallpaper
             val isLink = current.isVideo && VideoWallpapers.isLink(current.value)
             GlassRow(
@@ -648,6 +678,12 @@ internal object SettingsCatalog {
     fun on(page: Page): List<Setting> = all.filter { it.page == page }
 
     private fun isAndroid(values: SettingsValues) = values.account.layout == AccountSettings.LAYOUT_ANDROID
+
+    /** O tema Apple TV: sem a barra de cima (só as horas) e sem vídeos no fundo. */
+    private fun isFull(values: SettingsValues) = HomeStyle.of(values.account) == HomeStyle.FullAppleTv
+    private fun hasFilms(values: SettingsValues) = isFull(values) && values.account.showsMovies
+    private fun hasTopBar(values: SettingsValues) = !isFull(values)
+    private fun hasVideos(values: SettingsValues) = !isFull(values)
     private fun effectOf(values: SettingsValues) = FocusEffectKind.of(values.account.focusEffect)
     private fun hasLockHours(values: SettingsValues) = values.device.lockFrom != null && values.device.lockTo != null
 }
@@ -698,3 +734,8 @@ private fun SettingsScope.UpdateRow(modifier: Modifier) {
         modifier = modifier,
     )
 }
+
+/** Uma explicação entre as opções: lê-se, e o foco passa-lhe por cima. */
+@Composable
+private fun Note(text: String) =
+    Text(text, Modifier.padding(horizontal = 12.dp, vertical = 8.dp), style = MaterialTheme.typography.bodySmall, color = GoatColors.TextFaint)

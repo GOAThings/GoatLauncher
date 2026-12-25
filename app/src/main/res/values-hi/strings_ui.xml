@@ -81,6 +81,7 @@
     <string name="nasa_hint">आज की खगोलीय तस्वीर</string>
     <string name="movies_this_week">इस हफ़्ते की फ़िल्में</string>
     <string name="movies_this_week_hint">इस हफ़्ते की 10 सबसे लोकप्रिय फ़िल्मों की पृष्ठभूमि। TMDB का उपयोग करता है; TMDB द्वारा समर्थित या प्रमाणित नहीं।</string>
+    <string name="movies_or_continue">“इस हफ़्ते की फ़िल्में” और “देखना जारी रखें” कभी एक साथ नहीं दिखते: एक चालू करने पर दूसरा बंद हो जाता है।</string>
     <string name="tmdb_needs_key">आपकी मुफ़्त TMDB कुंजी चाहिए</string>
     <string name="tmdb_key">TMDB कुंजी</string>
     <string name="tmdb_key_about">themoviedb.org (सेटिंग्स → API) पर मुफ़्त कुंजी लें और यहाँ API कुंजी या रीड एक्सेस टोकन चिपकाएँ। यह आपके खाते में एन्क्रिप्ट होकर सहेजी जाती है और आपके दूसरे टीवी भी इसका उपयोग करते हैं। TMDB का उपयोग करता है; TMDB द्वारा समर्थित या प्रमाणित नहीं।</string>
@@ -123,6 +124,16 @@
     <string name="up_next_title">आगे</string>
     <string name="last_channels">पिछले चैनल</string>
     <string name="layout_apple_hint">पसंदीदा डॉक के नीचे ऐप्स और बड़े कार्ड, tvOS की तरह</string>
+    <string name="layout_apple_full">पूरा Apple TV</string>
+    <string name="layout_apple_full_hint">इस हफ़्ते की फ़िल्में पूरी स्क्रीन पर, छह ऐप्स और सिर्फ़ घड़ी</string>
+    <string name="film_hint">फ़िल्म देखने के लिए ऊपर दबाएँ</string>
+    <string name="trailer">ट्रेलर</string>
+    <string name="play">चलाएँ</string>
+    <string name="play_in">%1$s में चलाएँ</string>
+    <string name="play_movies_in">फ़िल्में यहाँ चलाएँ</string>
+    <string name="movie_app_ask">हर बार पूछें</string>
+    <string name="movie_app_search">%1$s में फ़िल्म खोजें</string>
+    <string name="top_bar_full_hint">पूरे Apple TV में होम स्क्रीन पर सिर्फ़ घड़ी और सेटिंग का बटन दिखता है।</string>
     <string name="general">सामान्य</string>
     <string name="home_screen">होम स्क्रीन</string>
     <string name="focused_card">फ़ोकस वाला कार्ड</string>
@@ -163,7 +174,6 @@
     <string name="parental_off">बंद: ऐप लॉक करने के लिए कोड सेट करें</string>
     <string name="unlock_app">%1$s खोलने के लिए कोड</string>
     <string name="unlock_settings">सेटिंग बदलने के लिए कोड</string>
-    <string name="pin_hint">रिमोट के नंबर बटन, या ↑ ↓ और OK</string>
     <string name="wrong_pin">गलत कोड</string>
     <string name="pin_wait">बहुत ज़्यादा कोशिशें। %1$s बाद फिर कोशिश करें</string>
     <string name="set_pin">कोड सेट करें</string>

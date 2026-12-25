@@ -23,6 +23,7 @@ import cc.slokker.goatlauncher.ui.LauncherViewModel
 import cc.slokker.goatlauncher.ui.LocalStrings
 import cc.slokker.goatlauncher.ui.common.GlassRow
 import cc.slokker.goatlauncher.ui.common.Toggle
+import cc.slokker.goatlauncher.ui.home.HomeStyle
 import cc.slokker.goatlauncher.ui.theme.GoatColors
 
 @Composable
@@ -75,6 +76,7 @@ internal fun themeName(id: String, s: Strings): String = when (id) {
     "calm" -> s.themeCalm
     "cinema" -> s.themeCinema
     "bright" -> s.themeBright
+    "appletv" -> HomeStyle.APPLE_TV_NAME
     else -> s.themeMinimal
 }
 
@@ -82,6 +84,7 @@ internal fun themeHint(id: String, s: Strings): String = when (id) {
     "calm" -> s.themeCalmHint
     "cinema" -> s.themeCinemaHint
     "bright" -> s.themeBrightHint
+    "appletv" -> s.layoutAppleFullHint
     else -> s.themeMinimalHint
 }
 

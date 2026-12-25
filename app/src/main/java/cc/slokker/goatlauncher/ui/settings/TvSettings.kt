@@ -2,6 +2,7 @@ package cc.slokker.goatlauncher.ui.settings
 
 import androidx.compose.runtime.rememberUpdatedState
 import cc.slokker.goatlauncher.data.ButtonMap
+import cc.slokker.goatlauncher.data.LauncherApp
 import cc.slokker.goatlauncher.data.ButtonAction
 import android.os.Build
 import cc.slokker.goatlauncher.ui.common.SectionLabel
@@ -58,15 +59,14 @@ internal fun ProtectedPage(vm: LauncherViewModel, first: FocusRequester) {
     }
 }
 
-/** Escolher uma app (ou [none], que dá null): para abrir ao ligar e para o botão Netflix. */
+/** Escolher uma destas [apps] (ou [none], que dá null): a que abre ao ligar, e a dos filmes. */
 @Composable
-internal fun AppPickerPage(vm: LauncherViewModel, first: FocusRequester, current: String?, none: String, onPick: (String?) -> Unit) {
-    val apps by vm.allApps.collectAsStateWithLifecycle()
+internal fun AppPickerPage(apps: List<LauncherApp>, first: FocusRequester, current: String?, none: String, onPick: (String?) -> Unit) {
     PaneList {
         item {
             ChoiceRow(title = none, selected = current == null, onClick = { onPick(null) }, modifier = Modifier.focusRequester(first))
         }
-        items(apps.orEmpty(), key = { it.packageName }) { app ->
+        items(apps, key = { it.packageName }) { app ->
             ChoiceRow(title = app.label, selected = current == app.packageName, onClick = { onPick(app.packageName) }, leading = { AppThumb(app) })
         }
     }

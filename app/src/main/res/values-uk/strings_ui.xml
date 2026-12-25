@@ -81,6 +81,7 @@
     <string name="nasa_hint">Астрономічне фото дня</string>
     <string name="movies_this_week">Фільми тижня</string>
     <string name="movies_this_week_hint">Кадри з 10 найпопулярніших фільмів цього тижня. Використовує TMDB; не схвалено й не сертифіковано TMDB.</string>
+    <string name="movies_or_continue">«Фільми тижня» і «Продовжити перегляд» ніколи не показуються разом: увімкнення одного вимикає інше.</string>
     <string name="tmdb_needs_key">Потрібен ваш безкоштовний ключ TMDB</string>
     <string name="tmdb_key">Ключ TMDB</string>
     <string name="tmdb_key_about">Отримайте безкоштовний ключ на themoviedb.org (Settings → API) і вставте сюди ключ API або токен для читання. Він зберігається у вашому обліковому записі зашифрованим, і його використовують також інші ваші телевізори. Використовує TMDB; не схвалено й не сертифіковано TMDB.</string>
@@ -123,6 +124,16 @@
     <string name="up_next_title">Далі</string>
     <string name="last_channels">Останні канали</string>
     <string name="layout_apple_hint">Додатки під вибраним і великі картки, як у tvOS</string>
+    <string name="layout_apple_full">Повний Apple TV</string>
+    <string name="layout_apple_full_hint">Фільми тижня на весь екран, шість додатків і лише годинник</string>
+    <string name="film_hint">Натисніть угору, щоб побачити фільм</string>
+    <string name="trailer">Трейлер</string>
+    <string name="play">Дивитися</string>
+    <string name="play_in">Дивитися в %1$s</string>
+    <string name="play_movies_in">Дивитися фільми в</string>
+    <string name="movie_app_ask">Питати щоразу</string>
+    <string name="movie_app_search">Знайдіть фільм у %1$s</string>
+    <string name="top_bar_full_hint">З «Повним Apple TV» на головному екрані видно лише годинник і кнопку налаштувань.</string>
     <string name="general">Загальні</string>
     <string name="home_screen">Головний екран</string>
     <string name="focused_card">Вибрана картка</string>
@@ -163,7 +174,6 @@
     <string name="parental_off">Вимк.: задайте код, щоб блокувати додатки</string>
     <string name="unlock_app">Код, щоб відкрити %1$s</string>
     <string name="unlock_settings">Код, щоб змінити налаштування</string>
-    <string name="pin_hint">Цифрові кнопки пульта або ↑ ↓ та OK</string>
     <string name="wrong_pin">Неправильний код</string>
     <string name="pin_wait">Забагато спроб. Спробуйте ще раз через %1$s</string>
     <string name="set_pin">Задати код</string>

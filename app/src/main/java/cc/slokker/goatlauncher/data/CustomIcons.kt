@@ -82,6 +82,12 @@ class CustomIcons(private val context: Context) {
         }
     }
 
+    /** Fechado o escolher de ícones: os da grelha do pack (até 48 MB) saem da memória, e ficam só os que estão em uso ([used]). */
+    fun keepOnly(used: Collection<String>) {
+        val keep = used.mapTo(HashSet(), ::cacheKey)
+        cache.snapshot().keys.filter { it !in keep }.forEach(cache::remove)
+    }
+
     /** O desenho de [spec] se já estiver em memória (para o banner aparecer logo com ele, sem esperar). */
     fun cached(spec: String): ImageBitmap? = cache.get(cacheKey(spec))
 

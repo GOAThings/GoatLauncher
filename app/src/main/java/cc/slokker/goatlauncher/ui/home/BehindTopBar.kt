@@ -95,25 +95,33 @@ private val FadeSides = 48.dp
 
 /**
  * A página da disposição Apple TV: [scroll] desce da doca para as outras apps, e aqui diz-se até onde, conforme onde
- * está o foco (ver [PageSizes.scrollFor]).
+ * está o foco (ver [PageSizes.scrollFor]). No tema Apple TV ([full]) não há barra: a página vai até ao cimo do ecrã, e a
+ * doca (e depois as filas) pára a [FullTv.Top] dele.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Stable
-internal class HomePage(val scroll: ScrollState) : BringIntoViewSpec {
-    /** As medidas de agora. Não são estado: só se leem quando o foco anda. */
+internal class HomePage(val scroll: ScrollState, private val full: Boolean = false) : BringIntoViewSpec {
+    /** As medidas de agora. Não são estado: só se leem quando o foco anda, e ao desenhar. */
     private var sizes = PageSizes()
 
     /** O primeiro ecrã passou a ter [screen] de altura. */
     fun fit(screen: Dp, density: Density) = with(density) {
         sizes = sizes.copy(
             screen = screen.toPx(),
-            dockPadding = HomeMetrics.DockPaddingV.toPx(),
-            beforeRows = HomeMetrics.BelowDock.toPx(),
-            rowGap = HomeMetrics.RowGap.toPx(),
+            // Sem barra, o que pára em cima é a doca inteira, e não os favoritos dela.
+            dockPadding = if (full) 0f else HomeMetrics.DockPadding.toPx(),
+            beforeRows = (if (full) FullTv.BelowDock else HomeMetrics.BelowDock).toPx(),
+            rowGap = (if (full) FullTv.RowGap else HomeMetrics.RowGap).toPx(),
             intoMargin = IntoMargin.toPx(),
-            underBar = UnderBar.toPx(),
-            behindBar = BehindBar.toPx(),
+            underBar = (if (full) FullTv.Top else UnderBar).toPx(),
+            behindBar = if (full) 0f else BehindBar.toPx(),
         )
+    }
+
+    /** Quanto já se desceu até à primeira paragem, a doca no cimo do ecrã: de 0 a 1 (lê-se só ao desenhar). */
+    fun lowered(): Float {
+        val stop = sizes.firstStop
+        return if (stop > 0f) (scroll.value / stop).coerceIn(0f, 1f) else 0f
     }
 
     fun dockHeight(px: Int) {
@@ -151,6 +159,9 @@ internal data class PageSizes(
     val underBar: Float = 0f,
     val behindBar: Float = 0f,
 ) {
+    /** Quanto a página desce até a doca ficar em cima. */
+    val firstStop: Float get() = screen - dock + dockPadding - underBar
+
     /**
      * Quanto a página desce com o foco num elemento que começa em [y] (a contar do princípio dela): nada nos cartões e
      * na doca; numa das outras apps, até à paragem dela (ver [lastStop]): a fila de cima (para a primeira, a doca) logo

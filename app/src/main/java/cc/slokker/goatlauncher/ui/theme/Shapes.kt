@@ -4,8 +4,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
 
 /**
- * Cantos da interface: arredondados, mas discretos, e os mesmos da GoatTV (ItvShapes). As Definições e todos os menus e
- * janelas usam estes: 12 nos painéis, 8 nas linhas. Mudar aqui muda a app toda.
+ * Cantos das Definições: arredondados, mas discretos: 12 nos painéis, 8 nas linhas. O ecrã inicial tem os que se escolheram
+ * (ver HomeShapes), e os menus e as janelas os deles, redondos (ver Popup).
  */
 object GoatShapes {
     /** Painéis laterais, guia, definições, cartões grandes (erro, ativação, HUD). */

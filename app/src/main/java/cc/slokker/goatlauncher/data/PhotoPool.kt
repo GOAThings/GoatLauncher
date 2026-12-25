@@ -74,6 +74,9 @@ interface PhotoPicker {
 
     /** Milissegundos até a foto atual de [id] dever mudar. */
     fun msUntilRotation(id: String, rotateMs: Long): Long
+
+    /** A pessoa escolheu a foto [url] de [id]: passa a ser a de agora, acabada de mudar. */
+    fun keep(id: String, url: String) = Unit
 }
 
 /**
@@ -119,6 +122,14 @@ class PhotoPool(private val context: Context, prefsName: String, private val fee
     override fun msUntilRotation(id: String, rotateMs: Long): Long {
         val shownAt = prefs.getLong(key(id.lowercase(), KEY_SHOWN_AT), 0)
         return (shownAt + rotateMs - System.currentTimeMillis()).coerceIn(MIN_WAIT_MS, rotateMs)
+    }
+
+    override fun keep(id: String, url: String) {
+        val sub = id.lowercase()
+        prefs.edit {
+            putString(key(sub, KEY_SHOWN_URL), url)
+            putLong(key(sub, KEY_SHOWN_AT), System.currentTimeMillis())
+        }
     }
 
     /** Guarda [list] como a lista atual de [id], acabada de ler (ex.: ao experimentar uma chave nova). */

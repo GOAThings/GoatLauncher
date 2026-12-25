@@ -37,6 +37,7 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -197,6 +198,7 @@ fun TvTextField(
     keepLeft: Boolean = false,
     // Um endereço web: teclado com / e .com, sem correção automática.
     url: Boolean = false,
+    shape: Shape = GoatShapes.Control,
 ) {
     val focusManager = LocalFocusManager.current
     val arrows = readingArrows()
@@ -217,7 +219,7 @@ fun TvTextField(
                 if (e.key == Key.DirectionDown && e.type == KeyEventType.KeyDown) focusManager.moveFocus(FocusDirection.Down) else false
             }
             .onKeyEvent { e -> keepLeft && e.key == arrows.backKey }
-            .glass(GoatShapes.Control, tint = Color(0x33FFFFFF)),
+            .glass(shape, tint = Color(0x33FFFFFF)),
         decorationBox = { inner ->
             Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
                 if (value.isEmpty()) Text(placeholder, color = GoatColors.TextFaint, style = MaterialTheme.typography.bodyLarge)

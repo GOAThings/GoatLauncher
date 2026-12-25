@@ -10,12 +10,15 @@ import cc.slokker.goatlauncher.data.AerialCache
 import cc.slokker.goatlauncher.data.VideoCache
 import cc.slokker.goatlauncher.data.CustomIcons
 import cc.slokker.goatlauncher.data.DataStoreSettingsDisk
+import cc.slokker.goatlauncher.data.FilmSource
 import cc.slokker.goatlauncher.data.LiveSync
 import cc.slokker.goatlauncher.data.LiveWait
+import cc.slokker.goatlauncher.data.MovieApp
 import cc.slokker.goatlauncher.data.ParentalGate
 import cc.slokker.goatlauncher.data.ScreenTime
 import cc.slokker.goatlauncher.data.PhoneApps
 import cc.slokker.goatlauncher.data.PinAttemptStore
+import cc.slokker.goatlauncher.data.RealFinMemory
 import cc.slokker.goatlauncher.data.RemovedTitles
 import cc.slokker.goatlauncher.data.OnlineWallpapers
 import cc.slokker.goatlauncher.data.SessionStore
@@ -161,6 +164,15 @@ class AppContainer(context: Context) {
     }
 
     val wallpapers = OnlineWallpapers(context, plainHttp, ClientInfo.current.publicUserAgent, tmdbKey = { settings.account.value.tmdbKey?.value })
+
+    val realFin = RealFinMemory(context.applicationContext)
+
+    /** O que se lê dos filmes da semana, para o tema Apple TV. */
+    val films = FilmSource(
+        context.applicationContext, plainHttp, ClientInfo.current.publicUserAgent,
+        key = { settings.account.value.tmdbKey?.value },
+        services = { MovieApp.SERVICES.filter { catalog.launchIntent(it.pkg) != null } },
+    )
 
     /**
      * A rotação do fundo do ecrã inicial, enquanto ele existe. O protetor de ecrã usa esta: com outra, cada um trocava

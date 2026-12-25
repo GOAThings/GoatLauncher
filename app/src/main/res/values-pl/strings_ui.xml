@@ -81,6 +81,7 @@
     <string name="nasa_hint">Astronomiczne zdjęcie dnia</string>
     <string name="movies_this_week">Filmy tygodnia</string>
     <string name="movies_this_week_hint">Kadry z 10 najpopularniejszych filmów tego tygodnia. Korzysta z TMDB; bez rekomendacji ani certyfikatu TMDB.</string>
+    <string name="movies_or_continue">„Filmy tygodnia” i „Oglądaj dalej” nigdy nie są widoczne razem: włączenie jednego wyłącza drugie.</string>
     <string name="tmdb_needs_key">Wymaga Twojego bezpłatnego klucza TMDB</string>
     <string name="tmdb_key">Klucz TMDB</string>
     <string name="tmdb_key_about">Pobierz bezpłatny klucz na themoviedb.org (Settings → API) i wklej tutaj klucz API lub token dostępu do odczytu. Zostanie zapisany na Twoim koncie w postaci zaszyfrowanej i użyją go też Twoje inne telewizory. Korzysta z TMDB; bez rekomendacji ani certyfikatu TMDB.</string>
@@ -123,6 +124,16 @@
     <string name="up_next_title">Następne</string>
     <string name="last_channels">Ostatnie kanały</string>
     <string name="layout_apple_hint">Aplikacje pod ulubionymi i duże karty, jak w tvOS</string>
+    <string name="layout_apple_full">Pełne Apple TV</string>
+    <string name="layout_apple_full_hint">Filmy tygodnia na pełnym ekranie, sześć aplikacji i tylko zegar</string>
+    <string name="film_hint">Naciśnij w górę, aby zobaczyć film</string>
+    <string name="trailer">Zwiastun</string>
+    <string name="play">Odtwórz</string>
+    <string name="play_in">Odtwórz w %1$s</string>
+    <string name="play_movies_in">Odtwarzaj filmy w</string>
+    <string name="movie_app_ask">Pytaj za każdym razem</string>
+    <string name="movie_app_search">Wyszukaj film w %1$s</string>
+    <string name="top_bar_full_hint">Z Pełnym Apple TV ekran główny pokazuje tylko zegar i przycisk ustawień.</string>
     <string name="general">Ogólne</string>
     <string name="home_screen">Ekran główny</string>
     <string name="focused_card">Wybrana karta</string>
@@ -163,7 +174,6 @@
     <string name="parental_off">Wył.: ustaw kod, aby blokować aplikacje</string>
     <string name="unlock_app">Kod, aby otworzyć %1$s</string>
     <string name="unlock_settings">Kod, aby zmienić ustawienia</string>
-    <string name="pin_hint">Przyciski numeryczne pilota albo ↑ ↓ i OK</string>
     <string name="wrong_pin">Błędny kod</string>
     <string name="pin_wait">Zbyt wiele prób. Spróbuj ponownie za %1$s</string>
     <string name="set_pin">Ustaw kod</string>

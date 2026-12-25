@@ -17,8 +17,10 @@ import cc.slokker.goatlauncher.data.ButtonAction
 import cc.slokker.goatlauncher.data.ButtonMap
 import cc.slokker.goatlauncher.data.ClientInfo
 import cc.slokker.goatlauncher.data.DeviceSettings
+import cc.slokker.goatlauncher.data.Film
 import cc.slokker.goatlauncher.data.ImageImport
 import cc.slokker.goatlauncher.data.LauncherApp as App
+import cc.slokker.goatlauncher.data.MovieApp
 import cc.slokker.goatlauncher.data.NetworkKind
 import cc.slokker.goatlauncher.data.OnlinePhoto
 import cc.slokker.goatlauncher.data.OnlineWallpapers
@@ -40,6 +42,7 @@ import cc.slokker.goatlauncher.data.api.BackendUser
 import cc.slokker.goatlauncher.data.networkKind
 import cc.slokker.goatlauncher.data.withAction
 import cc.slokker.goatlauncher.ui.home.HomeMetrics
+import cc.slokker.goatlauncher.ui.home.HomeStyle
 import cc.slokker.goatlauncher.ui.state.CoilCardPrefetch
 import cc.slokker.goatlauncher.ui.state.CoilWallpaperImages
 import cc.slokker.goatlauncher.ui.state.ContinueWatching
@@ -61,6 +64,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -310,6 +314,46 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     /** A imagem que roda agora no fundo: a foto online, a da pasta ou a do vídeo (null nos outros fundos). */
     val wallpaperImage: StateFlow<Any?> = combine(onlinePhoto, folderImage, videoPoster) { photo, folder, poster -> photo?.url ?: folder ?: poster }
         .stateIn(viewModelScope, SharingStarted.Eagerly, onlinePhoto.value?.url ?: folderImage.value)
+
+    /** O que se lê dos filmes da semana (só com o tema Apple TV e eles no fundo; senão nenhum: ver [start]). */
+    val films: StateFlow<List<Film>> = c.films.films
+
+    /** [film] passa a ser o fundo (‹ › na página do filme). */
+    fun showFilm(film: Film) = wallpaper.show(OnlinePhoto(film.backdrop, listOfNotNull(film.title, film.year?.let { "($it)" }).joinToString(" "), TmdbFeed.CREDIT))
+
+    /** O trailer de [film], na app do YouTube desta TV. */
+    fun openTrailer(activity: Context, film: Film) {
+        val intent = film.trailer?.let { id -> SystemIntents.link(context, "https://www.youtube.com/watch?v=$id") { c.catalog.launchIntent(it) != null } }
+        val open = { if (!SystemIntents.start(activity, intent)) toast(strings.cantOpen) }
+        val pkg = intent?.`package`
+        if (pkg == null) open() else unlocked(pkg, open)
+    }
+
+    /** As apps desta TV em que um filme se abre (ver MovieApp), com o nome que a pessoa lhes deu. */
+    val movieApps: StateFlow<List<App>> = combine(installed, settings.device) { all, d ->
+        MovieApp.entries.mapNotNull { movie -> all?.firstOrNull { it.packageName == movie.pkg } }
+            .map { app -> d.names[app.packageName]?.let(app::withLabel) ?: app }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** A que se escolheu nas Definições para ver os filmes, ou a única que há; null: pergunta-se de cada vez. */
+    val movieApp: StateFlow<App?> = combine(movieApps, settings.device) { apps, d ->
+        apps.firstOrNull { it.packageName == d.movieApp } ?: apps.singleOrNull()
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    fun setMovieApp(pkg: String?) = settings.updateDevice { it.copy(movieApp = pkg) }
+
+    /** Abre [film] na app [pkg]; se não se souber onde ele lá está, abre só a app e diz que se procure. */
+    fun playFilm(activity: Context, film: Film, pkg: String) = unlocked(pkg) {
+        continueWatching.opened(pkg)
+        val launch = c.catalog.launchIntent(pkg)
+        val link = MovieApp.of(pkg)?.link(film, c.realFin.server)
+        if (link != null && SystemIntents.start(activity, SystemIntents.movie(context, launch, link))) return@unlocked
+        if (SystemIntents.start(activity, launch)) {
+            toast(strings.movieAppSearch(movieApps.value.firstOrNull { it.packageName == pkg }?.label ?: pkg))
+        } else {
+            toast(strings.cantOpen)
+        }
+    }
 
     /** Os vídeos do modo ambiente "Vistas aéreas" (ver AerialBackdrop). */
     val aerial get() = c.aerial
@@ -703,16 +747,19 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
      * Move [pkg] [delta] lugares na grelha das apps ([AppGrid]: os favoritos e depois todas as outras, também as
      * escondidas). Grava a ordem de todas as apps; só envia para a conta em [finishMove].
      */
-    fun moveApp(pkg: String, delta: Int) = changeGrid { order, hidden -> AppGrid.move(order, hidden, pkg, delta) }
+    fun moveApp(pkg: String, delta: Int) = changeGrid { order, hidden -> AppGrid.move(order, hidden, pkg, delta, favorites) }
 
     /** Tira [pkg] dos favoritos (a primeira app de baixo sobe para o lugar) e envia logo. */
     fun unfavorite(pkg: String) {
-        changeGrid { order, hidden -> AppGrid.unfavorite(order, hidden, pkg) }
+        changeGrid { order, hidden -> AppGrid.unfavorite(order, hidden, pkg, favorites) }
         finishMove()
     }
 
     /** Põe [pkg] no último lugar dos favoritos; o ecrã fica a mover a app e envia no fim ([finishMove]). */
-    fun favorite(pkg: String) = changeGrid { order, hidden -> AppGrid.favorite(order, hidden, pkg) }
+    fun favorite(pkg: String) = changeGrid { order, hidden -> AppGrid.favorite(order, hidden, pkg, favorites) }
+
+    /** Quantas apps tem a fila dos favoritos agora. */
+    private val favorites get() = HomeStyle.of(account.value).favorites
 
     private fun changeGrid(change: (order: List<String>, hidden: Set<String>) -> Pair<List<String>, Set<String>>?) {
         val all = installed.value ?: return
@@ -743,6 +790,15 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         localWeather.start()
         wallpaper.start()
         c.homeWallpaper = wallpaper
+        // Um cartão do RealFin diz em que servidor ele está: é preciso para lhe abrir outro filme (ver MovieApp).
+        viewModelScope.launch { watchNext.collect { cards -> c.realFin.see(cards[MovieApp.REALFIN.pkg].orEmpty().map { it.intentUri }) } }
+        // Os filmes da semana: a lista guardada logo ao abrir, e a de agora quando já é velha ou o do fundo não está nela.
+        viewModelScope.launch {
+            settings.awaitReady()
+            combine(account, onlinePhoto) { a, photo ->
+                if (HomeStyle.of(a) == HomeStyle.FullAppleTv && a.wallpaper.type == Wallpaper.TYPE_TMDB) a.tmdbKey to photo?.url else null
+            }.distinctUntilChanged().collectLatest { if (it != null) c.films.refresh(shown = it.second) }
+        }
         viewModelScope.launch { AutoStart.afterBoot(context) { resumed && _screen.value == Screen.Home } }
         viewModelScope.launch {
             // A língua guardada na conta (ou só nesta TV): aplica-se quando as definições já foram lidas, para

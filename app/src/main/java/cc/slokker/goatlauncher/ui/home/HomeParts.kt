@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -60,7 +59,6 @@ import cc.slokker.goatlauncher.ui.Strings
 import cc.slokker.goatlauncher.ui.common.GoatIcons
 import cc.slokker.goatlauncher.ui.common.OkPress
 import cc.slokker.goatlauncher.ui.theme.GoatColors
-import cc.slokker.goatlauncher.ui.theme.GoatShapes
 import coil3.compose.AsyncImagePainter
 import coil3.compose.rememberAsyncImagePainter
 import coil3.request.ImageRequest
@@ -70,8 +68,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import java.util.Calendar
 import kotlin.math.abs
 import cc.slokker.goatlauncher.ui.theme.tabular
-
-private val CardShape = GoatShapes.Control
 
 // ---- Relógio ----
 
@@ -193,6 +189,7 @@ internal fun timePattern(s: Strings, clock24h: Boolean, amPm: Boolean = true): S
 fun WatchNextCard(item: WatchNextItem, onClick: () -> Unit, onHold: (Rect?) -> Unit, modifier: Modifier = Modifier) {
     val s = LocalStrings.current
     val width = CardHeight * item.aspectRatio.coerceIn(0.6f, 2f)
+    val shape = LocalHomeShapes.current.card
     var focused by remember { mutableStateOf(false) }
     val press = remember { OkPress() }
     Column(modifier.width(width)) {
@@ -205,7 +202,7 @@ fun WatchNextCard(item: WatchNextItem, onClick: () -> Unit, onHold: (Rect?) -> U
                 .height(CardHeight)
                 .onFocusChanged { focused = it.isFocused }
                 .okPress(press, onClick, onHold),
-            shape = ClickableSurfaceDefaults.shape(CardShape),
+            shape = ClickableSurfaceDefaults.shape(shape),
             colors = ClickableSurfaceDefaults.colors(
                 containerColor = GoatColors.CardSurface,
                 focusedContainerColor = GoatColors.CardSurface,
@@ -213,7 +210,7 @@ fun WatchNextCard(item: WatchNextItem, onClick: () -> Unit, onHold: (Rect?) -> U
             ),
             scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
             border = ClickableSurfaceDefaults.border(
-                focusedBorder = Border(BorderStroke(3.dp, GoatColors.FocusRing), inset = 0.dp, shape = CardShape),
+                focusedBorder = Border(BorderStroke(3.dp, GoatColors.FocusRing), inset = 0.dp, shape = shape),
             ),
             glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow(elevationColor = Color.Black.copy(alpha = 0.6f), elevation = 12.dp)),
         ) {
@@ -261,6 +258,7 @@ fun WatchNextCard(item: WatchNextItem, onClick: () -> Unit, onHold: (Rect?) -> U
 @Composable
 fun TopShelfCard(item: WatchNextItem, height: Dp, onClick: () -> Unit, onHold: (Rect?) -> Unit, modifier: Modifier = Modifier) {
     val s = LocalStrings.current
+    val shape = LocalHomeShapes.current.topShelf
     var focused by remember { mutableStateOf(false) }
     val press = remember { OkPress() }
     Column(modifier.width(height * 16 / 9)) {
@@ -273,7 +271,7 @@ fun TopShelfCard(item: WatchNextItem, height: Dp, onClick: () -> Unit, onHold: (
                 .height(height)
                 .onFocusChanged { focused = it.isFocused }
                 .okPress(press, onClick, onHold),
-            shape = ClickableSurfaceDefaults.shape(TopShelfShape),
+            shape = ClickableSurfaceDefaults.shape(shape),
             colors = ClickableSurfaceDefaults.colors(
                 containerColor = GoatColors.CardSurface,
                 focusedContainerColor = GoatColors.CardSurface,
@@ -281,7 +279,7 @@ fun TopShelfCard(item: WatchNextItem, height: Dp, onClick: () -> Unit, onHold: (
             ),
             scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
             border = ClickableSurfaceDefaults.border(
-                focusedBorder = Border(BorderStroke(3.dp, GoatColors.FocusRing), inset = 0.dp, shape = TopShelfShape),
+                focusedBorder = Border(BorderStroke(3.dp, GoatColors.FocusRing), inset = 0.dp, shape = shape),
             ),
             glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow(elevationColor = Color.Black.copy(alpha = 0.6f), elevation = 16.dp)),
         ) {
@@ -328,8 +326,6 @@ fun TopShelfCard(item: WatchNextItem, height: Dp, onClick: () -> Unit, onHold: (
         OnAirLine(item, Modifier.padding(start = 4.dp, top = 8.dp).graphicsLayer { alpha = titleAlpha })
     }
 }
-
-private val TopShelfShape = RoundedCornerShape(14.dp)
 
 /** OK abre o conteúdo; manter OK (ou o botão Menu) dá o sítio do cartão a [onHold] (ver [OkPress]). */
 @Composable

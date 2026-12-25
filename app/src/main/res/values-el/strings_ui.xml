@@ -81,6 +81,7 @@
     <string name="nasa_hint">Αστρονομική εικόνα της ημέρας</string>
     <string name="movies_this_week">Ταινίες της εβδομάδας</string>
     <string name="movies_this_week_hint">Εικόνες από τις 10 πιο δημοφιλείς ταινίες της εβδομάδας. Χρησιμοποιεί το TMDB, χωρίς έγκριση ή πιστοποίηση από το TMDB.</string>
+    <string name="movies_or_continue">Οι «Ταινίες της εβδομάδας» και η «Συνέχεια παρακολούθησης» δεν εμφανίζονται ποτέ μαζί: όταν ανοίγει το ένα, κλείνει το άλλο.</string>
     <string name="tmdb_needs_key">Χρειάζεται το δωρεάν κλειδί σας TMDB</string>
     <string name="tmdb_key">Κλειδί TMDB</string>
     <string name="tmdb_key_about">Πάρτε ένα δωρεάν κλειδί από το themoviedb.org (Settings → API) και επικολλήστε εδώ το κλειδί API ή το διακριτικό ανάγνωσης. Αποθηκεύεται κρυπτογραφημένο στον λογαριασμό σας και το χρησιμοποιούν και οι άλλες τηλεοράσεις σας. Χρησιμοποιεί το TMDB, χωρίς έγκριση ή πιστοποίηση από το TMDB.</string>
@@ -123,6 +124,16 @@
     <string name="up_next_title">Επόμενα</string>
     <string name="last_channels">Τελευταία κανάλια</string>
     <string name="layout_apple_hint">Εφαρμογές κάτω από τα αγαπημένα, μεγάλες κάρτες (tvOS)</string>
+    <string name="layout_apple_full">Πλήρες Apple TV</string>
+    <string name="layout_apple_full_hint">Οι ταινίες της εβδομάδας σε πλήρη οθόνη, έξι εφαρμογές και μόνο το ρολόι</string>
+    <string name="film_hint">Πατήστε πάνω για να δείτε την ταινία</string>
+    <string name="trailer">Τρέιλερ</string>
+    <string name="play">Αναπαραγωγή</string>
+    <string name="play_in">Αναπαραγωγή στο %1$s</string>
+    <string name="play_movies_in">Αναπαραγωγή ταινιών στο</string>
+    <string name="movie_app_ask">Ερώτηση κάθε φορά</string>
+    <string name="movie_app_search">Αναζητήστε την ταινία στο %1$s</string>
+    <string name="top_bar_full_hint">Με το «Πλήρες Apple TV», η αρχική οθόνη δείχνει μόνο το ρολόι και το κουμπί των ρυθμίσεων.</string>
     <string name="general">Γενικά</string>
     <string name="home_screen">Αρχική οθόνη</string>
     <string name="focused_card">Επιλεγμένη κάρτα</string>
@@ -163,7 +174,6 @@
     <string name="parental_off">Ανενεργός: ορίστε κωδικό για να κλειδώνετε εφαρμογές</string>
     <string name="unlock_app">Κωδικός για άνοιγμα: %1$s</string>
     <string name="unlock_settings">Κωδικός για αλλαγή ρυθμίσεων</string>
-    <string name="pin_hint">Αριθμητικά πλήκτρα του τηλεχειριστηρίου ή ↑ ↓ και OK</string>
     <string name="wrong_pin">Λάθος κωδικός</string>
     <string name="pin_wait">Πάρα πολλές προσπάθειες. Δοκιμάστε ξανά σε %1$s</string>
     <string name="set_pin">Ορισμός κωδικού</string>

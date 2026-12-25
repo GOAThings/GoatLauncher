@@ -39,6 +39,9 @@ object GoatColors {
 
     val Error = Color(0xFFFF6961)
 
+    /** Certo (os pontos do código). */
+    val Good = Color(0xFF34D17A)
+
     val Accent = Brush.linearGradient(listOf(Sky, Indigo))
 
     /** O símbolo de uma versão nova na roda das Definições: o gradiente da marca, mais fundo para a seta branca se ver. */
@@ -58,10 +61,7 @@ object GoatColors {
     /** O vidro por defeito (ver glass()): os painéis por cima do ecrã inicial, como o "A seguir". */
     val GlassTint = Color(0x99111522)
 
-    /** O vidro quase opaco das janelas pequenas por cima de tudo: menu da app, mudar o nome, o código. */
-    val PanelTint = Color(0xF0111522)
-
-    /** O vidro das folhas grandes por cima do ecrã: escolher o ícone, ligar a conta. */
+    /** O vidro das folhas grandes por cima do ecrã: ligar a conta. */
     val SheetTint = Color(0xE6111522)
 }
 

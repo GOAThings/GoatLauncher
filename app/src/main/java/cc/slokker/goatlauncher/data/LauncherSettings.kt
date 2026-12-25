@@ -149,6 +149,11 @@ data class AccountSettings(
      */
     val layout: String = LAYOUT_ANDROID,
     /**
+     * Só na disposição Apple TV: o ecrã inicial inteiro como o de uma Apple TV (seis apps na doca, só as horas em cima, e os
+     * filmes da semana no ecrã quando são eles o fundo). Aqui o fundo nunca é um vídeo (ver [fromJson]).
+     */
+    val fullAppleTv: Boolean = false,
+    /**
      * Só na disposição Android. "row": fila de cartões (do favorito com foco) por cima dos favoritos;
      * "shelf": destaque em ecrã inteiro (como o top shelf do tvOS); "spotlight": o destaque com os seguintes ao lado;
      * "column": os favoritos numa coluna e o que a app com foco tem à direita; "carousel": cartões grandes ao centro;
@@ -198,8 +203,8 @@ data class AccountSettings(
     val videoHomeOnly: Boolean = true,
     /** Apps por linha na grelha (separador Apps e a grelha da Apple TV): um dos [APPS_COLUMNS_OPTIONS]. */
     val appsColumns: Int = 5,
-    /** Os cantos dos cartões das apps: um dos [CORNERS]. */
-    val cardCorners: String = CORNERS_ROUNDED,
+    /** Os cantos das apps, um dos [CORNERS]; com os redondos (os da Apple TV), os de todo o ecrã inicial (ver HomeShapes). */
+    val cardCorners: String = CORNERS_ROUND,
     /** O tamanho do texto em toda a app: um dos [TEXT_SIZES]. */
     val textSize: String = TEXT_NORMAL,
     /** O relógio da barra de cima: um dos [CLOCK_STYLES] (pequeno à direita, grande à esquerda, com segundos). */
@@ -214,6 +219,23 @@ data class AccountSettings(
     val tmdbKey: SecretText? = null,
     val raw: JsonObject = JsonObject(),
 ) {
+    /** O fundo são os filmes da semana (TMDB). */
+    val showsMovies: Boolean get() = wallpaper.type == Wallpaper.TYPE_TMDB
+
+    /**
+     * O "Continuar a ver" está no ecrã inicial. Nunca com os filmes da semana, em nenhuma disposição: escolhê-los tapa-o, e
+     * volta com qualquer outro fundo (o que a pessoa tinha fica em [showContinueWatching]).
+     */
+    val continueShown: Boolean get() = showContinueWatching && !showsMovies
+
+    /** Liga ou desliga o "Continuar a ver" (com [style], na disposição Android); ligá-lo com os filmes da semana troca-os pelas fotos livres. */
+    fun withContinueWatching(on: Boolean, style: String = continueStyle) =
+        copy(showContinueWatching = on, continueStyle = style, wallpaper = if (on && showsMovies) Wallpaper.FREE else wallpaper)
+
+    /** Com o ecrã inteiro como o de uma Apple TV ([fullAppleTv]): um fundo em vídeo passa às fotos livres. */
+    fun withFullAppleTv() =
+        copy(layout = LAYOUT_APPLE_TV, fullAppleTv = true, wallpaper = if (wallpaper.isVideo) Wallpaper.FREE else wallpaper)
+
     fun toJson(): JsonObject = raw.deepCopy().apply {
         add("wallpaper", JsonObject().apply {
             addProperty("type", wallpaper.type)
@@ -224,6 +246,7 @@ data class AccountSettings(
         addProperty("show_continue_watching", showContinueWatching)
         addProperty("show_app_name", showAppName)
         addProperty("layout", layout)
+        addProperty("appletv_full", fullAppleTv)
         addProperty("continue_style", continueStyle)
         addProperty("show_weather", showWeather)
         addProperty("reddit_min_width", photoMinWidth)
@@ -302,7 +325,12 @@ data class AccountSettings(
         val APPS_COLUMNS_OPTIONS = listOf(4, 5, 6)
 
         const val CORNERS_SQUARE = "square"
-        const val CORNERS_ROUNDED = "rounded"
+        /**
+         * Os pequenos. Gravam-se como "soft": até à 0.16.0 eram os do defeito, como "rounded", e estão assim em todas as
+         * instalações, escolhidos ou não; por isso "rounded" lê-se agora como os redondos (o defeito, e os dos temas). Uma
+         * TV com a versão antiga não conhece "soft" e mostra os do defeito dela, que são estes.
+         */
+        const val CORNERS_ROUNDED = "soft"
         const val CORNERS_ROUND = "round"
         val CORNERS = listOf(CORNERS_SQUARE, CORNERS_ROUNDED, CORNERS_ROUND)
 
@@ -386,8 +414,11 @@ data class AccountSettings(
             val wp = json.obj("wallpaper")
             val type = wp?.str("type")
             val value = wp?.str("value")
+            val full = json.bool("appletv_full") ?: false
             return AccountSettings(
                 wallpaper = when {
+                    // O tema Apple TV só tem imagens paradas (um vídeo pode vir do site, ou de uma TV com uma versão antiga).
+                    full && json.str("layout") == LAYOUT_APPLE_TV && type == Wallpaper.TYPE_VIDEO -> Wallpaper.FREE
                     type == null || type == Wallpaper.LEGACY_TYPE_REDDIT || value.isNullOrBlank() -> Wallpaper.DEFAULT
                     // Os desenhos da app já não existem: quem tinha um fica com as fotos livres (também sem rede).
                     type == Wallpaper.LEGACY_TYPE_BUILTIN -> Wallpaper.FREE
@@ -398,6 +429,7 @@ data class AccountSettings(
                 showContinueWatching = json.bool("show_continue_watching") ?: true,
                 showAppName = json.bool("show_app_name") ?: true,
                 layout = json.str("layout")?.takeIf { it in LAYOUTS } ?: LAYOUT_ANDROID,
+                fullAppleTv = full,
                 // O antigo "downunder" (já não existe) passa a fila de cartões. Os estilos novos foram disposições
                 // durante uns dias (só em versões de teste): uma dessas disposições guardada passa a ser o estilo.
                 continueStyle = (json.str("continue_style")?.takeIf { it in STYLES } ?: STYLE_ROW).let { style ->
@@ -424,7 +456,7 @@ data class AccountSettings(
                 videoPauseBrowse = json.bool("video_pause_browse") ?: true,
                 videoHomeOnly = json.bool("video_home_only") ?: true,
                 appsColumns = json.int("apps_columns")?.takeIf { it in APPS_COLUMNS_OPTIONS } ?: 5,
-                cardCorners = json.str("card_corners")?.takeIf { it in CORNERS } ?: CORNERS_ROUNDED,
+                cardCorners = json.str("card_corners")?.takeIf { it in CORNERS } ?: CORNERS_ROUND,
                 textSize = json.str("text_size")?.takeIf { it in TEXT_SIZES } ?: TEXT_NORMAL,
                 clockStyle = json.str("clock_style")?.takeIf { it in CLOCK_STYLES } ?: CLOCK_SMALL,
                 showNightButton = json.bool("show_night_button") ?: true,
@@ -458,6 +490,8 @@ data class DeviceSettings(
     val autostart: String? = null,
     val autostartWake: Boolean = false,
     val autostartDelay: Int = 5,
+    /** A app onde a página de um filme o abre (o tema Apple TV, ver MovieApp); null = pergunta-se lá. */
+    val movieApp: String? = null,
     /** Botões do comando que abrem uma app ou fazem uma ação (pelo HomeGuardService), no máximo [ButtonMap.MAX]. */
     val buttons: List<ButtonMap> = emptyList(),
     /** Controlo parental (ver ParentalLock): o código guardado com sal e hash; null = desligado. */
@@ -501,6 +535,7 @@ data class DeviceSettings(
         if (autostart != null) addProperty("autostart", autostart) else remove("autostart")
         addProperty("autostart_wake", autostartWake)
         addProperty("autostart_delay", autostartDelay)
+        if (movieApp != null) addProperty("movie_app", movieApp) else remove("movie_app")
         remove("netflix_button")
         add("buttons", JsonArray().apply {
             buttons.forEach { b ->
@@ -555,6 +590,7 @@ data class DeviceSettings(
                 autostart = json.str("autostart")?.takeIf { it.isNotBlank() },
                 autostartWake = json.bool("autostart_wake") ?: false,
                 autostartDelay = json.int("autostart_delay")?.coerceIn(0, AUTOSTART_DELAY_MAX) ?: 5,
+                movieApp = json.str("movie_app")?.takeIf { it.isNotBlank() },
                 buttons = json.buttons(),
                 pin = json.str("pin")?.takeIf { it.contains(':') },
                 locked = json.strings("locked").toSet(),

@@ -3,6 +3,9 @@ package cc.slokker.goatlauncher.ui.settings
 import cc.slokker.goatlauncher.data.AccountSettings
 import cc.slokker.goatlauncher.data.ButtonMap
 import cc.slokker.goatlauncher.data.DeviceSettings
+import cc.slokker.goatlauncher.data.SecretText
+import cc.slokker.goatlauncher.data.Themes
+import cc.slokker.goatlauncher.data.Wallpaper
 import cc.slokker.goatlauncher.ui.state.TestStrings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -130,6 +133,24 @@ class SettingsCatalogTest {
         assertFalse("continue_watching" in shown(Page.Appearance, defaults))
         assertFalse("row" in shown(Page.Appearance, apple))
         assertTrue("continue_watching" in shown(Page.Appearance, apple))
+        // O tema Apple TV: seis apps, só as horas em cima, nenhum vídeo e, com os filmes no ecrã, nenhum "Continuar a ver".
+        val full = defaults.copy(account = Themes.APPLE_TV.apply(AccountSettings()))
+        assertTrue("continue_watching" in shown(Page.Appearance, full))
+        assertTrue("films_key" in shown(Page.Appearance, full))
+        assertFalse("apps_columns" in shown(Page.Appearance, full))
+        assertEquals(listOf("clock_24h", "top_bar_full"), shown(Page.TopBar, full))
+        assertFalse("top_bar_full" in shown(Page.TopBar, apple))
+        assertTrue(shown(Page.Wallpaper, full).none { "video" in it })
+        assertTrue("box_video" in shown(Page.Wallpaper, apple))
+        val films = defaults.copy(account = Themes.APPLE_TV.apply(AccountSettings(tmdbKey = SecretText("k"))))
+        assertFalse("films_key" in shown(Page.Appearance, films))
+        // Os filmes e o "Continuar a ver" excluem-se: diz-se porquê onde se liga cada um.
+        assertTrue("continue_or_movies" in shown(Page.Appearance, films))
+        assertFalse("continue_or_movies" in shown(Page.Appearance, full))
+        assertTrue("movies_or_continue" in shown(Page.Wallpaper, films))
+        val toggle = all().filterIsInstance<Setting.Toggle>().single { it.key == "continue_watching" }
+        assertFalse(toggle.read(films))
+        assertEquals(Wallpaper.FREE, toggle.write.apply(films, true).account.wallpaper)
         // O vidro não tem animações; só sombra e escurecer não têm cor.
         val glass = defaults.copy(account = AccountSettings(focusEffect = AccountSettings.FOCUS_GLASS))
         assertFalse("focus_animation" in shown(Page.Appearance, glass))

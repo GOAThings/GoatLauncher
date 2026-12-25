@@ -111,6 +111,25 @@ class WallpaperRotationTest {
     }
 
     @Test
+    fun aPhotoPickedByHandStaysTheWholeIntervalWhateverItsTone() {
+        rotation.start()
+        assertEquals(day1, rotation.onlinePhoto.value)
+        rotation.show(dark1)
+        assertEquals(dark1, rotation.onlinePhoto.value)
+        assertEquals(listOf(dark1.url), pool.kept)
+        assertEquals(30 * 60_000L, waits.asked.last())
+        // Acabado o intervalo, a rotação continua, com uma do tom certo.
+        waits.release()
+        assertTrue(pool.calls.last().next)
+        assertEquals(true, images.light[rotation.onlinePhoto.value!!.url]!! > 0.35)
+        // Uma que não carregue não muda nada.
+        images.landscape[dark1.url] = null
+        val before = rotation.onlinePhoto.value
+        rotation.show(OnlinePhoto(dark1.url, "outra vez"))
+        assertEquals(before, rotation.onlinePhoto.value)
+    }
+
+    @Test
     fun aPhotoThatDoesNotServeDoesNotBringBackTheOneOnTheScreen() {
         val small = OnlinePhoto("https://img/small.jpg", "Pequena")
         images.widths[small.url] = 1280
@@ -228,6 +247,11 @@ class WallpaperRotationTest {
 
         override suspend fun lastShown(id: String) = last
         override fun msUntilRotation(id: String, rotateMs: Long) = until
+
+        val kept = mutableListOf<String>()
+        override fun keep(id: String, url: String) {
+            kept += url
+        }
     }
 
     private class FakeImages : WallpaperImages {

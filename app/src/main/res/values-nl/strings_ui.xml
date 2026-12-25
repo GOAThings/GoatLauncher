@@ -81,6 +81,7 @@
     <string name="nasa_hint">Astronomiefoto van de dag</string>
     <string name="movies_this_week">Films van deze week</string>
     <string name="movies_this_week_hint">Beelden uit de 10 populairste films van deze week. Gebruikt TMDB; niet goedgekeurd of gecertificeerd door TMDB.</string>
+    <string name="movies_or_continue">Films van deze week en Verder kijken staan nooit samen op het scherm: zet je het ene aan, dan gaat het andere uit.</string>
     <string name="tmdb_needs_key">Heeft je gratis TMDB-sleutel nodig</string>
     <string name="tmdb_key">TMDB-sleutel</string>
     <string name="tmdb_key_about">Haal een gratis sleutel op themoviedb.org (Settings → API) en plak hier de API-sleutel of het leestoken. Die wordt versleuteld in je account bewaard en je andere tv\'s gebruiken hem ook. Gebruikt TMDB; niet goedgekeurd of gecertificeerd door TMDB.</string>
@@ -123,6 +124,16 @@
     <string name="up_next_title">Hierna</string>
     <string name="last_channels">Laatste zenders</string>
     <string name="layout_apple_hint">Apps onder de favorieten en grote kaarten, zoals tvOS</string>
+    <string name="layout_apple_full">Volledige Apple TV</string>
+    <string name="layout_apple_full_hint">De films van deze week schermvullend, zes apps en alleen de klok</string>
+    <string name="film_hint">Druk op omhoog om de film te zien</string>
+    <string name="trailer">Trailer</string>
+    <string name="play">Afspelen</string>
+    <string name="play_in">Afspelen in %1$s</string>
+    <string name="play_movies_in">Films afspelen in</string>
+    <string name="movie_app_ask">Elke keer vragen</string>
+    <string name="movie_app_search">Zoek de film in %1$s</string>
+    <string name="top_bar_full_hint">Met Volledige Apple TV toont het startscherm alleen de klok en de knop voor instellingen.</string>
     <string name="general">Algemeen</string>
     <string name="home_screen">Startscherm</string>
     <string name="focused_card">Geselecteerde kaart</string>
@@ -163,7 +174,6 @@
     <string name="parental_off">Uit: stel een code in om apps te vergrendelen</string>
     <string name="unlock_app">Code om %1$s te openen</string>
     <string name="unlock_settings">Code om instellingen te wijzigen</string>
-    <string name="pin_hint">Cijfertoetsen van de afstandsbediening, of ↑ ↓ en OK</string>
     <string name="wrong_pin">Verkeerde code</string>
     <string name="pin_wait">Te veel pogingen. Probeer het over %1$s opnieuw</string>
     <string name="set_pin">Code instellen</string>

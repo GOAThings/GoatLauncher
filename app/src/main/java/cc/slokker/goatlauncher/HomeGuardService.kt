@@ -152,13 +152,6 @@ class HomeGuardService : AccessibilityService() {
         }
     }
 
-    /**
-     * As apps que estiveram à frente, da mais recente para a mais antiga (sem o launcher), para a "app anterior". Só
-     * contam as que se abrem do ecrã inicial: as janelas do sistema (volume, teclado) não mudam a app da frente.
-     */
-    private val recentApps = ArrayDeque<String>()
-    private var foreground: String? = null
-
     private fun noteForeground(pkg: String) {
         if (pkg == foreground) return
         if (pkg == packageName) {
@@ -244,6 +237,23 @@ class HomeGuardService : AccessibilityService() {
 
         /** Quantas apps recentes se guardam para a "app anterior" (a de agora e a de antes). */
         private const val RECENT_APPS = 2
+
+        /**
+         * As apps que estiveram à frente, da mais recente para a mais antiga (sem o launcher), para a "app anterior". Só
+         * contam as que se abrem do ecrã inicial: as janelas do sistema (volume, teclado) não mudam a app da frente.
+         */
+        private val recentApps = ArrayDeque<String>()
+        private var foreground: String? = null
+
+        /** As apps da frente, para o processo que se segue a este (ver FreshProcess). */
+        fun fronts(): Pair<List<String>, String?> = recentApps.toList() to foreground
+
+        /** O que o processo anterior sabia delas; o que este já viu vale mais. */
+        fun restoreFronts(recent: List<String>, front: String?) {
+            if (foreground != null || recentApps.isNotEmpty()) return
+            recentApps.addAll(recent.take(RECENT_APPS))
+            foreground = front
+        }
 
         /** O serviço ligado agora (null se a pessoa não o ligou nas definições de Acessibilidade). */
         @Volatile

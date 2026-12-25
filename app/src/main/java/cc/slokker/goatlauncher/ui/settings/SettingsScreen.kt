@@ -103,6 +103,9 @@ fun SettingsScreen(
     val navRequester: (Page) -> FocusRequester = { p -> navRequesters.getOrPut(p) { FocusRequester() } }
     // O primeiro elemento de cada página construída no painel (durante o fade há duas).
     val paneFirsts = remember { mutableMapOf<Page, FocusRequester>() }
+    // A última linha com foco de cada página: Voltar de uma subpágina regressa à linha por onde se entrou nela.
+    val paneRows = remember { mutableMapOf<Page, FocusRequester>() }
+    val goingUp = remember { booleanArrayOf(false) }
     var paneFocused by remember { mutableStateOf(false) }
     // Sobe a cada pedido para pôr o foco no painel (abrir uma página com OK, ou dentro do painel).
     var paneFocusRequest by remember { mutableIntStateOf(0) }
@@ -121,6 +124,7 @@ fun SettingsScreen(
     val open: (Page) -> Unit = {
         followJob?.cancel()
         if (it == Page.WallpaperFiles || it == Page.WallpaperVideoFiles) dir = null
+        goingUp[0] = page.parent(hasPin) == it
         page = it
         paneFocusRequest++
     }
@@ -157,6 +161,12 @@ fun SettingsScreen(
     LaunchedEffect(paneFocusRequest) {
         if (paneFocusRequest == 0 || page == Page.WallpaperFiles || page == Page.WallpaperVideoFiles) return@LaunchedEffect
         // A página nova constrói-se primeiro (ver BuildThenFade): espera que o primeiro elemento dela exista.
+        // De volta de uma subpágina, a linha por onde se entrou nela; se já lá não estiver (a página refez-se), a primeira.
+        val row = if (goingUp[0]) paneRows[page] else null
+        if (row != null) repeat(ROW_WAIT_FRAMES) {
+            withFrameNanos { }
+            if (row.enter()) return@LaunchedEffect
+        }
         repeat(FOCUS_WAIT_FRAMES) { frame ->
             withFrameNanos { }
             if (paneFirsts[page]?.enter() == true) return@LaunchedEffect
@@ -291,7 +301,8 @@ fun SettingsScreen(
                 ) { shown ->
                     val first = remember { FocusRequester() }
                     LaunchedEffect(Unit) { paneFirsts[shown] = first }
-                    CompositionLocalProvider(LocalPaneTop provides paneTop) {
+                    val onRow = remember { { row: FocusRequester -> paneRows[shown] = row } }
+                    CompositionLocalProvider(LocalPaneTop provides paneTop, LocalPaneRow provides onRow) {
                         PaneContent(
                             vm,
                             shown,
@@ -404,9 +415,18 @@ private fun PageBody(
         Page.YouTube -> YouTubePage(vm, first, onDone = { open(Page.Account) })
         Page.Privacy -> SiteLinkPage(vm, PRIVACY_URL, first)
         Page.DeleteAccount -> SiteLinkPage(vm, DELETE_ACCOUNT_URL, first)
+        Page.MovieApp -> {
+            val device by vm.device.collectAsStateWithLifecycle()
+            val movieApps by vm.movieApps.collectAsStateWithLifecycle()
+            AppPickerPage(movieApps, first, current = device.movieApp, none = s.movieAppAsk) {
+                vm.setMovieApp(it)
+                open(Page.Appearance)
+            }
+        }
         Page.Autostart -> {
             val device by vm.device.collectAsStateWithLifecycle()
-            AppPickerPage(vm, first, current = device.autostart, none = s.autostartNone) {
+            val apps by vm.allApps.collectAsStateWithLifecycle()
+            AppPickerPage(apps.orEmpty(), first, current = device.autostart, none = s.autostartNone) {
                 vm.setAutostart(it)
                 open(Page.Startup)
             }
@@ -492,6 +512,9 @@ private const val PANE_FOLLOW_MS = 220L
 private const val PANE_OUT_MS = 90
 private const val PANE_IN_MS = 160
 private const val FOCUS_WAIT_FRAMES = 30
+
+/** Quantos frames se espera pela linha por onde se tinha entrado numa subpágina. */
+private const val ROW_WAIT_FRAMES = 10
 /** Ao fim destes frames sem conseguir pôr o foco na primeira linha, a página volta ao início (ver LocalPaneTop). */
 private const val SCROLL_TOP_AFTER_FRAMES = 4
 private const val PANE_KEEP = 12

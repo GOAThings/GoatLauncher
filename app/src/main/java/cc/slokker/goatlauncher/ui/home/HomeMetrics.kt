@@ -1,6 +1,5 @@
 package cc.slokker.goatlauncher.ui.home
 
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
 
 /**
@@ -17,12 +16,8 @@ object HomeMetrics {
     val ColumnTileWidth = 116.dp
     val ColumnTileGap = 14.dp
 
-    /** A doca da Apple TV: folga entre os favoritos das pontas e a borda (o banner com foco cresce 10%). */
-    val DockPadding = 30.dp
-
-    /** E por cima e por baixo deles. */
-    val DockPaddingV = 18.dp
-    val DockShape = RoundedCornerShape(30.dp)
+    /** A doca da Apple TV: a folga à volta dos favoritos, igual dos quatro lados (40 px num ecrã Full HD, como no tvOS). */
+    val DockPadding = 20.dp
 
     /** As outras apps por baixo da doca: o espaço antes da primeira fila; e entre filas (também no separador Apps). */
     val BelowDock = 28.dp

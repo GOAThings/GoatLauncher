@@ -81,6 +81,7 @@
     <string name="nasa_hint">L\'immagine astronomica del giorno</string>
     <string name="movies_this_week">Film della settimana</string>
     <string name="movies_this_week_hint">Sfondi dei 10 film più popolari della settimana. Usa TMDB, senza approvazione né certificazione di TMDB.</string>
+    <string name="movies_or_continue">«Film della settimana» e «Continua a guardare» non compaiono mai insieme: attivando uno, l\'altro si disattiva.</string>
     <string name="tmdb_needs_key">Serve la tua chiave TMDB gratuita</string>
     <string name="tmdb_key">Chiave TMDB</string>
     <string name="tmdb_key_about">Ottieni una chiave gratuita su themoviedb.org (Impostazioni → API) e incolla qui la chiave API o il token di lettura. Viene salvata cifrata nel tuo account e la usano anche le tue altre TV. Usa TMDB, senza approvazione né certificazione di TMDB.</string>
@@ -123,6 +124,16 @@
     <string name="up_next_title">A seguire</string>
     <string name="last_channels">Ultimi canali</string>
     <string name="layout_apple_hint">App sotto il dock dei preferiti e schede grandi, come su tvOS</string>
+    <string name="layout_apple_full">Apple TV completa</string>
+    <string name="layout_apple_full_hint">I film della settimana a tutto schermo, sei app e solo l\'orologio</string>
+    <string name="film_hint">Premi su per vedere il film</string>
+    <string name="trailer">Trailer</string>
+    <string name="play">Guarda</string>
+    <string name="play_in">Guarda in %1$s</string>
+    <string name="play_movies_in">Guarda i film in</string>
+    <string name="movie_app_ask">Chiedi ogni volta</string>
+    <string name="movie_app_search">Cerca il film in %1$s</string>
+    <string name="top_bar_full_hint">Con Apple TV completa, la schermata Home mostra solo l\'orologio e il pulsante delle impostazioni.</string>
     <string name="general">Generali</string>
     <string name="home_screen">Schermata Home</string>
     <string name="focused_card">Scheda selezionata</string>
@@ -163,7 +174,6 @@
     <string name="parental_off">Disattivo: imposta un codice per bloccare le app</string>
     <string name="unlock_app">Codice per aprire %1$s</string>
     <string name="unlock_settings">Codice per cambiare le impostazioni</string>
-    <string name="pin_hint">Tasti numerici del telecomando, o ↑ ↓ e OK</string>
     <string name="wrong_pin">Codice errato</string>
     <string name="pin_wait">Troppi tentativi. Riprova tra %1$s</string>
     <string name="set_pin">Imposta codice</string>

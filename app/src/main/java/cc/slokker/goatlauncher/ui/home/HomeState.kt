@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import cc.slokker.goatlauncher.data.Film
 import cc.slokker.goatlauncher.data.LauncherApp
 import cc.slokker.goatlauncher.data.WatchNextItem
 import kotlin.math.abs
@@ -18,6 +19,9 @@ internal sealed interface Overlay {
 
     /** O menu de um conteúdo do "Continuar a ver" (pressão longa), junto de [at]. */
     data class Title(val item: WatchNextItem, val at: MenuAnchor) : Overlay
+
+    /** Em que app se vê um filme (na página dele, no tema Apple TV), a sair do botão que está em [at]. */
+    data class MovieIn(val film: Film, val at: MenuAnchor) : Overlay
 
     /** Mudar o nome (uma janela à parte). */
     data class Rename(val app: LauncherApp) : Overlay
@@ -79,10 +83,11 @@ internal class HomeState(initialFocus: String?, private val pinShown: () -> Bool
 
     val menu: LauncherApp? get() = overlays.lastOrNull { it is Overlay.Menu }?.let { (it as Overlay.Menu).app }
     val titleMenu: Overlay.Title? get() = overlays.lastOrNull { it is Overlay.Title } as Overlay.Title?
+    val movieMenu: Overlay.MovieIn? get() = overlays.lastOrNull { it is Overlay.MovieIn } as Overlay.MovieIn?
 
-    /** Está um menu por cima do Início (o de uma app ou o de um conteúdo). */
+    /** Está um menu por cima do Início (o de uma app, o de um conteúdo ou o de um filme). */
     val menuOpen: Boolean get() = overlays.any { it.isMenu }
-    private val Overlay.isMenu get() = this is Overlay.Menu || this is Overlay.Title
+    private val Overlay.isMenu get() = this is Overlay.Menu || this is Overlay.Title || this is Overlay.MovieIn
     val renaming: LauncherApp? get() = overlays.lastOrNull { it is Overlay.Rename }?.let { (it as Overlay.Rename).app }
     val choosingIcon: LauncherApp? get() = overlays.lastOrNull { it is Overlay.Icon }?.let { (it as Overlay.Icon).app }
 
@@ -117,6 +122,8 @@ internal class HomeState(initialFocus: String?, private val pinShown: () -> Bool
         when (overlay) {
             is Overlay.Menu -> focusApp(overlay.app.packageName)
             is Overlay.Title -> sectionRequest++
+            // Volta à página do filme, que está aberta por baixo.
+            is Overlay.MovieIn -> focusApp(focusedPkg)
             is Overlay.Rename, is Overlay.Icon, Overlay.HomeSetup -> Unit
             Overlay.Pin -> if (onSettings) settingsRefocus++ else focusApp(focusedPkg ?: lastFavorite())
         }
@@ -226,6 +233,9 @@ sealed class HomeAction(val consumed: Boolean) {
 
     /** Voltar na grelha de baixo da Apple TV: sobe para a doca. */
     data object BackToDock : HomeAction(true)
+
+    /** Voltar na página do filme (o tema Apple TV): fecha-a, e o foco volta à doca. */
+    data object CloseFilm : HomeAction(true)
 }
 
 /** O que o Início está a mostrar, para decidir as teclas. */
@@ -238,6 +248,8 @@ data class HomeKeyContext(
     val appleTv: Boolean,
     /** Apple TV: o ecrã desceu para a grelha de baixo. */
     val scrolled: Boolean,
+    /** Tema Apple TV: a página do filme está aberta. */
+    val filmOpen: Boolean = false,
     /** A mover: a posição da app na lista das apps, e quantas há. */
     val movingIndex: Int = -1,
     val appCount: Int = 0,
@@ -275,6 +287,7 @@ fun homeKey(key: HomeKey, down: Boolean, up: Boolean, c: HomeKeyContext): HomeAc
     // É o ecrã inicial: Voltar não sai daqui. Nas Apps, volta ao Início; na grelha da Apple TV, à doca.
     key == HomeKey.Back -> when {
         up && c.onApps -> HomeAction.BackToHome
+        up && c.filmOpen -> HomeAction.CloseFilm
         up && c.appleTv && c.scrolled -> HomeAction.BackToDock
         else -> HomeAction.Swallow
     }

@@ -46,7 +46,7 @@ class SettingsFormatTest {
         val read = DeviceSettings.fromJson(stored)
         assertEquals(DEVICE_KEYS, read.copy(raw = JsonObject()).toJson().keySet())
         // Sem valor, as opcionais nem aparecem (o patch manda null e o servidor apaga-as).
-        assertEquals(DEVICE_KEYS - setOf("autostart", "pin", "lock_hours", "time_limit", "location"), DeviceSettings().toJson().keySet())
+        assertEquals(DEVICE_KEYS - setOf("autostart", "movie_app", "pin", "lock_hours", "time_limit", "location"), DeviceSettings().toJson().keySet())
         val defaults = DeviceSettings().toJson()
         for (key in DEVICE_KEYS) assertNotEquals(key, defaults.get(key), stored.get(key))
     }
@@ -116,6 +116,35 @@ class SettingsFormatTest {
         val styled = account("""{"layout": "spotlight", "continue_style": "row"}""")
         assertEquals(AccountSettings.LAYOUT_ANDROID, styled.layout)
         assertEquals(AccountSettings.STYLE_SPOTLIGHT, styled.continueStyle)
+    }
+
+    @Test
+    fun theCornersEveryInstallHadSavedReadAsTheRoundOnes() {
+        // Até à 0.16.0 "rounded" era o defeito e ficava gravado, escolhido ou não.
+        val old = account("""{"card_corners": "rounded"}""")
+        assertEquals(AccountSettings.CORNERS_ROUND, old.cardCorners)
+        assertEquals("round", old.toJson().get("card_corners").asString)
+        assertEquals(AccountSettings.CORNERS_ROUND, account("{}").cardCorners)
+        // Os pequenos, escolhidos nesta versão, ficam; e os quadrados também.
+        assertEquals(listOf("square", "soft", "round"), AccountSettings.CORNERS)
+        for (corners in AccountSettings.CORNERS) {
+            val chosen = account("""{"card_corners": "$corners"}""")
+            assertEquals(corners, chosen.cardCorners)
+            assertEquals(corners, chosen.toJson().get("card_corners").asString)
+        }
+    }
+
+    @Test
+    fun aThemeChosenInTheVersionBeforeIsStillThatTheme() {
+        // As definições como a 0.16.0 gravava os temas Calmo e Cinema (com os cantos de então).
+        val calm = """{"wallpaper": {"type": "wikimedia", "value": "potd"}, "layout": "android", "continue_style": "row",
+            "focus_effect": "border", "focus_animation": "none", "focus_color": "auto", "card_corners": "rounded",
+            "wallpaper_dim": 0, "wallpaper_blur": false, "show_app_name": true}"""
+        assertEquals("calm", Themes.current(account(calm))?.id)
+        val cinema = """{"wallpaper": {"type": "nasa", "value": "apod"}, "layout": "android", "continue_style": "shelf",
+            "focus_effect": "glow", "focus_animation": "none", "focus_color": "auto", "card_corners": "rounded",
+            "wallpaper_dim": 2, "wallpaper_blur": false, "show_app_name": false}"""
+        assertEquals("cinema", Themes.current(account(cinema))?.id)
     }
 
     @Test
@@ -221,14 +250,14 @@ class SettingsFormatTest {
 
     private companion object {
         val ACCOUNT_KEYS = setOf(
-            "wallpaper", "clock_24h", "show_greeting", "show_continue_watching", "show_app_name", "layout", "continue_style",
+            "wallpaper", "clock_24h", "show_greeting", "show_continue_watching", "show_app_name", "layout", "appletv_full", "continue_style",
             "show_weather", "reddit_min_width", "wallpaper_minutes", "idle_minutes", "idle_keep_awake", "ambient_style",
             "nav_sounds", "youtube_feed", "language", "night_mode", "night_auto", "focus_effect", "focus_animation",
             "focus_color", "icon_background", "wallpaper_dim", "wallpaper_blur", "video_pause_browse", "video_home_only",
             "apps_columns", "card_corners", "text_size", "clock_style", "show_night_button", "show_network_button",
         )
         val DEVICE_KEYS = setOf(
-            "apps", "hidden", "icons", "names", "no_continue", "other_apps", "autostart", "autostart_wake", "autostart_delay", "buttons",
+            "apps", "hidden", "icons", "names", "no_continue", "other_apps", "autostart", "autostart_wake", "autostart_delay", "movie_app", "buttons",
             "pin", "locked", "lock_settings", "lock_hours", "time_limit", "location",
         )
     }

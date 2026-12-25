@@ -81,6 +81,7 @@
     <string name="nasa_hint">A imagem de astronomia do dia</string>
     <string name="movies_this_week">Filmes da semana</string>
     <string name="movies_this_week_hint">Imagens dos 10 filmes mais populares da semana. Usa o TMDB, sem aprovação nem certificação do TMDB.</string>
+    <string name="movies_or_continue">Os Filmes da semana e o Continuar assistindo nunca aparecem juntos: ativar um desativa o outro.</string>
     <string name="tmdb_needs_key">Precisa da sua chave grátis do TMDB</string>
     <string name="tmdb_key">Chave do TMDB</string>
     <string name="tmdb_key_about">Crie uma chave grátis em themoviedb.org (Configurações → API) e cole aqui a chave da API ou o token de leitura. Ela fica salva na sua conta, criptografada, e suas outras TVs também a usam. Usa o TMDB, sem aprovação nem certificação do TMDB.</string>
@@ -123,6 +124,16 @@
     <string name="up_next_title">A seguir</string>
     <string name="last_channels">Últimos canais</string>
     <string name="layout_apple_hint">Apps abaixo do dock dos favoritos e cards grandes, como no tvOS</string>
+    <string name="layout_apple_full">Apple TV completa</string>
+    <string name="layout_apple_full_hint">Os filmes da semana em tela cheia, seis apps e só o relógio</string>
+    <string name="film_hint">Pressione para cima para ver o filme</string>
+    <string name="trailer">Trailer</string>
+    <string name="play">Assistir</string>
+    <string name="play_in">Assistir em %1$s</string>
+    <string name="play_movies_in">Assistir filmes em</string>
+    <string name="movie_app_ask">Perguntar sempre</string>
+    <string name="movie_app_search">Procure o filme em %1$s</string>
+    <string name="top_bar_full_hint">Com a Apple TV completa, a tela inicial mostra só o relógio e o botão de configurações.</string>
     <string name="general">Geral</string>
     <string name="home_screen">Tela inicial</string>
     <string name="focused_card">Card em foco</string>
@@ -163,7 +174,6 @@
     <string name="parental_off">Desativado: defina um código para bloquear apps</string>
     <string name="unlock_app">Código para abrir %1$s</string>
     <string name="unlock_settings">Código para alterar as configurações</string>
-    <string name="pin_hint">Teclas numéricas do controle remoto, ou ↑ ↓ e OK</string>
     <string name="wrong_pin">Código incorreto</string>
     <string name="pin_wait">Muitas tentativas. Tente de novo em %1$s</string>
     <string name="set_pin">Definir código</string>

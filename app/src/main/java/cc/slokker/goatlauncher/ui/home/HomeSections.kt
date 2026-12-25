@@ -79,7 +79,6 @@ import cc.slokker.goatlauncher.data.WatchNextItem
 import cc.slokker.goatlauncher.ui.LocalStrings
 import cc.slokker.goatlauncher.ui.common.GoatIcons
 import cc.slokker.goatlauncher.ui.theme.GoatColors
-import cc.slokker.goatlauncher.ui.theme.GoatShapes
 import coil3.compose.AsyncImage
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -109,7 +108,7 @@ internal fun ShelfHero(
     val focused by interaction.collectIsFocusedAsState()
     val press = remember { OkPress() }
     val armedScale by animateFloatAsState(if (press.armed) ArmedScale else 1f, tween(120), label = "armed")
-    // Onde está o "Continuar": o menu do conteúdo abre ao lado dele (só se lê ao abrir).
+    // Onde está o "Continuar": o menu do conteúdo sai dele (só se lê ao abrir).
     val button = remember { arrayOfNulls<LayoutCoordinates>(1) }
     // Em árabe o ecrã lê-se da direita para a esquerda, e a lista também: o que vem a seguir está à esquerda.
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -132,7 +131,7 @@ internal fun ShelfHero(
                     else -> press.handle(
                         e,
                         onClick = { actions.open(item) },
-                        onHold = { actions.hold(item, MenuAnchor(button[0].windowBounds(), beside = true)) },
+                        onHold = { actions.hold(item, MenuAnchor(button[0].windowBounds(), button = true)) },
                     )
                 }
             }
@@ -158,6 +157,7 @@ internal fun ShelfHero(
         Spacer(Modifier.height(16.dp))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             // Parece um botão: com foco fica na cor da marca, com o anel do foco (o foco está no destaque inteiro).
+            val shape = LocalHomeShapes.current.button
             Row(
                 Modifier
                     .onPlaced { button[0] = it }
@@ -165,8 +165,8 @@ internal fun ShelfHero(
                         scaleX = armedScale
                         scaleY = armedScale
                     }
-                    .then(if (focused) Modifier.border(2.dp, GoatColors.FocusRing, GoatShapes.Control) else Modifier)
-                    .background(if (focused) GoatColors.Brand else Color.White.copy(alpha = 0.18f), GoatShapes.Control)
+                    .then(if (focused) Modifier.border(2.dp, GoatColors.FocusRing, shape) else Modifier)
+                    .background(if (focused) GoatColors.Brand else Color.White.copy(alpha = 0.18f), shape)
                     .padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -217,7 +217,7 @@ private fun ChannelLogo(item: WatchNextItem) {
     val logo = item.imageUri?.takeIf { !it.startsWith("android.resource:") }
     var failed by remember(logo) { mutableStateOf(logo == null) }
     Box(
-        Modifier.size(width = 80.dp, height = 45.dp).background(GoatColors.CardSurface, GoatShapes.Control).padding(8.dp),
+        Modifier.size(width = 80.dp, height = 45.dp).background(GoatColors.CardSurface, LocalHomeShapes.current.logo).padding(8.dp),
         contentAlignment = Alignment.Center,
     ) {
         if (failed) {

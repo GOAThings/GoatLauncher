@@ -30,6 +30,7 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -60,26 +61,25 @@ import cc.slokker.goatlauncher.data.LauncherApp
 import cc.slokker.goatlauncher.data.PackIcons
 import cc.slokker.goatlauncher.ui.LauncherViewModel
 import cc.slokker.goatlauncher.ui.LocalStrings
-import cc.slokker.goatlauncher.ui.common.GlassButton
 import cc.slokker.goatlauncher.ui.common.GlassRow
 import cc.slokker.goatlauncher.ui.common.GoatIcons
 import cc.slokker.goatlauncher.ui.common.ImageBrowser
 import cc.slokker.goatlauncher.ui.common.SectionLabel
 import cc.slokker.goatlauncher.ui.common.TvTextField
 import cc.slokker.goatlauncher.ui.common.focusSoon
-import cc.slokker.goatlauncher.ui.common.glass
 import cc.slokker.goatlauncher.ui.common.leftGoesBack
 import cc.slokker.goatlauncher.ui.common.onBackKey
 import cc.slokker.goatlauncher.ui.common.parentFolder
 import cc.slokker.goatlauncher.ui.theme.GoatColors
 import cc.slokker.goatlauncher.ui.theme.GoatShapes
-import cc.slokker.goatlauncher.ui.theme.TvSafePadding
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import cc.slokker.goatlauncher.ui.common.PopupBackdrop
-import cc.slokker.goatlauncher.ui.common.popupGlass
+import cc.slokker.goatlauncher.ui.common.PopupButton
+import cc.slokker.goatlauncher.ui.common.PopupWindow
+import cc.slokker.goatlauncher.ui.common.rememberPopupLeave
+import androidx.compose.ui.geometry.Rect
 import cc.slokker.goatlauncher.ui.common.LocalSlidingFocus
 import cc.slokker.goatlauncher.ui.common.SlidingFocus
 import cc.slokker.goatlauncher.ui.common.slidingFocusHost
@@ -101,13 +101,16 @@ private sealed interface PickerPage {
  * do próprio pack), de uma imagem da box (pastas, discos USB ou de rede) ou do gestor de ficheiros do sistema.
  */
 @Composable
-fun IconPicker(app: LauncherApp, current: String?, vm: LauncherViewModel, onDone: () -> Unit) {
+internal fun IconPicker(app: LauncherApp, from: Rect?, current: String?, vm: LauncherViewModel, onClosed: () -> Unit) {
     val s = LocalStrings.current
     val context = LocalContext.current
     val pkg = app.packageName
     var page by remember { mutableStateOf<PickerPage>(PickerPage.Sources) }
     val first = remember { FocusRequester() }
     val packs = remember { vm.icons.iconPacks() }
+    DisposableEffect(Unit) { onDispose { vm.icons.keepOnly(vm.device.value.icons.values) } }
+    val popup = rememberPopupLeave()
+    val onDone = { popup.leave(onClosed) }
     val canBrowseSystem = remember {
         Intent(Intent.ACTION_GET_CONTENT).setType("image/*").resolveActivity(context.packageManager) != null
     }
@@ -143,28 +146,22 @@ fun IconPicker(app: LauncherApp, current: String?, vm: LauncherViewModel, onDone
         }
     }
 
-    // Uma janela com o vidro de todas as outras (ver popupGlass): o ícone de agora ao lado do título, as linhas em
-    // cartões com o ícone num quadrado, um só destaque que desliza de linha em linha e as pontas da lista a desvanecer.
+    // Uma janela como as outras (ver Popup): o ícone de agora ao lado do título, as linhas em cartões com o ícone num
+    // quadrado, um só destaque que desliza de linha em linha e as pontas da lista a desvanecer.
     Dialog(onDismissRequest = onDone, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        PopupBackdrop(
+        PopupWindow(
+            from, popup.motion,
             Modifier
-                .padding(TvSafePadding)
+                .width(430.dp)
+                // Só tão alto como as linhas; a grelha do pack e as pastas usam a altura toda.
+                .then(if (page == PickerPage.Sources) Modifier else Modifier.fillMaxHeight())
                 .onBackKey {
                     back()
                     true
                 },
         ) {
-                Column(
-                    Modifier
-                        .align(Alignment.Center)
-                        .width(400.dp)
-                        // Só tão alto como as linhas; a grelha do pack e as pastas usam a altura toda.
-                        .then(if (page == PickerPage.Sources) Modifier else Modifier.fillMaxHeight())
-                        .popupGlass()
-                        // Nas subpáginas (pack, pastas) ← também volta, como nas Definições.
-                        .leftGoesBack(enabled = page != PickerPage.Sources) { back() }
-                        .padding(horizontal = 16.dp, vertical = 18.dp),
-                ) {
+                // Nas subpáginas (pack, pastas) ← também volta, como nas Definições.
+                Column(Modifier.leftGoesBack(enabled = page != PickerPage.Sources) { back() }) {
                     if (page == PickerPage.Sources) {
                         Row(
                             Modifier.padding(start = 12.dp, bottom = 12.dp),
@@ -340,7 +337,7 @@ private fun PackGrid(
     Column {
         Row(Modifier.padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             TvTextField(filter, { filter = it }, s.filterHint, Modifier.weight(1f), keepLeft = true)
-            GlassButton(
+            PopupButton(
                 s.openIconPack,
                 onClick = onOpenPack,
                 modifier = if (icons != null && !hasIcons) Modifier.focusRequester(first) else Modifier,

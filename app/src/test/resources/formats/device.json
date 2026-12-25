@@ -8,6 +8,7 @@
   "autostart": "cc.slokker.itv",
   "autostart_wake": true,
   "autostart_delay": 10,
+  "movie_app": "com.nuvio.tv",
   "buttons": [{"key": 199, "scan": 393, "app": "com.netflix.ninja"}, {"key": 172, "scan": 0, "app": "cc.slokker.itv"}],
   "pin": "0011223344556677:abababababababababababababababababababababababababababababababab",
   "locked": ["com.android.vending", "com.netflix.ninja"],

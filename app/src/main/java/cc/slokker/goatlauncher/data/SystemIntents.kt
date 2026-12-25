@@ -3,6 +3,7 @@ package cc.slokker.goatlauncher.data
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
 import android.util.Log
@@ -53,6 +54,36 @@ object SystemIntents {
      * vários browsers: esse conta.)
      */
     private val NO_BROWSER = setOf("com.android.tv.frameworkpackagestubs")
+
+    /**
+     * [url] (http ou https) na app desta TV que o abre: os do YouTube na app do YouTube em uso (ver YouTubeLinks). null se
+     * nenhuma o abrir. [launchable]: se uma app se pode abrir (está instalada).
+     */
+    fun link(context: Context, url: String, launchable: (String) -> Boolean): Intent? {
+        fun view(link: String, app: String? = null) =
+            Intent(Intent.ACTION_VIEW, Uri.parse(link)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).setPackage(app)
+        // As apps que o podem abrir (a mesma regra do startActivity).
+        fun opensWith(intent: Intent): List<String> =
+            runCatching { context.packageManager.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY) }.getOrDefault(emptyList())
+                .map { it.activityInfo.packageName }.distinct()
+
+        val youtube = YouTubeLinks.pick(url) { app, link -> launchable(app) && opensWith(view(link, app)).isNotEmpty() }
+        val intent = if (youtube == null) view(url) else view(youtube.second, youtube.first)
+        val target = opensWith(intent)
+        if (target.isEmpty()) return null
+        if (intent.`package` == null && target.size == 1) intent.setPackage(target[0])
+        return intent
+    }
+
+    /** O filme de [link] na app que [launch] abre (ver MovieApp). */
+    fun movie(context: Context, launch: Intent?, link: MovieLink): Intent? {
+        val component = launch?.component ?: return null
+        val intent = Intent(Intent.ACTION_VIEW, link.uri?.let(Uri::parse)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).setPackage(component.packageName)
+        link.extras.forEach { (name, value) -> intent.putExtra(name, value) }
+        // Um endereço que a app não declara (a pesquisa da Netflix), ou nenhum (o RealFin): à atividade que ela abre sempre.
+        val declared = link.uri != null && intent.resolveActivity(context.packageManager) != null
+        return if (declared) intent else intent.setComponent(component)
+    }
 
     /** Abre [intent]; devolve false se não houver quem o abra ou a app recusar. */
     fun start(context: Context, intent: Intent?): Boolean {

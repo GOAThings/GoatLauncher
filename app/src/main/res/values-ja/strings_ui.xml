@@ -81,6 +81,7 @@
     <string name="nasa_hint">今日の天文写真</string>
     <string name="movies_this_week">今週の映画</string>
     <string name="movies_this_week_hint">今週人気の映画トップ10の背景画像。TMDB を使用していますが、TMDB による承認・認定は受けていません。</string>
+    <string name="movies_or_continue">「今週の映画」と「続きを見る」は同時に表示されません。一方をオンにすると、もう一方はオフになります。</string>
     <string name="tmdb_needs_key">無料の TMDB キーが必要です</string>
     <string name="tmdb_key">TMDB キー</string>
     <string name="tmdb_key_about">themoviedb.org（設定 → API）で無料のキーを取得し、API キーまたは読み取りアクセストークンをここに貼り付けてください。キーは暗号化してアカウントに保存され、ほかのテレビでも使われます。TMDB を使用していますが、TMDB による承認・認定は受けていません。</string>
@@ -123,6 +124,16 @@
     <string name="up_next_title">次は</string>
     <string name="last_channels">最近のチャンネル</string>
     <string name="layout_apple_hint">お気に入りのドックの下にアプリ、大きなカード（tvOS風）</string>
+    <string name="layout_apple_full">フル Apple TV</string>
+    <string name="layout_apple_full_hint">今週の映画を全画面に、アプリは6つ、上は時計だけ</string>
+    <string name="film_hint">上を押すと映画を表示</string>
+    <string name="trailer">予告編</string>
+    <string name="play">再生</string>
+    <string name="play_in">%1$s で再生</string>
+    <string name="play_movies_in">映画を再生するアプリ</string>
+    <string name="movie_app_ask">毎回確認</string>
+    <string name="movie_app_search">%1$s で映画を検索してください</string>
+    <string name="top_bar_full_hint">「フル Apple TV」では、ホーム画面に時計と設定ボタンだけが表示されます。</string>
     <string name="general">一般</string>
     <string name="home_screen">ホーム画面</string>
     <string name="focused_card">フォーカス中のカード</string>
@@ -163,7 +174,6 @@
     <string name="parental_off">オフ：コードを設定してアプリをロックします</string>
     <string name="unlock_app">%1$s を開くためのコード</string>
     <string name="unlock_settings">設定を変更するためのコード</string>
-    <string name="pin_hint">リモコンの数字キー、または ↑ ↓ と OK</string>
     <string name="wrong_pin">コードが違います</string>
     <string name="pin_wait">試行回数が多すぎます。%1$s 後にもう一度お試しください</string>
     <string name="set_pin">コードを設定</string>

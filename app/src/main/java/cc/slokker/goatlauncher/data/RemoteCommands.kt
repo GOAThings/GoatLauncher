@@ -1,8 +1,6 @@
 package cc.slokker.goatlauncher.data
 
 import android.content.Context
-import android.content.Intent
-import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -167,11 +165,7 @@ class RemoteCommands(
         if (url.isNullOrEmpty() || url.length > MAX_URL) return CommandResult.Failed("bad_url")
         val uri = Uri.parse(url.trim())
         if (uri.scheme?.lowercase() !in setOf("http", "https") || uri.host.isNullOrEmpty()) return CommandResult.Failed("bad_url")
-        val youtube = YouTubeLinks.pick(url.trim()) { app, link -> launchable(app) && opensWith(viewIntent(Uri.parse(link), app)).isNotEmpty() }
-        val intent = if (youtube == null) viewIntent(uri) else viewIntent(Uri.parse(youtube.second), youtube.first)
-        val target = opensWith(intent)
-        if (target.isEmpty()) return CommandResult.Failed("no_app")
-        if (intent.`package` == null && target.size == 1) intent.setPackage(target[0])
+        val intent = SystemIntents.link(context, url.trim(), launchable) ?: return CommandResult.Failed("no_app")
         val pkg = intent.`package`
         if (pkg != null && appLocked(pkg)) {
             withContext(Dispatchers.Main) { AutoStart.open(context, pkg) }
@@ -180,14 +174,6 @@ class RemoteCommands(
         withContext(Dispatchers.Main) { AutoStart.start(context, intent) }
         return ok()
     }
-
-    private fun viewIntent(uri: Uri, app: String? = null) =
-        Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).setPackage(app)
-
-    /** The apps that can open [intent] (the same rule startActivity goes by). */
-    private fun opensWith(intent: Intent): List<String> =
-        runCatching { context.packageManager.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY) }.getOrDefault(emptyList())
-            .map { it.activityInfo.packageName }.distinct()
 
     /** Today's screen time and the parental lock, for the phone's Family page. */
     private fun family(): CommandResult {

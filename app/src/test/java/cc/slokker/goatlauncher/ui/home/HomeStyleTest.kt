@@ -1,8 +1,11 @@
 package cc.slokker.goatlauncher.ui.home
 
 import cc.slokker.goatlauncher.data.AccountSettings
+import cc.slokker.goatlauncher.data.SecretText
 import cc.slokker.goatlauncher.data.Themes
+import cc.slokker.goatlauncher.data.TmdbFeed
 import cc.slokker.goatlauncher.data.VideoWallpapers
+import cc.slokker.goatlauncher.data.Wallpaper
 import cc.slokker.goatlauncher.ui.state.TestStrings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -30,6 +33,9 @@ class HomeStyleTest {
         assertEquals(HomeStyle.Spotlight, HomeStyle.of(AccountSettings().copy(continueStyle = AccountSettings.STYLE_SPOTLIGHT)))
         assertEquals(HomeStyle.AppleTv, HomeStyle.of(AccountSettings().copy(layout = AccountSettings.LAYOUT_APPLE_TV)))
         assertEquals(HomeStyle.CardRow, HomeStyle.of(AccountSettings()))
+        // O ecrã inteiro da Apple TV só existe na disposição dela.
+        assertEquals(HomeStyle.FullAppleTv, HomeStyle.of(AccountSettings(layout = AccountSettings.LAYOUT_APPLE_TV, fullAppleTv = true)))
+        assertEquals(HomeStyle.CardRow, HomeStyle.of(AccountSettings(fullAppleTv = true)))
     }
 
     @Test
@@ -37,12 +43,15 @@ class HomeStyleTest {
         // O que o ecrã inicial lia de seis booleanos.
         assertEquals(listOf(HomeStyle.Shelf, HomeStyle.Spotlight, HomeStyle.AllApps), HomeStyle.entries.filter { it.shelfHero })
         assertEquals(listOf(HomeStyle.Shelf, HomeStyle.Spotlight, HomeStyle.SideColumn, HomeStyle.AllApps), HomeStyle.entries.filter { it.heroBackdrop })
-        assertEquals(listOf(HomeStyle.AppleTv), HomeStyle.entries.filterNot { it.hasAppsTab })
+        assertEquals(listOf(HomeStyle.AppleTv, HomeStyle.FullAppleTv), HomeStyle.entries.filterNot { it.hasAppsTab })
+        assertEquals(listOf(HomeStyle.FullAppleTv), HomeStyle.entries.filter { it.favorites == 6 })
+        assertTrue((HomeStyle.entries - HomeStyle.FullAppleTv).all { it.favorites == 5 })
     }
 
     @Test
     fun labels() {
         assertEquals(HomeStyle.APPLE_TV_NAME, HomeStyle.AppleTv.label(s))
+        assertEquals(s.layoutAppleFull, HomeStyle.FullAppleTv.label(s))
         assertEquals("Android TV · ${s.styleSpotlightNext}", HomeStyle.Spotlight.label(s))
         assertEquals("Android TV · ${s.styleRow}", HomeStyle.CardRow.label(s))
         assertEquals(
@@ -96,6 +105,7 @@ class HomeStyleTest {
         assertFalse(VideoWallpapers.isFile("clouds"))
         // A Terra: sem o título do início nem o logótipo do fim; um ficheiro da box com o mesmo nome vê-se inteiro.
         assertEquals(6_000_000L to 66_000_000L, VideoWallpapers.clipOf(java.io.File("/data/files/wallpaper_videos/earth.webm")))
+        assertEquals(0L to 28_000_000L, VideoWallpapers.clipOf(java.io.File("/data/files/wallpaper_videos/clouds.webm")))
         assertEquals(0L to 0L, VideoWallpapers.clipOf(java.io.File("/storage/Movies/earth.webm")))
         assertEquals(0L to 0L, VideoWallpapers.clipOf(java.io.File("/data/files/wallpaper_videos/fog.webm")))
         assertEquals(1.13f, VideoWallpapers.zoomOf(java.io.File("/data/files/wallpaper_videos/earth.webm")))
@@ -142,6 +152,24 @@ class HomeStyleTest {
             assertEquals(10, themed.idleMinutes)
             assertNull(Themes.current(themed.copy(cardCorners = if (themed.cardCorners == AccountSettings.CORNERS_SQUARE) AccountSettings.CORNERS_ROUND else AccountSettings.CORNERS_SQUARE)))
         }
-        assertEquals(4, Themes.ALL.map { it.id }.toSet().size)
+        assertEquals(5, Themes.ALL.map { it.id }.toSet().size)
+    }
+
+    @Test
+    fun theAppleTvThemeShowsTheFilmsOfTheWeekWhenThereIsAKey() {
+        val films = Wallpaper(Wallpaper.TYPE_TMDB, TmdbFeed.ID)
+        val without = Themes.APPLE_TV.apply(AccountSettings())
+        assertEquals(HomeStyle.FullAppleTv, HomeStyle.of(without))
+        assertEquals(Wallpaper.FREE, without.wallpaper)
+        val with = Themes.APPLE_TV.apply(AccountSettings(tmdbKey = SecretText("0123456789abcdef0123456789abcdef")))
+        assertEquals(films, with.wallpaper)
+        assertEquals("appletv", Themes.current(with)?.id)
+        // Pôr a chave depois (as Definições passam o fundo aos filmes) continua a ser o tema.
+        assertEquals("appletv", Themes.current(without.copy(tmdbKey = SecretText("k"), wallpaper = films))?.id)
+        // Nunca um vídeo: nem ao ligá-lo, nem vindo de outro lado.
+        val video = Wallpaper(Wallpaper.TYPE_VIDEO, "earth")
+        assertEquals(Wallpaper.FREE, AccountSettings(wallpaper = video).withFullAppleTv().wallpaper)
+        assertEquals(Wallpaper.FREE, AccountSettings.fromJson(with.copy(wallpaper = video).toJson()).wallpaper)
+        assertEquals(video, AccountSettings.fromJson(AccountSettings(wallpaper = video, layout = AccountSettings.LAYOUT_APPLE_TV).toJson()).wallpaper)
     }
 }

@@ -3,7 +3,7 @@ package cc.slokker.goatlauncher.ui.home
 import android.os.SystemClock
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.animation.AnimatedContent
-import cc.slokker.goatlauncher.ui.theme.ControlRadius
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Offset
@@ -73,7 +73,6 @@ import cc.slokker.goatlauncher.ui.common.GoatIcons
 import cc.slokker.goatlauncher.ui.common.focusColors
 import cc.slokker.goatlauncher.ui.theme.GoatColors
 import cc.slokker.goatlauncher.ui.theme.BarPadding
-import cc.slokker.goatlauncher.ui.theme.GoatShapes
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -187,6 +186,7 @@ internal fun TopBar(
             tween(180),
             label = "tabColor",
         )
+        val shapes = LocalHomeShapes.current
         // Só um separador (Apple TV: não há Apps, e as Definições são o botão da roda): não há barra de separadores.
         if (entries.size > 1) {
         Box(
@@ -219,12 +219,12 @@ internal fun TopBar(
                     if (e.type == KeyEventType.KeyDown && (e.key == Key.DirectionLeft || e.key == Key.DirectionRight)) arrowedAt = SystemClock.uptimeMillis()
                     false
                 }
-                .background(GoatColors.ControlFill, GoatShapes.Bar)
+                .background(GoatColors.ControlFill, shapes.tabs)
                 .padding(BarPadding)
                 // O destaque lê a animação só ao desenhar: não recompõe a barra a cada fotograma.
                 .drawBehind {
                     if (pillW > 0f) {
-                        drawRoundRect(pillColor, Offset(pillX, 0f), Size(pillW, size.height), CornerRadius(ControlRadius.toPx()))
+                        drawRoundRect(pillColor, Offset(pillX, 0f), Size(pillW, size.height), CornerRadius(minOf(shapes.tab.toPx(), size.height / 2)))
                     }
                 },
         ) {
@@ -275,7 +275,7 @@ internal fun TopBar(
                                 // último não abrir (ficava o foco no Início com as Definições à vista). Já vale só
                                 // TAB_ARROW_MS depois da tecla.
                             },
-                        shape = ClickableSurfaceDefaults.shape(GoatShapes.Control),
+                        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(shapes.tab)),
                         // O fundo é o destaque que desliza (atrás); aqui fica transparente.
                         colors = ClickableSurfaceDefaults.colors(
                             containerColor = Color.Transparent,
@@ -390,8 +390,9 @@ private fun TopButton(onClick: () -> Unit, badge: Boolean = false, content: @Com
         tween(if (pressed) 120 else if (focused) 300 else 500, easing = TopButtonEasing),
         label = "topButton",
     )
+    val shapes = LocalHomeShapes.current
     Box(
-        Modifier.size(40.dp).graphicsLayer {
+        Modifier.size(TopButtonSize).graphicsLayer {
             scaleX = scale.value
             scaleY = scale.value
         },
@@ -399,7 +400,7 @@ private fun TopButton(onClick: () -> Unit, badge: Boolean = false, content: @Com
         Surface(
             onClick = onClick,
             modifier = Modifier.fillMaxSize(),
-            shape = ClickableSurfaceDefaults.shape(if (badge) BadgeNotch else GoatShapes.Control),
+            shape = ClickableSurfaceDefaults.shape(if (badge) shapes.badged else shapes.button),
             colors = focusColors(container = GoatColors.ControlFill),
             scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
             interactionSource = source,
@@ -409,6 +410,9 @@ private fun TopButton(onClick: () -> Unit, badge: Boolean = false, content: @Com
         if (badge) UpdateBadge()
     }
 }
+
+/** Os botões da barra de cima são quadrados. */
+internal val TopButtonSize = 40.dp
 
 /** A curva do aumento com foco do tv-material (a dos outros botões). */
 private val TopButtonEasing = CubicBezierEasing(0f, 0f, 0.2f, 1f)

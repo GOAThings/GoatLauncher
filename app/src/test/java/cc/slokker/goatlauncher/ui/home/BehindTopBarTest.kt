@@ -54,6 +54,18 @@ class BehindTopBarTest {
     }
 
     @Test
+    fun theAppleTvThemeStopsWithTheDockAtTheTopOfTheScreen() {
+        // Sem barra de cima: a doca (110, acaba aos 505) pára inteira a 29 do cimo do ecrã, e depois as filas (70, com 36 entre elas).
+        val page = PageSizes(screen = 505f, dock = 110f, beforeRows = 39f, rows = 6, row = 70f, rowGap = 36f, intoMargin = 8f, underBar = 29f)
+        assertEquals(366f, page.firstStop, 0f)
+        assertEquals(0f, page.scrollFor(415f), 0f)
+        // Antes de descer, a primeira fila está mais acima (a espreitar no fundo do ecrã): dá o mesmo.
+        assertEquals(366f, page.scrollFor(544f), 0f)
+        assertEquals(366f, page.scrollFor(544f - 18f), 0f)
+        assertEquals(544f - 29f, page.scrollFor(544f + 106f), 0f)
+    }
+
+    @Test
     fun aPositionReadHalfwayThroughTheSlideGivesTheSamePlace() {
         val page = page(8)
         assertEquals(page.scrollFor(row(0)), page.scrollFor(row(0) - 30), 0f)

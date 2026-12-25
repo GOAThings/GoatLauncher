@@ -81,6 +81,7 @@
     <string name="nasa_hint">Gambar astronomi hari ini</string>
     <string name="movies_this_week">Film minggu ini</string>
     <string name="movies_this_week_hint">Latar dari 10 film terpopuler minggu ini. Menggunakan TMDB; tidak didukung atau disertifikasi oleh TMDB.</string>
+    <string name="movies_or_continue">Film minggu ini dan Lanjutkan menonton tidak pernah tampil bersamaan: mengaktifkan yang satu akan mematikan yang lain.</string>
     <string name="tmdb_needs_key">Perlu kunci TMDB gratis Anda</string>
     <string name="tmdb_key">Kunci TMDB</string>
     <string name="tmdb_key_about">Dapatkan kunci gratis di themoviedb.org (Setelan → API) lalu tempel kunci API atau token akses baca di sini. Kunci disimpan terenkripsi di akun Anda dan TV Anda yang lain juga memakainya. Menggunakan TMDB; tidak didukung atau disertifikasi oleh TMDB.</string>
@@ -123,6 +124,16 @@
     <string name="up_next_title">Berikutnya</string>
     <string name="last_channels">Saluran terakhir</string>
     <string name="layout_apple_hint">Aplikasi di bawah dok favorit dan kartu besar, seperti tvOS</string>
+    <string name="layout_apple_full">Apple TV penuh</string>
+    <string name="layout_apple_full_hint">Film minggu ini layar penuh, enam aplikasi dan hanya jam</string>
+    <string name="film_hint">Tekan atas untuk melihat film</string>
+    <string name="trailer">Trailer</string>
+    <string name="play">Putar</string>
+    <string name="play_in">Putar di %1$s</string>
+    <string name="play_movies_in">Putar film di</string>
+    <string name="movie_app_ask">Selalu tanya</string>
+    <string name="movie_app_search">Cari filmnya di %1$s</string>
+    <string name="top_bar_full_hint">Dengan Apple TV penuh, layar utama hanya menampilkan jam dan tombol pengaturan.</string>
     <string name="general">Umum</string>
     <string name="home_screen">Layar utama</string>
     <string name="focused_card">Kartu yang difokus</string>
@@ -163,7 +174,6 @@
     <string name="parental_off">Nonaktif: atur kode untuk mengunci aplikasi</string>
     <string name="unlock_app">Kode untuk membuka %1$s</string>
     <string name="unlock_settings">Kode untuk mengubah pengaturan</string>
-    <string name="pin_hint">Tombol angka remote, atau ↑ ↓ dan OK</string>
     <string name="wrong_pin">Kode salah</string>
     <string name="pin_wait">Terlalu banyak percobaan. Coba lagi dalam %1$s</string>
     <string name="set_pin">Atur kode</string>

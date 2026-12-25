@@ -12,6 +12,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -72,6 +73,9 @@ internal fun SettingsList(
  */
 internal val LocalPaneTop = compositionLocalOf { 0 }
 
+/** Diz ao painel que linha do catálogo tem o foco, para se voltar a ela (null fora do painel). */
+internal val LocalPaneRow = staticCompositionLocalOf<((FocusRequester) -> Unit)?> { null }
+
 /** A lista de uma página do painel que não vem do catálogo: volta ao início quando é pedido, e as pontas apagam-se. */
 @Composable
 internal fun PaneList(content: LazyListScope.() -> Unit) {
@@ -89,7 +93,11 @@ private fun rememberPaneListState(): LazyListState {
 }
 
 private fun LazyListScope.row(setting: Setting, scope: SettingsScope, modifier: Modifier) {
-    item(key = setting.key) { SettingRow(setting, scope, modifier) }
+    item(key = setting.key) {
+        val onRow = LocalPaneRow.current
+        val row = remember { FocusRequester() }
+        SettingRow(setting, scope, if (onRow == null) modifier else modifier.focusRequester(row).onFocusChanged { if (it.hasFocus) onRow(row) })
+    }
 }
 
 /** Uma linha do catálogo com o aspeto de sempre (ver o kit em SettingsRows). */

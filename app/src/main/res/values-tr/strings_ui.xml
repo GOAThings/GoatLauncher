@@ -81,6 +81,7 @@
     <string name="nasa_hint">Günün astronomi fotoğrafı</string>
     <string name="movies_this_week">Haftanın filmleri</string>
     <string name="movies_this_week_hint">Bu haftanın en popüler 10 filminden arka planlar. TMDB kullanır; TMDB tarafından onaylanmamış veya sertifikalandırılmamıştır.</string>
+    <string name="movies_or_continue">“Haftanın filmleri” ve “İzlemeye devam et” hiçbir zaman birlikte görünmez: birini açınca diğeri kapanır.</string>
     <string name="tmdb_needs_key">Ücretsiz TMDB anahtarınız gerekiyor</string>
     <string name="tmdb_key">TMDB anahtarı</string>
     <string name="tmdb_key_about">themoviedb.org adresinden (Ayarlar → API) ücretsiz bir anahtar alın ve API anahtarını ya da okuma erişim belirtecini buraya yapıştırın. Hesabınıza şifreli olarak kaydedilir ve diğer TV\'leriniz de kullanır. TMDB kullanır; TMDB tarafından onaylanmamış veya sertifikalandırılmamıştır.</string>
@@ -123,6 +124,16 @@
     <string name="up_next_title">Sırada</string>
     <string name="last_channels">Son kanallar</string>
     <string name="layout_apple_hint">Favoriler dock\'unun altında uygulamalar ve büyük kartlar, tvOS gibi</string>
+    <string name="layout_apple_full">Tam Apple TV</string>
+    <string name="layout_apple_full_hint">Haftanın filmleri tam ekran, altı uygulama ve yalnızca saat</string>
+    <string name="film_hint">Filmi görmek için yukarı basın</string>
+    <string name="trailer">Fragman</string>
+    <string name="play">Oynat</string>
+    <string name="play_in">%1$s ile oynat</string>
+    <string name="play_movies_in">Filmleri şurada oynat</string>
+    <string name="movie_app_ask">Her seferinde sor</string>
+    <string name="movie_app_search">Filmi %1$s içinde arayın</string>
+    <string name="top_bar_full_hint">Tam Apple TV ile ana ekranda yalnızca saat ve ayarlar düğmesi görünür.</string>
     <string name="general">Genel</string>
     <string name="home_screen">Ana ekran</string>
     <string name="focused_card">Odaktaki kart</string>
@@ -163,7 +174,6 @@
     <string name="parental_off">Kapalı: uygulamaları kilitlemek için bir kod belirleyin</string>
     <string name="unlock_app">%1$s uygulamasını açma kodu</string>
     <string name="unlock_settings">Ayarları değiştirme kodu</string>
-    <string name="pin_hint">Kumandanın rakam tuşları ya da ↑ ↓ ve OK</string>
     <string name="wrong_pin">Yanlış kod</string>
     <string name="pin_wait">Çok fazla deneme. %1$s sonra tekrar deneyin</string>
     <string name="set_pin">Kod belirle</string>

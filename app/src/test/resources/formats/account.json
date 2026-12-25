@@ -5,6 +5,7 @@
   "show_continue_watching": false,
   "show_app_name": false,
   "layout": "appletv",
+  "appletv_full": true,
   "continue_style": "carousel",
   "show_weather": false,
   "reddit_min_width": 3840,

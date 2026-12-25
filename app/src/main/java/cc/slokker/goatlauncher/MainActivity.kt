@@ -22,6 +22,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import cc.slokker.goatlauncher.data.ButtonAction
 import cc.slokker.goatlauncher.data.NavSounds
 import cc.slokker.goatlauncher.ui.LauncherRoot
+import coil3.SingletonImageLoader
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -143,6 +145,13 @@ class MainActivity : AppCompatActivity() {
     override fun onStop() {
         AutoStart.launcherVisible = false
         super.onStop()
+        // Com outra app à frente, saem da memória as imagens que não estão no ecrã inicial (os fundos por que já se passou, os
+        // cartões mais ao lado). O Coil só o faz quando o sistema avisa que ela falta, e a quem tem um serviço de
+        // acessibilidade ligado ele quase nunca avisa.
+        lifecycleScope.launch {
+            delay(HIDDEN_MS)
+            if (!AutoStart.launcherVisible) SingletonImageLoader.get(this@MainActivity).memoryCache?.clear()
+        }
     }
 
     override fun onResume() {
@@ -177,6 +186,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private companion object {
+        /** Quem volta logo ao ecrã inicial encontra-o como o deixou. */
+        const val HIDDEN_MS = 5_000L
+
         val WATCH_NEXT_PERMISSIONS = listOf(
             "android.permission.READ_TV_LISTINGS",
             "com.android.providers.tv.permission.READ_EPG_DATA",

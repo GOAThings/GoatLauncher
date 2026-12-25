@@ -81,6 +81,7 @@
     <string name="nasa_hint">Astronomy Picture of the Day</string>
     <string name="movies_this_week">Movies this week</string>
     <string name="movies_this_week_hint">Backdrops of the 10 most popular films this week. Uses TMDB; not endorsed or certified by TMDB.</string>
+    <string name="movies_or_continue">Movies this week and Continue watching never show together: turning one on turns the other off.</string>
     <string name="tmdb_needs_key">Needs your free TMDB key</string>
     <string name="tmdb_key">TMDB key</string>
     <string name="tmdb_key_about">Get a free key at themoviedb.org (Settings → API) and paste the API key or the read access token here. It is saved to your account encrypted, and your other TVs use it too. Uses TMDB; not endorsed or certified by TMDB.</string>
@@ -123,6 +124,16 @@
     <string name="up_next_title">Up next</string>
     <string name="last_channels">Last channels</string>
     <string name="layout_apple_hint">Apps below the favorites dock and large cards, like tvOS</string>
+    <string name="layout_apple_full">Full Apple TV</string>
+    <string name="layout_apple_full_hint">This week\'s movies full screen, six apps and only the clock</string>
+    <string name="film_hint">Press up to see the movie</string>
+    <string name="trailer">Trailer</string>
+    <string name="play">Play</string>
+    <string name="play_in">Play in %1$s</string>
+    <string name="play_movies_in">Play movies in</string>
+    <string name="movie_app_ask">Ask every time</string>
+    <string name="movie_app_search">Search for the movie in %1$s</string>
+    <string name="top_bar_full_hint">With Full Apple TV, the home screen shows only the clock and the settings button.</string>
     <string name="general">General</string>
     <string name="home_screen">Home screen</string>
     <string name="focused_card">Focused card</string>
@@ -163,7 +174,6 @@
     <string name="parental_off">Off: set a code to lock apps</string>
     <string name="unlock_app">Code to open %1$s</string>
     <string name="unlock_settings">Code to change settings</string>
-    <string name="pin_hint">Remote\'s number keys, or ↑ ↓ and OK</string>
     <string name="wrong_pin">Wrong code</string>
     <string name="pin_wait">Too many tries. Try again in %1$s</string>
     <string name="set_pin">Set code</string>

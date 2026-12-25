@@ -81,6 +81,7 @@
     <string name="nasa_hint">오늘의 천문 사진</string>
     <string name="movies_this_week">이번 주 영화</string>
     <string name="movies_this_week_hint">이번 주 가장 인기 있는 영화 10편의 배경 이미지. TMDB를 사용하지만 TMDB의 승인이나 인증을 받지 않았습니다.</string>
+    <string name="movies_or_continue">‘이번 주 영화’와 ‘이어서 보기’는 함께 표시되지 않습니다. 하나를 켜면 다른 하나는 꺼집니다.</string>
     <string name="tmdb_needs_key">무료 TMDB 키가 필요합니다</string>
     <string name="tmdb_key">TMDB 키</string>
     <string name="tmdb_key_about">themoviedb.org(설정 → API)에서 무료 키를 받아 API 키나 읽기 액세스 토큰을 여기에 붙여 넣으세요. 키는 계정에 암호화되어 저장되고 다른 TV에서도 사용됩니다. TMDB를 사용하지만 TMDB의 승인이나 인증을 받지 않았습니다.</string>
@@ -123,6 +124,16 @@
     <string name="up_next_title">다음</string>
     <string name="last_channels">최근 채널</string>
     <string name="layout_apple_hint">즐겨찾기 독 아래에 앱, 큰 카드 (tvOS 스타일)</string>
+    <string name="layout_apple_full">전체 Apple TV</string>
+    <string name="layout_apple_full_hint">이번 주 영화를 전체 화면으로, 앱 6개와 시계만</string>
+    <string name="film_hint">위쪽을 눌러 영화 보기</string>
+    <string name="trailer">예고편</string>
+    <string name="play">재생</string>
+    <string name="play_in">%1$s에서 재생</string>
+    <string name="play_movies_in">영화를 재생할 앱</string>
+    <string name="movie_app_ask">매번 묻기</string>
+    <string name="movie_app_search">%1$s에서 영화를 검색하세요</string>
+    <string name="top_bar_full_hint">전체 Apple TV에서는 홈 화면에 시계와 설정 버튼만 표시됩니다.</string>
     <string name="general">일반</string>
     <string name="home_screen">홈 화면</string>
     <string name="focused_card">선택된 카드</string>
@@ -163,7 +174,6 @@
     <string name="parental_off">꺼짐: 코드를 설정해 앱을 잠그세요</string>
     <string name="unlock_app">%1$s 열기 코드</string>
     <string name="unlock_settings">설정 변경 코드</string>
-    <string name="pin_hint">리모컨 숫자 버튼 또는 ↑ ↓ 와 OK</string>
     <string name="wrong_pin">코드가 틀렸어요</string>
     <string name="pin_wait">시도 횟수가 너무 많아요. %1$s 후에 다시 해 보세요</string>
     <string name="set_pin">코드 설정</string>

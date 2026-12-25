@@ -81,6 +81,7 @@
     <string name="nasa_hint">A imagem de astronomia do dia</string>
     <string name="movies_this_week">Filmes da semana</string>
     <string name="movies_this_week_hint">Imagens dos 10 filmes mais populares da semana. Usa o TMDB, sem aprovação nem certificação do TMDB.</string>
+    <string name="movies_or_continue">Os Filmes da semana e o Continuar a ver nunca aparecem juntos: ligar um desliga o outro.</string>
     <string name="tmdb_needs_key">Precisa da tua chave grátis do TMDB</string>
     <string name="tmdb_key">Chave do TMDB</string>
     <string name="tmdb_key_about">Cria uma chave grátis em themoviedb.org (Definições → API) e cola aqui a chave da API ou o token de leitura. Fica guardada na tua conta, cifrada, e as tuas outras TVs também a usam. Usa o TMDB, sem aprovação nem certificação do TMDB.</string>
@@ -123,6 +124,16 @@
     <string name="up_next_title">A seguir</string>
     <string name="last_channels">Últimos canais</string>
     <string name="layout_apple_hint">Apps por baixo da doca dos favoritos e cartões grandes, como no tvOS</string>
+    <string name="layout_apple_full">Apple TV completa</string>
+    <string name="layout_apple_full_hint">Os filmes da semana em ecrã inteiro, seis apps e só o relógio</string>
+    <string name="film_hint">Carrega para cima para ver o filme</string>
+    <string name="trailer">Trailer</string>
+    <string name="play">Ver</string>
+    <string name="play_in">Ver em %1$s</string>
+    <string name="play_movies_in">Ver filmes em</string>
+    <string name="movie_app_ask">Perguntar sempre</string>
+    <string name="movie_app_search">Procura o filme em %1$s</string>
+    <string name="top_bar_full_hint">Com a Apple TV completa, o ecrã inicial só mostra o relógio e o botão das definições.</string>
     <string name="general">Geral</string>
     <string name="home_screen">Ecrã inicial</string>
     <string name="focused_card">Cartão com foco</string>
@@ -163,7 +174,6 @@
     <string name="parental_off">Desligado: define um código para bloquear apps</string>
     <string name="unlock_app">Código para abrir %1$s</string>
     <string name="unlock_settings">Código para mexer nas definições</string>
-    <string name="pin_hint">Números do comando, ou ↑ ↓ e OK</string>
     <string name="wrong_pin">Código errado</string>
     <string name="pin_wait">Demasiadas tentativas. Tenta outra vez daqui a %1$s</string>
     <string name="set_pin">Definir código</string>

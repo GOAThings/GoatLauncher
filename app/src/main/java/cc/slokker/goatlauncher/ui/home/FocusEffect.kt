@@ -56,7 +56,6 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import cc.slokker.goatlauncher.data.AccountSettings
-import cc.slokker.goatlauncher.ui.theme.ControlRadius
 import cc.slokker.goatlauncher.ui.theme.GoatColors
 import kotlin.math.abs
 
@@ -99,15 +98,6 @@ fun parseColor(spec: String): Color? =
 
 fun colorSpec(color: Color?): String =
     color?.let { "#%06X".format(it.toArgb() and 0xFFFFFF) } ?: AccountSettings.COLOR_AUTO
-
-/** O canto dos cartões das apps (Definições → Aparência → Cantos): o efeito de foco segue-o. */
-val LocalTileCorner = staticCompositionLocalOf { ControlRadius }
-
-fun tileCorner(spec: String): Dp = when (spec) {
-    AccountSettings.CORNERS_SQUARE -> 2.dp
-    AccountSettings.CORNERS_ROUND -> 16.dp
-    else -> ControlRadius
-}
 
 /**
  * A cor de destaque da interface (interruptores ligados, o separador aberto, as barras de progresso): a cor do foco
@@ -154,8 +144,9 @@ fun vividColor(pixels: IntArray): Color? {
     return Color(android.graphics.Color.HSVToColor(hsv))
 }
 
-/** Quanto o cartão com foco cresce. */
+/** Quanto o cartão com foco cresce; no tema Apple TV, mais ([FullTv.FOCUS_SCALE]). */
 const val FocusScale = 1.1f
+val LocalFocusScale = staticCompositionLocalOf { FocusScale }
 
 /**
  * O movimento do foco (crescer, acender), como na Apple TV. Medido num vídeo do tvOS (60 fps): metade aos ~0,17 s,
@@ -195,7 +186,7 @@ fun Modifier.focusEffect(
     focused: Boolean,
     appColor: Color,
     moving: Boolean = false,
-    corner: Dp = LocalTileCorner.current,
+    corner: Dp = LocalHomeShapes.current.tile,
     style: FocusStyle = LocalFocusStyle.current,
 ): Modifier {
     val shown by animateFloatAsState(if (focused) 1f else 0f, FocusSpring, label = "focus")

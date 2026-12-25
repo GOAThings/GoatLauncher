@@ -217,6 +217,14 @@ object GoatIcons {
         icon("Delete", "M6,19c0,1.1 0.9,2 2,2h8c1.1,0 2,-0.9 2,-2V7H6v12zM19,4h-3.5l-1,-1h-5l-1,1H5v2h14V4z")
     }
 
+    val Backspace: ImageVector by lazy {
+        icon(
+            "Backspace",
+            "M22,3H7c-0.69,0 -1.23,0.35 -1.59,0.88L0,12l5.41,8.11c0.36,0.53 0.9,0.89 1.59,0.89h15c1.1,0 2,-0.9 2,-2V5c0,-1.1 -0.9,-2 -2,-2z" +
+                "M19,15.59L17.59,17 14,13.41 10.41,17 9,15.59 12.59,12 9,8.41 10.41,7 14,10.59 17.59,7 19,8.41 15.41,12 19,15.59z",
+        )
+    }
+
     /** Um ícone de traço (pontas redondas), em vez de uma forma cheia. */
     private fun strokeIcon(name: String, path: String, width: Float) = ImageVector.Builder(
         name = name,

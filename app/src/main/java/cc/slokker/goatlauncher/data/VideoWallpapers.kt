@@ -40,7 +40,8 @@ object VideoWallpapers {
         Entry("night", "Ocean Moon Glint and City Night Lights in 4K.webm", { it.videoNight }, "NASA Johnson Space Center", "Public domain"),
         Entry("aurora", "Alaskan Aurora Time Lapse (SVS15077).webm", { it.videoAurora }, "NASA Scientific Visualization Studio", "Public domain"),
         Entry("peak", "Lenticular cloud over Longs Peak, Colorado (time lapse).ogv", { it.videoPeak }, "Stepleton", "CC0"),
-        Entry("clouds", "Time Lapse Clouds above Steens Mountain (36203941112).webm", { it.videoClouds }, "BLM Oregon & Washington", "Public domain"),
+        // O último segundo do original é preto.
+        Entry("clouds", "Time Lapse Clouds above Steens Mountain (36203941112).webm", { it.videoClouds }, "BLM Oregon & Washington", "Public domain", endSec = 28),
         Entry("fog", "Morning Fog on Lake BRoll 10s.webm", { it.videoFog }, "Alabama Extension", "CC0"),
     )
 

@@ -8,14 +8,16 @@ A home screen for Android TV and Google TV.
 
 | | |
 |---|---|
+| ![Apple TV theme: this week's movies](docs/screenshots/apple-tv-theme.jpg) | ![Apple TV theme: a movie with Play and Trailer](docs/screenshots/apple-tv-movie.jpg) |
 | ![Continue watching: Spotlight](docs/screenshots/home-android-tv.jpg) | ![Continue watching: Spotlight with what's next](docs/screenshots/home-android-tv-spotlight-next.jpg) |
 | ![GoatTV's last channels](docs/screenshots/home-android-tv-last-channels.jpg) | ![Continue watching: all apps in one list](docs/screenshots/home-android-tv-all-apps.jpg) |
 | ![Continue watching: row of cards](docs/screenshots/home-android-tv-cards.jpg) | ![Continue watching: apps on the side](docs/screenshots/home-android-tv-side.jpg) |
 | ![Continue watching: carousel](docs/screenshots/home-android-tv-carousel.jpg) | ![Continue watching off](docs/screenshots/home-android-tv-off.jpg) |
 | ![Home, tvOS style](docs/screenshots/home-tvos-day.jpg) | ![Home, tvOS style at night](docs/screenshots/home-tvos-night.jpg) |
-| ![Apps tab](docs/screenshots/apps-tab.jpg) | ![Settings](docs/screenshots/settings.jpg) |
-| ![Settings, wallpaper](docs/screenshots/settings-wallpaper.jpg) | ![Settings, sleep timer](docs/screenshots/sleep-timer.jpg) |
+| ![Apps tab](docs/screenshots/apps-tab.jpg) | ![Apple TV theme: the other apps](docs/screenshots/apple-tv-apps.jpg) |
+| ![Settings](docs/screenshots/settings.jpg) | ![Settings, wallpaper](docs/screenshots/settings-wallpaper.jpg) |
 | ![Appearance, Android TV style](docs/screenshots/appearance-android-tv.jpg) | ![Appearance, tvOS style](docs/screenshots/appearance-tvos.jpg) |
+| ![Settings, sleep timer](docs/screenshots/sleep-timer.jpg) | ![Parental control code](docs/screenshots/code.jpg) |
 | ![Aurora focus effect](docs/screenshots/effect-aurora.jpg) | ![Floating ring focus effect](docs/screenshots/effect-floating-ring.jpg) |
 | ![App menu](docs/screenshots/app-menu.jpg) | ![App menu on a bright wallpaper](docs/screenshots/app-menu-bright.jpg) |
 
@@ -46,8 +48,11 @@ Once installed, the launcher finds new versions by itself (Settings → Updates)
   spotlight, spotlight with what's next, apps on the side, carousel or all apps in one list), including YouTube
   with a linked Google account.
 - Two layouts: Android TV style or tvOS style.
+- **Apple TV theme**: this week's movies full screen (with your own free TMDB key), each with its trailer and a Play
+  button that opens it in the app you choose.
 - Hide, rename, reorder and change the icon of any app.
-- Wallpapers: built-in, your own images, or a photo of the day from Wikimedia Commons or NASA, darker at night.
+- Wallpapers: built-in, your own images, a photo of the day from Wikimedia Commons or NASA, or this week's movies,
+  darker at night.
 - Focus effects and animations.
 - Ambient mode and screensaver.
 - Sleep timer, in Settings or on a button of the remote.

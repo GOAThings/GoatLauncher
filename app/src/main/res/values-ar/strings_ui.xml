@@ -81,6 +81,7 @@
     <string name="nasa_hint">صورة اليوم الفلكية</string>
     <string name="movies_this_week">أفلام الأسبوع</string>
     <string name="movies_this_week_hint">خلفيات أشهر 10 أفلام هذا الأسبوع. يستخدم TMDB دون اعتماد أو مصادقة من TMDB.</string>
+    <string name="movies_or_continue">لا تظهر «أفلام الأسبوع» و«متابعة المشاهدة» معًا أبدًا: تشغيل إحداهما يوقف الأخرى.</string>
     <string name="tmdb_needs_key">يحتاج إلى مفتاح TMDB المجاني الخاص بك</string>
     <string name="tmdb_key">مفتاح TMDB</string>
     <string name="tmdb_key_about">احصل على مفتاح مجاني من themoviedb.org (الإعدادات ← API) والصق هنا مفتاح API أو رمز الوصول للقراءة. يُحفظ مشفّرًا في حسابك وتستخدمه أجهزة التلفاز الأخرى أيضًا. يستخدم TMDB دون اعتماد أو مصادقة من TMDB.</string>
@@ -123,6 +124,16 @@
     <string name="up_next_title">التالي</string>
     <string name="last_channels">آخر القنوات</string>
     <string name="layout_apple_hint">التطبيقات أسفل شريط المفضلة وبطاقات كبيرة، كما في tvOS</string>
+    <string name="layout_apple_full">Apple TV الكاملة</string>
+    <string name="layout_apple_full_hint">أفلام الأسبوع بملء الشاشة وستة تطبيقات والساعة فقط</string>
+    <string name="film_hint">اضغط لأعلى لعرض الفيلم</string>
+    <string name="trailer">الإعلان الترويجي</string>
+    <string name="play">تشغيل</string>
+    <string name="play_in">التشغيل في %1$s</string>
+    <string name="play_movies_in">تشغيل الأفلام في</string>
+    <string name="movie_app_ask">السؤال في كل مرة</string>
+    <string name="movie_app_search">ابحث عن الفيلم في %1$s</string>
+    <string name="top_bar_full_hint">مع Apple TV الكاملة، تعرض الشاشة الرئيسية الساعة وزر الإعدادات فقط.</string>
     <string name="general">عام</string>
     <string name="home_screen">الشاشة الرئيسية</string>
     <string name="focused_card">البطاقة المحددة</string>
@@ -163,7 +174,6 @@
     <string name="parental_off">متوقفة: عيّن رمزًا لقفل التطبيقات</string>
     <string name="unlock_app">الرمز لفتح %1$s</string>
     <string name="unlock_settings">الرمز لتغيير الإعدادات</string>
-    <string name="pin_hint">أزرار الأرقام في جهاز التحكم، أو ↑ ↓ وOK</string>
     <string name="wrong_pin">رمز خاطئ</string>
     <string name="pin_wait">محاولات كثيرة جدًا. حاول مرة أخرى بعد %1$s</string>
     <string name="set_pin">تعيين رمز</string>

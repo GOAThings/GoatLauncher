@@ -15,6 +15,8 @@ internal enum class Page(private val parentOf: (hasPin: Boolean) -> Page?, priva
     /** A versão nova por instalar: o que traz. */
     NewVersion({ Page.Main }, { s, args -> args.newVersion?.let(s::versionNumber) ?: s.updates }),
     Appearance({ Page.Main }, { s, _ -> s.appearance }),
+    /** A app onde a página de um filme o abre (o tema Apple TV). */
+    MovieApp({ Page.Appearance }, { s, _ -> s.playMoviesIn }),
     /** O relógio, a saudação, o tempo e os botões da barra de cima do ecrã inicial. */
     TopBar({ Page.Main }, { s, _ -> s.topBar }),
     Wallpaper({ Page.Main }, { s, _ -> s.wallpaper }),

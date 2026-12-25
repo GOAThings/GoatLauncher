@@ -81,6 +81,7 @@
     <string name="nasa_hint">Dagens astronomibild</string>
     <string name="movies_this_week">Veckans filmer</string>
     <string name="movies_this_week_hint">Bilder från veckans 10 populäraste filmer. Använder TMDB; inte godkänt eller certifierat av TMDB.</string>
+    <string name="movies_or_continue">Veckans filmer och Fortsätt titta visas aldrig samtidigt: slår du på det ena stängs det andra av.</string>
     <string name="tmdb_needs_key">Kräver din kostnadsfria TMDB-nyckel</string>
     <string name="tmdb_key">TMDB-nyckel</string>
     <string name="tmdb_key_about">Hämta en kostnadsfri nyckel på themoviedb.org (Settings → API) och klistra in API-nyckeln eller lästoken här. Den sparas krypterad i ditt konto och används även av dina andra tv-apparater. Använder TMDB; inte godkänt eller certifierat av TMDB.</string>
@@ -123,6 +124,16 @@
     <string name="up_next_title">Nästa</string>
     <string name="last_channels">Senaste kanalerna</string>
     <string name="layout_apple_hint">Appar under favoritdockan och stora kort, som i tvOS</string>
+    <string name="layout_apple_full">Hela Apple TV</string>
+    <string name="layout_apple_full_hint">Veckans filmer i helskärm, sex appar och bara klockan</string>
+    <string name="film_hint">Tryck uppåt för att se filmen</string>
+    <string name="trailer">Trailer</string>
+    <string name="play">Spela</string>
+    <string name="play_in">Spela i %1$s</string>
+    <string name="play_movies_in">Spela filmer i</string>
+    <string name="movie_app_ask">Fråga varje gång</string>
+    <string name="movie_app_search">Sök efter filmen i %1$s</string>
+    <string name="top_bar_full_hint">Med Hela Apple TV visar hemskärmen bara klockan och knappen för inställningar.</string>
     <string name="general">Allmänt</string>
     <string name="home_screen">Hemskärm</string>
     <string name="focused_card">Markerat kort</string>
@@ -163,7 +174,6 @@
     <string name="parental_off">Av: ange en kod för att låsa appar</string>
     <string name="unlock_app">Kod för att öppna %1$s</string>
     <string name="unlock_settings">Kod för att ändra inställningar</string>
-    <string name="pin_hint">Fjärrkontrollens sifferknappar, eller ↑ ↓ och OK</string>
     <string name="wrong_pin">Fel kod</string>
     <string name="pin_wait">För många försök. Försök igen om %1$s</string>
     <string name="set_pin">Ange kod</string>

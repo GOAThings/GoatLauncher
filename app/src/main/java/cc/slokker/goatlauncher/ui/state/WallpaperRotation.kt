@@ -9,6 +9,7 @@ import cc.slokker.goatlauncher.data.ImageImport
 import cc.slokker.goatlauncher.data.OnlinePhoto
 import cc.slokker.goatlauncher.data.OnlineWallpapers
 import cc.slokker.goatlauncher.data.Wallpaper
+import cc.slokker.goatlauncher.data.wallpaper
 import coil3.SingletonImageLoader
 import coil3.request.ErrorResult
 import coil3.request.ImageRequest
@@ -18,6 +19,7 @@ import coil3.size.Scale
 import coil3.toBitmap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -91,6 +93,23 @@ class WallpaperRotation(
 
     private var started = false
 
+    /** A foto que a pessoa escolheu (os filmes do tema Apple TV, com ‹ ›), e o carregar dela. */
+    private val picked = MutableStateFlow<OnlinePhoto?>(null)
+    private var pickJob: Job? = null
+
+    /**
+     * Mostra [photo], uma das da fonte de agora, assim que estiver carregada. Fica o intervalo inteiro, como uma que a rotação
+     * tivesse escolhido agora, seja do tom que for.
+     */
+    fun show(photo: OnlinePhoto) {
+        pickJob?.cancel()
+        pickJob = scope.launch {
+            if (preload(photo.url) == null) return@launch
+            picked.value = photo
+            _photo.value = photo
+        }
+    }
+
     /** Ao arrancar o ecrã (depois de tudo o resto estar pronto: a escolha corre já até esperar). Só a primeira vez conta. */
     fun start() {
         if (started) return
@@ -98,8 +117,9 @@ class WallpaperRotation(
         scope.launch {
             // Fotos online: mostra uma e troca-a a cada AccountSettings.wallpaperMinutes.
             var lastNight: Boolean? = null
-            combine(account, night) { a, n -> PhotoRotation(a.wallpaper, a.photoMinWidth, a.wallpaperMinutes * 60_000L, n) }
-                .distinctUntilChanged().collectLatest { (wp, minWidth, rotateMs, night) ->
+            var lastPick: OnlinePhoto? = null
+            combine(account, night, picked) { a, n, p -> PhotoRotation(a.wallpaper, a.photoMinWidth, a.wallpaperMinutes * 60_000L, n, p) }
+                .distinctUntilChanged().collectLatest { (wp, minWidth, rotateMs, night, pick) ->
                     val source = sources(wp)
                     if (source == null) {
                         _photo.value = null
@@ -110,6 +130,12 @@ class WallpaperRotation(
                     // Trocar dia/noite pede logo uma foto do tom certo.
                     var next = lastNight != null && lastNight != night
                     lastNight = night
+                    if (pick != null && pick != lastPick) {
+                        lastPick = pick
+                        source.pool.keep(source.id, pick.url)
+                        wait(rotateMs)
+                        next = true
+                    }
                     while (true) {
                         // Um intervalo mais curto do que o tempo que a foto já leva troca-a logo (ver PhotoPool.current).
                         if (showPhoto(source, next, minWidth, night, rotateMs)) {
@@ -227,7 +253,7 @@ class WallpaperRotation(
 }
 
 /** O que decide a rotação das fotos online: mudar qualquer um recomeça-a. */
-private data class PhotoRotation(val wallpaper: Wallpaper, val minWidth: Int, val rotateMs: Long, val night: Boolean)
+private data class PhotoRotation(val wallpaper: Wallpaper, val minWidth: Int, val rotateMs: Long, val night: Boolean, val picked: OnlinePhoto?)
 
 /** As imagens pelo Coil, na mesma cache que o ecrã usa para as desenhar. */
 class CoilWallpaperImages(private val context: Context) : WallpaperImages {
@@ -236,6 +262,7 @@ class CoilWallpaperImages(private val context: Context) : WallpaperImages {
         val result = SingletonImageLoader.get(context).execute(
             ImageRequest.Builder(context)
                 .data(url)
+                .wallpaper(skipGiants = true)
                 .size(metrics.widthPixels, metrics.heightPixels)
                 .scale(Scale.FILL)
                 .build(),
@@ -258,7 +285,7 @@ class CoilWallpaperImages(private val context: Context) : WallpaperImages {
     /** Numa cópia de 32×18 (barata). */
     override suspend fun luminance(data: Any): Double? = withContext(Dispatchers.IO) {
         val result = SingletonImageLoader.get(context).execute(
-            ImageRequest.Builder(context).data(data).size(32, 18).allowHardware(false).build(),
+            ImageRequest.Builder(context).data(data).wallpaper().size(32, 18).allowHardware(false).build(),
         )
         val bmp = (result as? SuccessResult)?.image?.toBitmap() ?: return@withContext null
         val px = IntArray(bmp.width * bmp.height).also { bmp.getPixels(it, 0, bmp.width, 0, 0, bmp.width, bmp.height) }
@@ -270,7 +297,7 @@ class CoilWallpaperImages(private val context: Context) : WallpaperImages {
     /** Numa cópia com [FRAME_SIZE] px no lado maior (chega para faixas de 1%). */
     override suspend fun framed(url: String): Boolean? = withContext(Dispatchers.IO) {
         val result = SingletonImageLoader.get(context).execute(
-            ImageRequest.Builder(context).data(url).size(FRAME_SIZE, FRAME_SIZE).scale(Scale.FIT).allowHardware(false).build(),
+            ImageRequest.Builder(context).data(url).wallpaper().size(FRAME_SIZE, FRAME_SIZE).scale(Scale.FIT).allowHardware(false).build(),
         )
         val bmp = (result as? SuccessResult)?.image?.toBitmap() ?: return@withContext null
         val px = IntArray(bmp.width * bmp.height).also { bmp.getPixels(it, 0, bmp.width, 0, 0, bmp.width, bmp.height) }

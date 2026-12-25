@@ -48,6 +48,7 @@ class PersistedNamesTest {
             listOf("weather", "temp", "code", "day", "lat", "lon", "city", "loc_at", "forecast"),
             with(WeatherSource.Prefs) { listOf(FILE, TEMP, CODE, DAY, LAT, LON, CITY, LOC_AT, FORECAST) },
         )
+        assertEquals(listOf("realfin", "profile"), listOf(RealFinMemory.PREFS, RealFinMemory.KEY_PROFILE))
         // As fotos do fundo: um ficheiro por fonte, chaves "<id>.<chave>" (o id é "potd" ou "apod").
         assertEquals(
             listOf("wikimedia_wallpapers", "nasa_wallpapers", "free_wallpapers", "tmdb_wallpapers", "reddit_wallpapers"),
@@ -56,6 +57,10 @@ class PersistedNamesTest {
         assertEquals(
             listOf("shown_url", "shown_at", "list", "fetched_at"),
             listOf(PhotoPool.KEY_SHOWN_URL, PhotoPool.KEY_SHOWN_AT, PhotoPool.KEY_LIST, PhotoPool.KEY_FETCHED_AT),
+        )
+        assertEquals(
+            listOf("tmdb_films", "films", "language", "fetched_at"),
+            listOf(FilmSource.PREFS, FilmSource.KEY_FILMS, FilmSource.KEY_LANGUAGE, FilmSource.KEY_AT),
         )
     }
 

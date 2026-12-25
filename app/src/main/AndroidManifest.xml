@@ -152,6 +152,11 @@
             android:name=".InstallResultReceiver"
             android:exported="false" />
 
+        <!-- Volta a abrir o processo que se fechou com a TV a dormir (ver FreshProcess). -->
+        <receiver
+            android:name=".FreshProcessReceiver"
+            android:exported="false" />
+
         <receiver
             android:name=".PackageReplacedReceiver"
             android:exported="false">

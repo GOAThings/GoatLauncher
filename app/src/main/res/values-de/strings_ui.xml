@@ -81,6 +81,7 @@
     <string name="nasa_hint">Das Astronomiebild des Tages</string>
     <string name="movies_this_week">Filme der Woche</string>
     <string name="movies_this_week_hint">Hintergrundbilder der 10 beliebtesten Filme dieser Woche. Nutzt TMDB, ohne Billigung oder Zertifizierung durch TMDB.</string>
+    <string name="movies_or_continue">„Filme der Woche“ und „Weiterschauen“ erscheinen nie zusammen: Schaltest du eins ein, geht das andere aus.</string>
     <string name="tmdb_needs_key">Braucht deinen kostenlosen TMDB-Schlüssel</string>
     <string name="tmdb_key">TMDB-Schlüssel</string>
     <string name="tmdb_key_about">Hol dir einen kostenlosen Schlüssel auf themoviedb.org (Einstellungen → API) und füge hier den API-Schlüssel oder das Lesezugriffstoken ein. Er wird verschlüsselt in deinem Konto gespeichert und deine anderen Fernseher nutzen ihn auch. Nutzt TMDB, ohne Billigung oder Zertifizierung durch TMDB.</string>
@@ -123,6 +124,16 @@
     <string name="up_next_title">Als Nächstes</string>
     <string name="last_channels">Letzte Sender</string>
     <string name="layout_apple_hint">Apps unter dem Favoriten-Dock und große Karten, wie bei tvOS</string>
+    <string name="layout_apple_full">Apple TV komplett</string>
+    <string name="layout_apple_full_hint">Filme der Woche im Vollbild, sechs Apps und nur die Uhr</string>
+    <string name="film_hint">Nach oben drücken, um den Film zu sehen</string>
+    <string name="trailer">Trailer</string>
+    <string name="play">Ansehen</string>
+    <string name="play_in">In %1$s ansehen</string>
+    <string name="play_movies_in">Filme ansehen in</string>
+    <string name="movie_app_ask">Jedes Mal fragen</string>
+    <string name="movie_app_search">Suche den Film in %1$s</string>
+    <string name="top_bar_full_hint">Mit „Apple TV komplett“ zeigt der Startbildschirm nur die Uhr und den Knopf für die Einstellungen.</string>
     <string name="general">Allgemein</string>
     <string name="home_screen">Startbildschirm</string>
     <string name="focused_card">Fokussierte Karte</string>
@@ -163,7 +174,6 @@
     <string name="parental_off">Aus: Lege einen Code fest, um Apps zu sperren</string>
     <string name="unlock_app">Code zum Öffnen von %1$s</string>
     <string name="unlock_settings">Code zum Ändern der Einstellungen</string>
-    <string name="pin_hint">Zifferntasten der Fernbedienung oder ↑ ↓ und OK</string>
     <string name="wrong_pin">Falscher Code</string>
     <string name="pin_wait">Zu viele Versuche. Erneut versuchen in %1$s</string>
     <string name="set_pin">Code festlegen</string>

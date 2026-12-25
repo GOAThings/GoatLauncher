@@ -254,6 +254,10 @@ class HomeStateTest {
         assertEquals(HomeAction.Swallow to HomeAction.BackToHome, both(HomeKey.Back, home.copy(onApps = true)))
         assertEquals(HomeAction.Swallow to HomeAction.BackToDock, both(HomeKey.Back, home.copy(appleTv = true, scrolled = true)))
         assertEquals(HomeAction.Swallow to HomeAction.Swallow, both(HomeKey.Back, home.copy(appleTv = true)))
+        // A página do filme fecha-se; um menu ou o código por cima dela, primeiro.
+        val film = home.copy(appleTv = true, filmOpen = true)
+        assertEquals(HomeAction.Swallow to HomeAction.CloseFilm, both(HomeKey.Back, film))
+        assertEquals(HomeAction.Swallow to HomeAction.CancelPin, both(HomeKey.Back, film.copy(pinOpen = true)))
     }
 
     @Test

@@ -81,6 +81,7 @@
     <string name="nasa_hint">Астрономическая картинка дня</string>
     <string name="movies_this_week">Фильмы недели</string>
     <string name="movies_this_week_hint">Кадры из 10 самых популярных фильмов недели. Использует TMDB, без одобрения или сертификации TMDB.</string>
+    <string name="movies_or_continue">«Фильмы недели» и «Продолжить просмотр» никогда не показываются вместе: включение одного отключает другое.</string>
     <string name="tmdb_needs_key">Нужен ваш бесплатный ключ TMDB</string>
     <string name="tmdb_key">Ключ TMDB</string>
     <string name="tmdb_key_about">Получите бесплатный ключ на themoviedb.org (Настройки → API) и вставьте сюда ключ API или токен доступа на чтение. Он сохраняется в вашем аккаунте в зашифрованном виде, и ваши другие телевизоры тоже его используют. Использует TMDB, без одобрения или сертификации TMDB.</string>
@@ -123,6 +124,16 @@
     <string name="up_next_title">Далее</string>
     <string name="last_channels">Последние каналы</string>
     <string name="layout_apple_hint">Приложения под доком избранного и большие карточки, как в tvOS</string>
+    <string name="layout_apple_full">Полный Apple TV</string>
+    <string name="layout_apple_full_hint">Фильмы недели на весь экран, шесть приложений и только часы</string>
+    <string name="film_hint">Нажмите вверх, чтобы увидеть фильм</string>
+    <string name="trailer">Трейлер</string>
+    <string name="play">Смотреть</string>
+    <string name="play_in">Смотреть в %1$s</string>
+    <string name="play_movies_in">Смотреть фильмы в</string>
+    <string name="movie_app_ask">Спрашивать каждый раз</string>
+    <string name="movie_app_search">Найдите фильм в %1$s</string>
+    <string name="top_bar_full_hint">С «Полным Apple TV» на главном экране видны только часы и кнопка настроек.</string>
     <string name="general">Общие</string>
     <string name="home_screen">Главный экран</string>
     <string name="focused_card">Карточка в фокусе</string>
@@ -163,7 +174,6 @@
     <string name="parental_off">Выкл.: задайте код, чтобы блокировать приложения</string>
     <string name="unlock_app">Код для открытия %1$s</string>
     <string name="unlock_settings">Код для изменения настроек</string>
-    <string name="pin_hint">Цифры на пульте или ↑ ↓ и OK</string>
     <string name="wrong_pin">Неверный код</string>
     <string name="pin_wait">Слишком много попыток. Повторите через %1$s</string>
     <string name="set_pin">Задать код</string>

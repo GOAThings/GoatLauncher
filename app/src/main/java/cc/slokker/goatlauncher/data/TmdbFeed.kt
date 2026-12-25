@@ -52,7 +52,8 @@ class TmdbFeed(
         /** A chave como o utilizador a colou: sem espaços nem "Bearer " à frente. */
         fun cleanKey(text: String): String = text.trim().removePrefix("Bearer ").trim()
 
-        private fun isReadToken(key: String) = key.length > 40
+        /** O token de leitura da v4 é longo; a chave da v3 tem 32 caracteres. */
+        internal fun isReadToken(key: String) = key.length > 40
 
         /** Os primeiros [COUNT] filmes com backdrop: o título (com o ano) e a imagem. */
         fun parse(json: String): List<OnlinePhoto> {

@@ -20,11 +20,11 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Icon
 import cc.slokker.goatlauncher.ui.common.GoatIcons
-import cc.slokker.goatlauncher.ui.theme.ControlRadius
 import cc.slokker.goatlauncher.ui.theme.GoatColors
 
 /**
@@ -33,10 +33,11 @@ import cc.slokker.goatlauncher.ui.theme.GoatColors
  */
 @Composable
 internal fun BoxScope.UpdateBadge() {
+    val at = LocalHomeShapes.current.badged
     Box(
         Modifier
             .align(Alignment.TopEnd)
-            .offset(x = BadgeSize / 2 - BadgeFromEnd, y = BadgeFromTop - BadgeSize / 2)
+            .offset(x = BadgeSize / 2 - at.fromEnd, y = at.fromTop - BadgeSize / 2)
             .size(BadgeSize)
             .background(GoatColors.Badge, CircleShape),
         contentAlignment = Alignment.Center,
@@ -45,22 +46,21 @@ internal fun BoxScope.UpdateBadge() {
     }
 }
 
-/** Os cantos dos botões da barra de cima, com um recorte redondo no sítio do [UpdateBadge]. */
-internal object BadgeNotch : Shape {
+/**
+ * Um botão da barra de cima, com cantos de [radius], e um recorte redondo no sítio do [UpdateBadge]: o centro dele fica a
+ * [fromEnd] do lado do botão e a [fromTop] do cimo.
+ */
+internal class BadgeNotch(private val radius: Dp, val fromEnd: Dp, val fromTop: Dp) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline = with(density) {
-        val fromEnd = BadgeFromEnd.toPx()
-        val center = Offset(if (layoutDirection == LayoutDirection.Rtl) fromEnd else size.width - fromEnd, BadgeFromTop.toPx())
-        val button = Path().apply { addRoundRect(RoundRect(0f, 0f, size.width, size.height, CornerRadius(ControlRadius.toPx()))) }
+        val end = fromEnd.toPx()
+        val center = Offset(if (layoutDirection == LayoutDirection.Rtl) end else size.width - end, fromTop.toPx())
+        val button = Path().apply { addRoundRect(RoundRect(0f, 0f, size.width, size.height, CornerRadius(radius.toPx()))) }
         val gap = Path().apply { addOval(Rect(center, (BadgeSize / 2 + BadgeGap).toPx())) }
         Outline.Generic(Path.combine(PathOperation.Difference, button, gap))
     }
 }
 
 private val BadgeSize = 18.dp
-
-/** O centro do símbolo: a esta distância do lado do botão e do cimo dele. */
-private val BadgeFromEnd = 2.dp
-private val BadgeFromTop = 1.dp
 
 /** O que fica à vista do fundo entre o símbolo e o botão. */
 private val BadgeGap = 2.5.dp

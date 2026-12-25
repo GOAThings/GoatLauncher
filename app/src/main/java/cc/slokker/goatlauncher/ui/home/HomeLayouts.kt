@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -103,7 +102,7 @@ private fun HeroLogo(item: WatchNextItem, modifier: Modifier = Modifier) {
     Box(
         modifier
             .size(width = 176.dp, height = 99.dp)
-            .background(GoatColors.CardSurface, GoatShapes.Control)
+            .background(GoatColors.CardSurface, LocalHomeShapes.current.card)
             .padding(14.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -164,7 +163,7 @@ fun UpNextPanel(
     Column(
         modifier
             .width(UpNextWidth)
-            .glass()
+            .glass(LocalHomeShapes.current.panel)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -210,7 +209,7 @@ fun ChannelUpNextPanel(item: WatchNextItem, modifier: Modifier = Modifier) {
     Column(
         modifier
             .width(UpNextWidth)
-            .glass()
+            .glass(LocalHomeShapes.current.panel)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -248,7 +247,7 @@ private const val UP_NEXT_PROGRAMMES = 3
 /** A imagem pequena de um conteúdo: a cena a encher, ou o logo de um canal inteiro sobre fundo escuro. */
 @Composable
 private fun Thumb(item: WatchNextItem, modifier: Modifier) {
-    Box(modifier.clip(GoatShapes.Small).background(GoatColors.CardSurface), contentAlignment = Alignment.Center) {
+    Box(modifier.clip(LocalHomeShapes.current.thumb).background(GoatColors.CardSurface), contentAlignment = Alignment.Center) {
         if (item.imageUri != null) {
             AsyncImage(
                 model = item.imageUri,
@@ -279,6 +278,7 @@ internal fun CarouselShelf(
     val armedScale by animateFloatAsState(if (press.armed) ArmedScale else 1f, tween(120), label = "armed")
     val current = items.getOrNull(index) ?: return
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val shape = LocalHomeShapes.current.carousel
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
@@ -322,7 +322,7 @@ internal fun CarouselShelf(
                             scaleY = scale
                         }
                         .size(width = width, height = height)
-                        .clip(CarouselShape),
+                        .clip(shape),
                 ) {
                     CarouselCard(item, height, Modifier)
                     // Os vizinhos escurecidos (não transparentes: o fundo não aparece através deles).
@@ -340,7 +340,7 @@ internal fun CarouselShelf(
             }
         }
         // O contorno do foco fica parado no meio; os cartões passam por baixo dele.
-        if (focused) Box(Modifier.zIndex(3f).size(width = width, height = height).border(4.dp, GoatColors.FocusRing, CarouselShape))
+        if (focused) Box(Modifier.zIndex(3f).size(width = width, height = height).border(4.dp, GoatColors.FocusRing, shape))
     }
 }
 
@@ -373,12 +373,10 @@ private fun CarouselText(app: LauncherApp, item: WatchNextItem, width: Dp, modif
     }
 }
 
-private val CarouselShape = RoundedCornerShape(18.dp)
-
 /** Um cartão do carrossel: a imagem 16:9 com [height] de altura (os logos dos canais inteiros, ao centro). */
 @Composable
 private fun CarouselCard(item: WatchNextItem, height: Dp, modifier: Modifier) {
-    Box(modifier.size(width = height * 16 / 9, height = height).clip(CarouselShape).background(GoatColors.CardSurface), contentAlignment = Alignment.Center) {
+    Box(modifier.size(width = height * 16 / 9, height = height).background(GoatColors.CardSurface), contentAlignment = Alignment.Center) {
         if (item.imageUri != null) {
             AsyncImage(
                 model = item.imageUri,

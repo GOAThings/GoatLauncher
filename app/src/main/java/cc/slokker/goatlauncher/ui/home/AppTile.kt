@@ -36,17 +36,19 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import cc.slokker.goatlauncher.data.LauncherApp
 import cc.slokker.goatlauncher.ui.theme.GoatColors
-import cc.slokker.goatlauncher.ui.theme.GoatShapes
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
@@ -73,6 +75,8 @@ fun AppTile(
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
     bannerModifier: Modifier = Modifier,
+    /** O nome só aparece com foco, por baixo do banner aumentado e sem ocupar espaço, como no tvOS. */
+    labelOnFocus: Boolean = false,
 ) {
     var focused by remember { mutableStateOf(false) }
     Column(modifier.width(width), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -88,7 +92,23 @@ fun AppTile(
             onLongClick = onLongClick,
             modifier = bannerModifier.onFocusChanged { focused = it.isFocused },
         )
-        if (showLabel) {
+        if (showLabel && labelOnFocus) {
+            val seen = animateFloatAsState(if (focused) 1f else 0f, tween(if (focused) 260 else 140), label = "name")
+            Text(
+                app.label,
+                Modifier
+                    .layout { measurable, constraints ->
+                        // Pode passar um pouco dos lados do banner; em baixo não conta para a altura da fila.
+                        val text = measurable.measure(Constraints(maxWidth = (constraints.maxWidth * 1.3f).toInt()))
+                        layout(constraints.maxWidth, 0) { text.place((constraints.maxWidth - text.width) / 2, 13.dp.roundToPx()) }
+                    }
+                    .graphicsLayer { alpha = seen.value },
+                style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.5.sp),
+                color = GoatColors.Text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        } else if (showLabel) {
             Text(
                 app.label,
                 Modifier.padding(top = 10.dp),
@@ -128,7 +148,7 @@ fun AppBanner(
     // Ícone transparente com o fundo "transparente" (Aparência): o cartão não tem cor, vê-se o fundo do ecrã.
     val container = if (isSeeThrough(custom)) Color.Transparent else app.color
     // A escala do foco é feita aqui (não pelo Surface) para o efeito de foco crescer com o cartão.
-    val focusScale by animateFloatAsState(if (focused) FocusScale else 1f, FocusSpring, label = "focusScale")
+    val focusScale by animateFloatAsState(if (focused) LocalFocusScale.current else 1f, FocusSpring, label = "focusScale")
     // Em modo "mover" o cartão abana, como as apps da Apple TV: roda uns graus para cada lado, sem parar.
     // Só o cartão a mover tem o relógio: um por cartão, sempre a correr, acordava a app em cada frame.
     val wobble = if (moving) {
@@ -162,7 +182,7 @@ fun AppBanner(
                 if (it.isFocused) onFocused() else press.reset()
             }
             .onPreviewKeyEvent { press.handle(it, onClick = onClick, onHold = onLongClick) },
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(LocalTileCorner.current)),
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(LocalHomeShapes.current.tile)),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = container,
             focusedContainerColor = container,

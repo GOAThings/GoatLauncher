@@ -1,16 +1,9 @@
 package cc.slokker.goatlauncher.ui.home
 
-import androidx.compose.ui.geometry.isUnspecified
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.core.Animatable
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -18,7 +11,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
@@ -61,12 +53,12 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
@@ -77,8 +69,6 @@ import cc.slokker.goatlauncher.data.areLastChannels
 import cc.slokker.goatlauncher.ui.LocalStrings
 import cc.slokker.goatlauncher.ui.home.HomeMetrics.ColumnTileGap
 import cc.slokker.goatlauncher.ui.home.HomeMetrics.DockPadding
-import cc.slokker.goatlauncher.ui.home.HomeMetrics.DockPaddingV
-import cc.slokker.goatlauncher.ui.home.HomeMetrics.DockShape
 import cc.slokker.goatlauncher.ui.home.HomeMetrics.TileGap
 import cc.slokker.goatlauncher.ui.home.HomeMetrics.TilesRowWidth
 import cc.slokker.goatlauncher.ui.theme.GoatColors
@@ -120,7 +110,8 @@ internal class SectionActions(
 /**
  * A disposição do Início no estilo [style]. [section] é o "Continuar a ver" (recebe o modificador do sítio dele),
  * [favorites] a caixa dos favoritos (fila, coluna ou doca), [moveHint] a ajuda "Mantém OK para reordenar".
- * Apple TV: a [page] desce para [below] (as outras apps), por baixo do primeiro ecrã.
+ * Apple TV: a [page] desce para [below] (as outras apps), por baixo do primeiro ecrã. [film]: no tema Apple TV, o filme no
+ * ecrã (null sem os filmes da semana no fundo).
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -130,9 +121,11 @@ internal fun HomeBody(
     favorites: @Composable () -> Unit,
     moveHint: @Composable (Modifier) -> Unit,
     page: HomePage? = null,
+    film: FilmSlots? = null,
     below: @Composable () -> Unit = {},
 ) {
     when (style) {
+        HomeStyle.FullAppleTv -> FullTvBody(section, favorites, moveHint, page, film, below)
         // ---- Apple TV: cartões grandes, a doca dos favoritos e, a descer, as outras apps ----
         HomeStyle.AppleTv -> BoxWithConstraints(Modifier.fillMaxSize()) {
             val screen = maxHeight
@@ -218,11 +211,11 @@ internal fun MoveHintText(text: String, alpha: () -> Float, modifier: Modifier =
     )
 }
 
-/** Os favoritos numa fila, à largura de cinco banners. */
+/** Os favoritos numa fila, à largura de cinco banners (seis no tema Apple TV). */
 @Composable
-internal fun FavoritesRow(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+internal fun FavoritesRow(modifier: Modifier = Modifier, width: Dp = TilesRowWidth, content: @Composable RowScope.() -> Unit) {
     Row(
-        modifier.width(TilesRowWidth),
+        modifier.width(width),
         horizontalArrangement = Arrangement.spacedBy(TileGap, Alignment.CenterHorizontally),
         content = content,
     )
@@ -239,19 +232,15 @@ internal fun FavoritesColumn(modifier: Modifier = Modifier, content: @Composable
 }
 
 /**
- * A doca da Apple TV: só os 5 favoritos, numa barra de vidro ([tint]) à medida deles, com folga para o banner
- * aumentado das pontas (pode passar um pouco das margens).
+ * A doca da Apple TV: só os favoritos (uma fila com [width]), numa barra de vidro ([glass], ver DockGlass) à medida deles,
+ * com folga para o banner aumentado das pontas (pode passar um pouco das margens).
  */
 @Composable
-internal fun Dock(tint: Color, content: @Composable BoxScope.() -> Unit) {
-    Box(
-        Modifier
-            .requiredWidth(TilesRowWidth + DockPadding * 2)
-            .background(tint, DockShape)
-            .padding(horizontal = DockPadding, vertical = DockPaddingV),
-        contentAlignment = Alignment.Center,
-        content = content,
-    )
+internal fun Dock(glass: @Composable (Modifier) -> Unit, width: Dp = TilesRowWidth, content: @Composable BoxScope.() -> Unit) {
+    Box(Modifier.requiredWidth(width + DockPadding * 2), contentAlignment = Alignment.Center) {
+        glass(Modifier.matchParentSize())
+        Box(Modifier.padding(DockPadding), contentAlignment = Alignment.Center, content = content)
+    }
 }
 
 /**
@@ -274,7 +263,7 @@ internal fun ContinueSection(
     when (style) {
         // Os cartões novos constroem-se primeiro e só depois há fade: na SHIELD construí-los levava um frame de ~40 ms,
         // e com o AnimatedContent ele caía no início do fade (a doca perdia um frame a cada troca de app).
-        HomeStyle.AppleTv -> BuildThenFade(
+        HomeStyle.AppleTv, HomeStyle.FullAppleTv -> BuildThenFade(
             modulateAlpha = true,
             target = current?.let { it to items },
             keyOf = { it?.first?.packageName },
@@ -314,7 +303,8 @@ internal fun ContinueSection(
                                 .using(SizeTransform(clip = false))
                         },
                         label = "sideHero",
-                    ) { shown -> HeroText(section.first, shown, showLogo = showLogo) }
+                        // O logo de um canal ao lado do texto, como nos destaques: por cima, a fila de cartões descia e cortava-se.
+                    ) { shown -> HeroText(section.first, shown, showLogo = showLogo, logoBeside = shown.isChannel) }
                     Spacer(Modifier.height(24.dp))
                     ContinueWatchingRow(section.first, section.second, actions, onFocusItem = actions.focusItem)
                 }
@@ -475,48 +465,21 @@ internal fun rememberHeroBackdropState(item: WatchNextItem?): State<HeroBackdrop
 internal fun HeroBackdropImage(backdrop: HeroBackdrop, visible: Boolean) {
     var shown by remember { mutableStateOf<Painter?>(null) }
     if (backdrop.fullBleed && backdrop.loaded != null) shown = backdrop.loaded
-    // Os fades desenham as imagens já transparentes, sem camadas: o AnimatedVisibility e o Crossfade de antes punham o
-    // ecrã inteiro em camadas à parte durante cada troca, e na SHIELD a 4K isso eram 12–14 ms de GPU por frame durante
-    // ~0,4 s, sempre que o destaque mudava para um conteúdo com imagem.
     val show = remember { Animatable(if (visible) 1f else 0f) }
     LaunchedEffect(visible) { show.animateTo(if (visible) 1f else 0f, tween(if (visible) 400 else 300)) }
-    var current by remember { mutableStateOf(shown) }
-    var previous by remember { mutableStateOf<Painter?>(null) }
-    val mix = remember { Animatable(1f) }
-    LaunchedEffect(shown) {
-        if (shown === current) return@LaunchedEffect
-        previous = current
-        current = shown
-        mix.snapTo(0f)
-        mix.animateTo(1f, tween(450))
-        previous = null
-    }
-    Spacer(
-        Modifier.fillMaxSize().drawBehind {
-            val a = show.value
-            if (a <= 0f) return@drawBehind
-            clipRect {
-                previous?.let { drawCropped(it, a * (1f - mix.value)) }
-                current?.let { drawCropped(it, a * (if (previous != null) mix.value else 1f)) }
-            }
-        },
-    )
+    PictureFade(shown, ms = 450, alpha = { show.value })
 }
 
-/** [painter] a encher a caixa como o ContentScale.Crop (ao centro), com [alpha]. */
-private fun DrawScope.drawCropped(painter: Painter, alpha: Float) {
-    if (alpha <= 0f) return
-    val intrinsic = painter.intrinsicSize
-    if (intrinsic.isUnspecified || intrinsic.width <= 0f || intrinsic.height <= 0f) {
-        with(painter) { draw(size, alpha) }
-        return
-    }
-    val scale = maxOf(size.width / intrinsic.width, size.height / intrinsic.height)
-    val w = intrinsic.width * scale
-    val h = intrinsic.height * scale
-    translate((size.width - w) / 2f, (size.height - h) / 2f) {
-        with(painter) { draw(Size(w, h), alpha) }
-    }
+/** O véu de cima e de baixo, sempre à vista: a que altura do ecrã (0 em cima, 1 em baixo) e quanto escurece. */
+private val ScreenVeil = listOf(0f to 0.45f, 0.25f to 0f, 0.45f to 0f, 1f to 0.78f)
+
+/** Quanto [ScreenVeil] escurece à altura [y] do ecrã. */
+internal fun screenVeil(y: Float): Float {
+    val at = y.coerceIn(0f, 1f)
+    val next = ScreenVeil.indexOfFirst { it.first >= at }.coerceAtLeast(1)
+    val (y0, a0) = ScreenVeil[next - 1]
+    val (y1, a1) = ScreenVeil[next]
+    return a0 + (a1 - a0) * (at - y0) / (y1 - y0)
 }
 
 /**
@@ -526,18 +489,7 @@ private fun DrawScope.drawCropped(painter: Painter, alpha: Float) {
  */
 @Composable
 internal fun HomeScrims(side: () -> Float, columnDim: () -> Float, appsDim: () -> Float) {
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    0f to Color.Black.copy(alpha = 0.45f),
-                    0.25f to Color.Transparent,
-                    0.45f to Color.Transparent,
-                    1f to Color.Black.copy(alpha = 0.78f),
-                ),
-            ),
-    )
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(*ScreenVeil.map { (at, black) -> at to Color.Black.copy(alpha = black) }.toTypedArray())))
     // A transparência vai no próprio desenho, sem camadas: uma camada do ecrã inteiro a meio de um fade custava, na SHIELD
     // a 4K, uns 10 ms de GPU por frame.
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl

@@ -81,6 +81,7 @@
     <string name="nasa_hint">La imagen astronómica del día</string>
     <string name="movies_this_week">Películas de la semana</string>
     <string name="movies_this_week_hint">Fondos de las 10 películas más populares de la semana. Usa TMDB, sin aprobación ni certificación de TMDB.</string>
+    <string name="movies_or_continue">«Películas de la semana» y «Seguir viendo» nunca aparecen juntos: al activar uno, se desactiva el otro.</string>
     <string name="tmdb_needs_key">Necesita tu clave gratuita de TMDB</string>
     <string name="tmdb_key">Clave de TMDB</string>
     <string name="tmdb_key_about">Consigue una clave gratuita en themoviedb.org (Ajustes → API) y pega aquí la clave de la API o el token de lectura. Se guarda cifrada en tu cuenta y tus otras teles también la usan. Usa TMDB, sin aprobación ni certificación de TMDB.</string>
@@ -123,6 +124,16 @@
     <string name="up_next_title">A continuación</string>
     <string name="last_channels">Últimos canales</string>
     <string name="layout_apple_hint">Apps debajo del dock de favoritos y tarjetas grandes, como en tvOS</string>
+    <string name="layout_apple_full">Apple TV completo</string>
+    <string name="layout_apple_full_hint">Las películas de la semana a pantalla completa, seis apps y solo el reloj</string>
+    <string name="film_hint">Pulsa arriba para ver la película</string>
+    <string name="trailer">Tráiler</string>
+    <string name="play">Ver</string>
+    <string name="play_in">Ver en %1$s</string>
+    <string name="play_movies_in">Ver películas en</string>
+    <string name="movie_app_ask">Preguntar siempre</string>
+    <string name="movie_app_search">Busca la película en %1$s</string>
+    <string name="top_bar_full_hint">Con Apple TV completo, la pantalla de inicio solo muestra el reloj y el botón de ajustes.</string>
     <string name="general">General</string>
     <string name="home_screen">Pantalla de inicio</string>
     <string name="focused_card">Tarjeta enfocada</string>
@@ -163,7 +174,6 @@
     <string name="parental_off">Desactivado: define un código para bloquear apps</string>
     <string name="unlock_app">Código para abrir %1$s</string>
     <string name="unlock_settings">Código para cambiar los ajustes</string>
-    <string name="pin_hint">Teclas numéricas del mando, o ↑ ↓ y OK</string>
     <string name="wrong_pin">Código incorrecto</string>
     <string name="pin_wait">Demasiados intentos. Vuelve a intentarlo en %1$s</string>
     <string name="set_pin">Definir código</string>

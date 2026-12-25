@@ -1,14 +1,11 @@
 package cc.slokker.goatlauncher
 
 import android.accessibilityservice.AccessibilityService
+import android.animation.ValueAnimator
 import android.graphics.Canvas
 import android.graphics.ColorFilter
-import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.PixelFormat
-import android.graphics.Rect
-import android.graphics.RectF
-import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.os.Handler
@@ -19,6 +16,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowManager
+import android.view.animation.LinearInterpolator
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -28,18 +26,23 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.core.text.layoutDirection
 import cc.slokker.goatlauncher.data.SleepTimer
 import cc.slokker.goatlauncher.ui.Strings
-import cc.slokker.goatlauncher.ui.common.PopupTint
+import cc.slokker.goatlauncher.ui.common.PopupBlack
+import cc.slokker.goatlauncher.ui.common.PopupEdge
+import cc.slokker.goatlauncher.ui.common.popupSpringAt
 import cc.slokker.goatlauncher.ui.theme.GoatColors
-import cc.slokker.goatlauncher.ui.theme.PanelRadius
 
 /**
  * O que o botão do temporizador mostra por cima de qualquer app, em cima ao centro: quanto falta e o que faz o toque
  * seguinte. É uma janela do serviço de acessibilidade (as outras não podem ficar por cima das apps), que não recebe o
- * foco nem as teclas. Em Views simples por viver fora dos ecrãs do launcher, com o aspeto das janelas dele (popupGlass).
+ * foco nem as teclas. Em Views simples por viver fora dos ecrãs do launcher, com o aspeto e o movimento dos avisos dele (ver
+ * ToastIsland): um ponto preto que se abre, com as palavras a entrar a seguir.
  */
 @RequiresApi(Build.VERSION_CODES.P)
 internal class SleepTimerMessage(private val service: AccessibilityService) {
-    private class Message(val root: View, val title: TextView, val detail: TextView)
+    private class Message(val root: View, val title: TextView, val detail: TextView, val words: List<View>, val shape: Island) {
+        /** O abrir ou o fechar, a correr. */
+        var moving: ValueAnimator? = null
+    }
 
     private val windows = service.getSystemService(WindowManager::class.java)
     private val handler = Handler(Looper.getMainLooper())
@@ -72,14 +75,32 @@ internal class SleepTimerMessage(private val service: AccessibilityService) {
     }
 
     private val leave = Runnable {
-        val root = message?.root ?: return@Runnable
+        val m = message ?: return@Runnable
         message = null
-        root.animate().alpha(0f).setDuration(OUT_MS).withEndAction { remove(root) }
+        val open = m.shape.open
+        val seen = m.words.first().alpha
+        // Primeiro as palavras, depois a forma volta a ser um ponto, e o ponto desaparece.
+        move(m, OUT_S) { t ->
+            m.words.forEach { it.alpha = seen * (1f - t / 0.13f).coerceIn(0f, 1f) }
+            m.shape.open = open * (1f - popupSpringAt(t, 0.36f, 1f))
+            m.shape.dot = 1f - ((t - 0.17f) / 0.15f).coerceIn(0f, 1f)
+            if (t >= OUT_S) remove(m.root)
+        }
+    }
+
+    /** Corre [frame] com os segundos que já passaram, durante [seconds]. */
+    private fun move(m: Message, seconds: Float, frame: (Float) -> Unit) {
+        m.moving?.cancel()
+        m.moving = ValueAnimator.ofFloat(0f, seconds).apply {
+            duration = (seconds * 1000).toLong()
+            interpolator = LinearInterpolator()
+            addUpdateListener { if (m.root in added) frame(it.animatedValue as Float) else cancel() }
+            start()
+        }
     }
 
     private fun remove(root: View) {
         if (!added.remove(root)) return
-        root.animate().cancel()
         runCatching { windows.removeViewImmediate(root) }
     }
 
@@ -93,17 +114,17 @@ internal class SleepTimerMessage(private val service: AccessibilityService) {
             addView(title)
             addView(detail)
         }
+        val shape = Island(px(1f).toFloat())
+        val icon = ImageView(service).apply { setImageResource(R.drawable.ic_timer) }
+        val words = listOf(icon, texts)
+        words.forEach { it.alpha = 0f }
         val root = LinearLayout(service).apply {
             layoutDirection = s.locale.layoutDirection
             gravity = Gravity.CENTER_VERTICAL
-            background = Glass(px(PanelRadius.value).toFloat(), px(1f).toFloat())
-            setPaddingRelative(px(16f), px(10f), px(20f), px(10f))
-            addView(
-                ImageView(service).apply { setImageResource(R.drawable.ic_timer) },
-                LinearLayout.LayoutParams(px(24f), px(24f)).apply { marginEnd = px(12f) },
-            )
+            background = shape
+            setPaddingRelative(px(20f), px(9f), px(26f), px(9f))
+            addView(icon, LinearLayout.LayoutParams(px(24f), px(24f)).apply { marginEnd = px(12f) })
             addView(texts)
-            alpha = 0f
         }
         val place = WindowManager.LayoutParams(
             WRAP_CONTENT, WRAP_CONTENT,
@@ -122,8 +143,13 @@ internal class SleepTimerMessage(private val service: AccessibilityService) {
             return null
         }
         added += root
-        root.animate().alpha(1f).setDuration(IN_MS)
-        return Message(root, title, detail)
+        return Message(root, title, detail, words, shape).also { m ->
+            move(m, IN_S) { t ->
+                shape.dot = popupSpringAt(t, 0.26f, 0.8f)
+                shape.open = popupSpringAt(t - 0.05f, 0.5f, 0.7f)
+                m.words.forEach { it.alpha = ((t - 0.15f) / 0.24f).coerceIn(0f, 1f) }
+            }
+        }
     }
 
     private fun text(size: Float, weight: Int, color: Color) = TextView(service).apply {
@@ -136,27 +162,35 @@ internal class SleepTimerMessage(private val service: AccessibilityService) {
 
     private fun px(dp: Float): Int = (dp * service.resources.displayMetrics.density + 0.5f).toInt()
 
-    /** O vidro das janelas do launcher (ver Modifier.glass): o véu, a luz em cima e o contorno. */
-    private class Glass(private val radius: Float, line: Float) : Drawable() {
-        private val veil = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = PopupTint.toArgb() }
-        private val light = Paint(Paint.ANTI_ALIAS_FLAG)
+    /** A forma preta com a linha fina à volta (ver Popup): um ponto a aparecer ([dot]) e a abrir para os lados ([open]). */
+    private class Island(private val line: Float) : Drawable() {
+        var dot = 0f
+            set(value) {
+                field = value
+                invalidateSelf()
+            }
+        var open = 0f
+            set(value) {
+                field = value
+                invalidateSelf()
+            }
+        private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = PopupBlack.toArgb() }
         private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = line
-        }
-        private val box = RectF()
-
-        private fun white(alpha: Float) = Color.White.copy(alpha = alpha).toArgb()
-
-        override fun onBoundsChange(bounds: Rect) {
-            box.set(bounds)
-            fun down(colors: IntArray, stops: FloatArray?) = LinearGradient(0f, box.top, 0f, box.bottom, colors, stops, Shader.TileMode.CLAMP)
-            light.shader = down(intArrayOf(white(0.2f), white(0.05f), white(0f)), floatArrayOf(0f, 0.25f, 1f))
-            rim.shader = down(intArrayOf(white(0.24f), white(0.04f), white(0.12f)), null)
+            color = PopupEdge.toArgb()
         }
 
         override fun draw(canvas: Canvas) {
-            for (paint in arrayOf(veil, light, rim)) canvas.drawRoundRect(box, radius, radius, paint)
+            val h = bounds.height() * dot
+            if (h <= 1f) return
+            // Um pouco mais do que a largura a meio da mola não cabe na janela: fica por ela.
+            val w = (h + (bounds.width() - h) * open).coerceIn(h, bounds.width().toFloat())
+            val x = bounds.exactCenterX() - w / 2
+            val y = bounds.exactCenterY() - h / 2
+            canvas.drawRoundRect(x, y, x + w, y + h, h / 2, h / 2, fill)
+            val inset = line / 2
+            canvas.drawRoundRect(x + inset, y + inset, x + w - inset, y + h - inset, h / 2 - inset, h / 2 - inset, rim)
         }
 
         override fun setAlpha(alpha: Int) = Unit
@@ -169,10 +203,12 @@ internal class SleepTimerMessage(private val service: AccessibilityService) {
     private companion object {
         /** Quanto a mensagem fica no ecrã depois de cada toque. */
         const val SHOWN_MS = 3_000L
-        const val IN_MS = 160L
-        const val OUT_MS = 200L
 
-        /** A distância ao topo: a margem segura das TVs (TvSafePadding). */
-        const val TOP_DP = 27f
+        /** Quanto duram o abrir (até a mola parar) e o fechar, em segundos. */
+        const val IN_S = 0.9f
+        const val OUT_S = 0.34f
+
+        /** A distância ao topo: a dos avisos do launcher (ver ToastIsland). */
+        const val TOP_DP = 18f
     }
 }
