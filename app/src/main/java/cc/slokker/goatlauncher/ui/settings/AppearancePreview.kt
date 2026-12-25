@@ -57,7 +57,9 @@ import cc.slokker.goatlauncher.ui.home.DockGlass
 import cc.slokker.goatlauncher.ui.home.DockLook
 import cc.slokker.goatlauncher.ui.home.FavoritesColumn
 import cc.slokker.goatlauncher.ui.home.FavoritesRow
-import cc.slokker.goatlauncher.ui.home.FilmLogo
+import cc.slokker.goatlauncher.ui.home.ClosedFilmLogo
+import cc.slokker.goatlauncher.ui.home.FavoriteCount
+import cc.slokker.goatlauncher.ui.home.FilmPlace
 import cc.slokker.goatlauncher.ui.home.FilmScrims
 import cc.slokker.goatlauncher.ui.home.FilmSlots
 import cc.slokker.goatlauncher.ui.home.FilmStage
@@ -121,10 +123,10 @@ fun AppearancePreview(vm: LauncherViewModel, modifier: Modifier = Modifier) {
     val weather by vm.weather.collectAsStateWithLifecycle()
 
     val style = HomeStyle.of(account)
-    // O tema Apple TV, e com os filmes da semana no fundo: aí vê-se o filme, e não há "Continuar a ver".
+    // Com os filmes da semana no fundo vê-se o filme, e não há "Continuar a ver".
     val full = style == HomeStyle.FullAppleTv
-    val films = full && account.showsMovies
-    val favorites = apps.orEmpty().take(style.favorites)
+    val films = account.showsMovies
+    val favorites = apps.orEmpty().take(FavoriteCount)
     val focusApp = favorites.firstOrNull { !films && !watchNext[it.packageName].isNullOrEmpty() } ?: favorites.firstOrNull()
     // Uma só lista para todas as apps: a app do destaque é a do primeiro conteúdo, não a que tem o foco.
     val oneList = style == HomeStyle.AllApps
@@ -169,11 +171,11 @@ fun AppearancePreview(vm: LauncherViewModel, modifier: Modifier = Modifier) {
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = AccountSettings.dimAlpha(account.wallpaperDim))))
             HeroBackdropImage(backdrop, visible = backdrop.fullBleed)
             HomeScrims(
-                side = { if (heroItem != null) 1f else 0f },
+                side = { if (heroItem != null || (films && !full)) 1f else 0f },
                 columnDim = { if (style == HomeStyle.SideColumn && backdrop.fullBleed) 1f else 0f },
                 appsDim = { 0f },
             )
-            if (films) FilmScrims(film)
+            if (films && full) FilmScrims(film)
             CompositionLocalProvider(
                 LocalFocusStyle provides focusStyle,
                 LocalIconBackground provides account.iconBackground,
@@ -222,10 +224,10 @@ fun AppearancePreview(vm: LauncherViewModel, modifier: Modifier = Modifier) {
                             },
                             // A ajuda "Mantém OK para reordenar" já se apagou no ecrã inicial: só o lugar dela.
                             moveHint = { m -> MoveHintText(s.holdToRearrange, alpha = { 0f }, m) },
-                            film = if (!films) null else remember(film) {
+                            film = if (!films) null else remember(film, style) {
                                 FilmSlots(
                                     hint = {},
-                                    layer = { film.current?.let { FilmLogo(it, Modifier.padding(start = FullTv.FilmStart, top = FullTv.FilmTop)) } },
+                                    layer = { film.current?.let { ClosedFilmLogo(it, FilmPlace.of(style)) } },
                                     opened = { 0f },
                                 )
                             },
@@ -233,8 +235,12 @@ fun AppearancePreview(vm: LauncherViewModel, modifier: Modifier = Modifier) {
                             below = {
                                 if (full) {
                                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                                        val columns = account.appsColumns
                                         FavoritesRow(width = FullTv.RowWidth) {
-                                            tiles(width = FullTv.TileWidth, label = false, shown = apps.orEmpty().drop(FullTv.COLUMNS).take(FullTv.COLUMNS))
+                                            tiles(
+                                                width = (FullTv.RowWidth - HomeMetrics.TileGap * (columns - 1)) / columns,
+                                                label = false, shown = apps.orEmpty().drop(FavoriteCount).take(columns),
+                                            )
                                         }
                                     }
                                 }

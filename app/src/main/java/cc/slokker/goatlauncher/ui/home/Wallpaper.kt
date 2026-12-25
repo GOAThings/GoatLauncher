@@ -23,7 +23,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.isUnspecified
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -107,10 +109,11 @@ fun WallpaperView(
 /**
  * [picture] a encher a caixa; quando muda, a nova entra por cima da anterior em [ms]. As imagens desenham-se já transparentes,
  * sem camadas: o Crossfade do Compose punha o ecrã inteiro em camadas à parte durante a troca, e na SHIELD a 4K isso eram uns
- * 10 ms de GPU por frame. [alpha] lê-se só ao desenhar.
+ * 10 ms de GPU por frame. [alpha] lê-se só ao desenhar. [shade]: quanto preto leva por cima (0 = nada).
  */
 @Composable
-internal fun PictureFade(picture: Painter?, ms: Int, modifier: Modifier = Modifier, alpha: () -> Float = { 1f }) {
+internal fun PictureFade(picture: Painter?, ms: Int, modifier: Modifier = Modifier, shade: Float = 0f, alpha: () -> Float = { 1f }) {
+    val dark = remember(shade) { if (shade > 0f) ColorFilter.tint((1f - shade).let { Color(it, it, it) }, BlendMode.Modulate) else null }
     var current by remember { mutableStateOf(picture) }
     var previous by remember { mutableStateOf<Painter?>(null) }
     val mix = remember { Animatable(1f) }
@@ -131,26 +134,26 @@ internal fun PictureFade(picture: Painter?, ms: Int, modifier: Modifier = Modifi
                 val m = mix.value
                 val now = current
                 // A nova cobre a anterior: mostrar as duas a meio deixava ver o fundo, e a imagem escurecia a meio da troca.
-                previous?.let { drawCropped(it, a * if (now == null) 1f - m else 1f) }
-                if (now != null) drawCropped(now, a * m)
+                previous?.let { drawCropped(it, a * if (now == null) 1f - m else 1f, dark) }
+                if (now != null) drawCropped(now, a * m, dark)
             }
         },
     )
 }
 
-/** [painter] a encher a caixa como o ContentScale.Crop (ao centro), com [alpha]. */
-private fun DrawScope.drawCropped(painter: Painter, alpha: Float) {
+/** [painter] a encher a caixa como o ContentScale.Crop (ao centro), com [alpha] e [filter]. */
+private fun DrawScope.drawCropped(painter: Painter, alpha: Float, filter: ColorFilter?) {
     if (alpha <= 0f) return
     val intrinsic = painter.intrinsicSize
     if (intrinsic.isUnspecified || intrinsic.width <= 0f || intrinsic.height <= 0f) {
-        with(painter) { draw(size, alpha) }
+        with(painter) { draw(size, alpha, filter) }
         return
     }
     val scale = maxOf(size.width / intrinsic.width, size.height / intrinsic.height)
     val w = intrinsic.width * scale
     val h = intrinsic.height * scale
     translate((size.width - w) / 2f, (size.height - h) / 2f) {
-        with(painter) { draw(Size(w, h), alpha) }
+        with(painter) { draw(Size(w, h), alpha, filter) }
     }
 }
 

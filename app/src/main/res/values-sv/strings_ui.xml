@@ -125,8 +125,9 @@
     <string name="last_channels">Senaste kanalerna</string>
     <string name="layout_apple_hint">Appar under favoritdockan och stora kort, som i tvOS</string>
     <string name="layout_apple_full">Hela Apple TV</string>
-    <string name="layout_apple_full_hint">Veckans filmer i helskärm, sex appar och bara klockan</string>
+    <string name="layout_apple_full_hint">Veckans filmer i helskärm, bara klockan högst upp</string>
     <string name="film_hint">Tryck uppåt för att se filmen</string>
+    <string name="film_hint_side">Tryck åt höger för att se filmen</string>
     <string name="trailer">Trailer</string>
     <string name="play">Spela</string>
     <string name="play_in">Spela i %1$s</string>

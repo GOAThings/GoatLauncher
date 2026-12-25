@@ -84,6 +84,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -116,18 +117,19 @@ import kotlin.math.abs
 import kotlin.math.sqrt
 
 /*
- * O tema Apple TV (HomeStyle.FullAppleTv): o ecrã inicial inteiro como o de uma Apple TV. A doca tem seis apps, em cima só
- * há as horas e a roda das Definições, e a descer as outras apps ficam sobre o fundo desfocado. Com os filmes da semana no
- * fundo (TMDB) não há "Continuar a ver": o que está no ecrã é o filme, com o logótipo em cima e, com ↑, a página dele, onde
- * ‹ › passa pelos outros. As medidas são as do tvOS 27, tiradas das imagens que a Apple publica (1920 px são 960 dp).
+ * O tema Apple TV (HomeStyle.FullAppleTv): o ecrã inicial inteiro como o de uma Apple TV. Em cima só há as horas e a roda das
+ * Definições, e a descer as outras apps ficam sobre o fundo desfocado. As medidas são as do tvOS 27, tiradas das imagens que
+ * a Apple publica (1920 px são 960 dp).
+ *
+ * E os filmes da semana (TMDB), em qualquer disposição que os tenha no fundo: não há "Continuar a ver", o que está no ecrã é o
+ * filme, com o logótipo e, com ↑ (→ nas apps ao lado), a página dele, onde ‹ › passa pelos outros. Ver [FilmPlace].
  */
 
 /** As medidas do tema Apple TV. */
 internal object FullTv {
-    const val COLUMNS = 6
-    val TileWidth = 125.dp
-    val TileGap = 24.dp
-    val RowWidth = TileWidth * COLUMNS + TileGap * (COLUMNS - 1)
+    /** A doca vai quase de um lado ao outro do ecrã; os favoritos são os mesmos cinco das outras disposições, maiores. */
+    val RowWidth = 870.dp
+    val TileWidth = (RowWidth - HomeMetrics.TileGap * (FavoriteCount - 1)) / FavoriteCount
     const val FOCUS_SCALE = 1.2f
 
     /** Onde acaba a doca, a contar do cimo do ecrã. */
@@ -157,11 +159,29 @@ internal object FullTv {
     val FilmTop = 39.dp
     val FilmBottom = 42.dp
     val FilmText = 450.dp
+
+    /** Nas outras disposições: onde acaba o logótipo com os favoritos à vista, a contar do fundo do ecrã (por cima deles). */
+    val FilmBase = 188.dp
 }
 
 /**
- * O filme no ecrã do tema Apple TV: qual é e se a página dele está aberta. [films] são os da semana e [onScreen] a imagem que
- * está no fundo, que é a de um deles.
+ * Onde está o filme em cada disposição: [start], a margem do texto na página dele; [closedStart] e [closedTop], o logótipo com
+ * os favoritos à vista. Sem [closedTop] fica por cima deles, quase onde está na página: ao abri-la, só eles saem.
+ */
+@Immutable
+internal class FilmPlace private constructor(val start: Dp, val closedStart: Dp = start, val closedTop: Dp? = null) {
+    companion object {
+        fun of(style: HomeStyle): FilmPlace = when (style) {
+            HomeStyle.FullAppleTv -> FilmPlace(FullTv.FilmStart, closedTop = FullTv.FilmTop)
+            HomeStyle.SideColumn -> FilmPlace(SafeH, closedStart = SafeH + HomeMetrics.ColumnTileWidth + ColumnGap)
+            else -> FilmPlace(SafeH)
+        }
+    }
+}
+
+/**
+ * O filme no ecrã: qual é e se a página dele está aberta. [films] são os da semana e [onScreen] a imagem que está no fundo,
+ * que é a de um deles.
  */
 @Stable
 internal class FilmStage {
@@ -239,15 +259,16 @@ internal class FilmStage {
 
 /**
  * Mantém [stage] certo: a página abre e fecha com uma mola, o foco vai para ela e, ao parar num filme com ‹ ›, a imagem dele
- * passa a ser o fundo ([show]), por baixo da pequena, que sai quando a grande já lá está.
+ * passa a ser o fundo ([show]), por baixo da pequena, que sai quando a grande já lá está. Sem [small] (o fundo desfocado, que
+ * a pequena mostrava nítido por um instante) espera-se pela grande.
  */
 @Composable
-internal fun FilmStageEffects(stage: FilmStage, show: (Film) -> Unit) {
+internal fun FilmStageEffects(stage: FilmStage, small: Boolean, show: (Film) -> Unit) {
     LaunchedEffect(stage.isOpen) { stage.animate() }
     LaunchedEffect(stage.picked, stage.onScreen) {
         val film = stage.picked ?: return@LaunchedEffect
         if (film.backdrop != stage.onScreen) {
-            stage.quick = true
+            stage.quick = small
             delay(FILM_SETTLE_MS)
             show(film)
         } else {
@@ -275,30 +296,30 @@ private val Film.small: String get() = backdrop.replace("/t/p/original/", "/t/p/
 /**
  * O que está entre o papel de parede e o ecrã inicial do tema Apple TV: a imagem do filme escolhido com ‹ ›, os véus para o
  * texto se ler (os do filme só com um no ecrã) e, a descer, o fundo desfocado ([lowered], lido só ao desenhar). [appsDim]: o
- * véu das Definições.
+ * véu das Definições; [shade]: ver [FilmPicture].
  */
 @Composable
-internal fun FullTvBackdrop(stage: FilmStage?, copies: GlassCopies, lowered: () -> Float, appsDim: () -> Float) {
-    if (stage != null) FilmPicture(stage)
+internal fun FullTvBackdrop(stage: FilmStage?, copies: GlassCopies, shade: Float, lowered: () -> Float, appsDim: () -> Float) {
+    if (stage != null) FilmPicture(stage, shade)
     HomeScrims(side = { 0f }, columnDim = { 0f }, appsDim = appsDim)
     if (stage != null) FilmScrims(stage)
     FarBackdrop(copies, lowered)
 }
 
-/** A imagem pequena do filme de agora (ver [FilmStage.quick]). */
+/** A imagem pequena do filme de agora (ver [FilmStage.quick]), tão escura como o fundo ([shade], ver wallpaperShade). */
 @Composable
-private fun FilmPicture(stage: FilmStage) {
+internal fun FilmPicture(stage: FilmStage, shade: Float) {
     val context = LocalContext.current
     val url = stage.picked?.small
     val painter = rememberAsyncImagePainter(remember(url) { ImageRequest.Builder(context).data(url).build() })
     val state by painter.state.collectAsState()
     val loaded = (state as? AsyncImagePainter.State.Success)?.painter
-    HeroBackdropImage(HeroBackdrop(fullBleed = loaded != null, loaded), visible = stage.quick && loaded != null)
+    HeroBackdropImage(HeroBackdrop(fullBleed = loaded != null, loaded), visible = stage.quick && loaded != null, shade = shade)
 }
 
-/** O canto de cima mais escuro, para o logótipo, e com a página aberta o de baixo, para o texto. */
+/** O canto de cima mais escuro, para o logótipo ([corner]: se ele lá está), e com a página aberta o de baixo, para o texto. */
 @Composable
-internal fun FilmScrims(stage: FilmStage) {
+internal fun FilmScrims(stage: FilmStage, corner: Boolean = true) {
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val seen by animateFloatAsState(if (stage.current != null) 1f else 0f, tween(400), label = "filmScrims")
     Spacer(
@@ -317,7 +338,7 @@ internal fun FilmScrims(stage: FilmStage) {
             val (bottomAt, bottomSize) = area(0.8f)
             onDrawBehind {
                 val p = stage.opened.coerceIn(0f, 1f)
-                if (p < 1f) drawRect(top, topAt, topSize, alpha = (1f - p) * seen)
+                if (corner && p < 1f) drawRect(top, topAt, topSize, alpha = (1f - p) * seen)
                 if (p > 0f) drawRect(bottom, bottomAt, bottomSize, alpha = p * seen)
             }
         },
@@ -340,14 +361,15 @@ internal class FilmActions(
 )
 
 /**
- * O filme no ecrã: o logótipo em cima, que com a página aberta desce para junto do texto, os botões e em que filme se está. A
- * página recebe o foco inteira: ‹ › anda pelos botões e, nas pontas, muda de filme (como na Apple TV). "Ver" abre-o na app
+ * O filme no ecrã: o logótipo (onde diz [place]), que com a página aberta fica junto do texto, os botões e em que filme se está.
+ * A página recebe o foco inteira: ‹ › anda pelos botões e, nas pontas, muda de filme (como na Apple TV). "Ver" abre-o na app
  * escolhida ([playIn]: o nome dela; null: pergunta-se), se houver alguma nesta TV ([canPlay]). [scrolled]: quanto a página
  * inicial já desceu, em px (o filme sobe com ela). [choosing]: a lista das apps está aberta, por cima do texto.
  */
 @Composable
 internal fun BoxScope.FilmLayer(
     stage: FilmStage,
+    place: FilmPlace,
     scrolled: () -> Int,
     canPlay: Boolean,
     playIn: String?,
@@ -410,7 +432,7 @@ internal fun BoxScope.FilmLayer(
                 alpha = 1f - away
                 compositingStrategy = CompositingStrategy.ModulateAlpha
             },
-        ) { shown -> if (shown != null) FilmText(shown, stage, scrolled) else Spacer(Modifier.fillMaxSize()) }
+        ) { shown -> if (shown != null) FilmText(shown, stage, place, scrolled) else Spacer(Modifier.fillMaxSize()) }
 
         // Os botões e os pontos ficam no sítio: só o filme muda.
         FilmButtons(
@@ -419,7 +441,7 @@ internal fun BoxScope.FilmLayer(
             onPlay = { playPlace[0] = it },
             Modifier
                 .align(Alignment.BottomStart)
-                .padding(start = FullTv.FilmStart - 2.dp, bottom = FullTv.FilmBottom)
+                .padding(start = place.start - 2.dp, bottom = FullTv.FilmBottom)
                 .graphicsLayer {
                     alpha = stage.shown(2) * (1f - away)
                     translationY = (1f - stage.shown(2)) * 14.dp.toPx()
@@ -432,10 +454,11 @@ internal fun BoxScope.FilmLayer(
     }
 }
 
-/** O logótipo do filme e o que se lê sobre ele. Desenha-se sempre no sítio da página; fechada, só se vê o logótipo, em cima. */
+/** O logótipo do filme e o que se lê sobre ele. Desenha-se sempre no sítio da página; fechada, só se vê o logótipo, no dele. */
 @Composable
-private fun FilmText(film: Film, stage: FilmStage, scrolled: () -> Int) {
+private fun FilmText(film: Film, stage: FilmStage, place: FilmPlace, scrolled: () -> Int) {
     val s = LocalStrings.current
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Layout(
         contents = listOf(
             { FilmLogo(film) },
@@ -466,15 +489,21 @@ private fun FilmText(film: Film, stage: FilmStage, scrolled: () -> Int) {
         val loose = Constraints(maxWidth = constraints.maxWidth, maxHeight = constraints.maxHeight)
         val logo = logos.first().measure(loose)
         val text = texts.first().measure(loose)
-        val start = FullTv.FilmStart.roundToPx()
+        val start = place.start.roundToPx()
+        val aside = (place.closedStart - place.start).toPx() * if (rtl) -1 else 1
         // Sem trailer não há botão, mas o texto fica à mesma altura.
         val textY = constraints.maxHeight - (FullTv.FilmBottom + ButtonHeight + 17.dp).roundToPx() - text.height
         val logoY = textY - 15.dp.roundToPx() - logo.height
-        val home = FullTv.FilmTop.roundToPx()
+        // Um filme sem texto tem o logótipo mais abaixo na página: fechada, fica na mesma por cima dos favoritos.
+        val home = place.closedTop?.roundToPx() ?: minOf(logoY, constraints.maxHeight - FullTv.FilmBase.roundToPx() - logo.height)
         layout(constraints.maxWidth, constraints.maxHeight) {
             logo.placeRelativeWithLayer(start, logoY) {
                 val p = stage.opened
-                translationY = (home - logoY) * (1f - p) - scrolled() * (1f - p.coerceIn(0f, 1f))
+                val down = scrolled() * (1f - p.coerceIn(0f, 1f))
+                translationX = aside * (1f - p)
+                translationY = (home - logoY) * (1f - p) - down
+                // Por baixo da barra de cima não passa: apaga-se antes.
+                if (place.closedTop == null) alpha = (1f - down / LogoGone.toPx()).coerceIn(0f, 1f)
             }
             text.placeRelativeWithLayer(start, textY) {
                 val seen = stage.shown(0)
@@ -530,7 +559,21 @@ internal fun FilmLogo(film: Film, modifier: Modifier = Modifier) {
     }
 }
 
-/** O que o tema Apple TV junta ao Início com um filme no ecrã: a ajuda por cima da doca, o filme e quanto a página dele está aberta. */
+/** O logótipo de [film] onde está com os favoritos à vista (a pré-visualização da Aparência). */
+@Composable
+internal fun BoxScope.ClosedFilmLogo(film: Film, place: FilmPlace) {
+    val top = place.closedTop
+    FilmLogo(
+        film,
+        if (top != null) {
+            Modifier.align(Alignment.TopStart).padding(start = place.closedStart, top = top)
+        } else {
+            Modifier.align(Alignment.BottomStart).padding(start = place.closedStart, bottom = FullTv.FilmBase)
+        },
+    )
+}
+
+/** O que um filme no ecrã junta ao Início: a ajuda por cima dos favoritos, o filme e quanto a página dele está aberta. */
 @Immutable
 internal class FilmSlots(val hint: @Composable () -> Unit, val layer: @Composable BoxScope.() -> Unit, val opened: () -> Float)
 
@@ -708,16 +751,37 @@ private fun FilmDots(count: Int, at: Int, modifier: Modifier = Modifier) {
 }
 
 /**
- * "Carrega em ↑ para ver o filme", por cima da doca: o texto só no princípio, a seta fica. [alpha] lê-se só ao desenhar.
+ * "Carrega em ↑ para ver o filme", por cima dos favoritos: o texto só no princípio, a seta fica. [side]: nas apps ao lado a
+ * página abre com → (← em árabe), e a seta e o texto ficam ao lado delas. [alpha] lê-se só ao desenhar.
  */
 @Composable
-internal fun FilmHint(alpha: () -> Float, modifier: Modifier = Modifier) {
+internal fun FilmHint(alpha: () -> Float, modifier: Modifier = Modifier, side: Boolean = false) {
     var text by remember { mutableStateOf(true) }
     LaunchedEffect(Unit) {
         delay(HINT_TEXT_MS)
         text = false
     }
     val seen = animateFloatAsState(if (text) 1f else 0f, tween(600), label = "filmHint")
+    if (side) {
+        val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+        Row(
+            modifier.graphicsLayer { this.alpha = alpha() },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(9.dp),
+        ) {
+            Spacer(
+                Modifier.size(7.dp, 13.dp).drawBehind {
+                    val w = 2.dp.toPx()
+                    fun x(at: Float) = if (rtl) size.width - at else at
+                    val tip = Offset(x(size.width - w), size.height / 2)
+                    drawLine(Color.White, Offset(x(w), w), tip, w, StrokeCap.Round, alpha = 0.75f)
+                    drawLine(Color.White, tip, Offset(x(w), size.height - w), w, StrokeCap.Round, alpha = 0.75f)
+                },
+            )
+            FilmHintText(LocalStrings.current.filmHintSide, Modifier.graphicsLayer { this.alpha = seen.value })
+        }
+        return
+    }
     Column(modifier.graphicsLayer { this.alpha = alpha() }, horizontalAlignment = Alignment.CenterHorizontally) {
         Spacer(
             Modifier.size(22.dp, 7.dp).graphicsLayer { translationY = (1f - seen.value) * 12.dp.toPx() }.drawBehind {
@@ -729,14 +793,19 @@ internal fun FilmHint(alpha: () -> Float, modifier: Modifier = Modifier) {
                 drawLine(Color.White, top, right, w, StrokeCap.Round, alpha = 0.75f)
             },
         )
-        Text(
-            LocalStrings.current.filmHint,
-            Modifier.padding(top = 4.dp).graphicsLayer { this.alpha = seen.value },
-            style = MaterialTheme.typography.labelMedium.copy(fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold),
-            color = Color.White.copy(alpha = 0.7f),
-            maxLines = 1,
-        )
+        FilmHintText(LocalStrings.current.filmHint, Modifier.padding(top = 4.dp).graphicsLayer { this.alpha = seen.value })
     }
+}
+
+@Composable
+private fun FilmHintText(text: String, modifier: Modifier) {
+    Text(
+        text,
+        modifier,
+        style = MaterialTheme.typography.labelMedium.copy(fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold),
+        color = Color.White.copy(alpha = 0.7f),
+        maxLines = 1,
+    )
 }
 
 /**
@@ -789,7 +858,10 @@ internal fun ClockPill(
 private val ButtonHeight = 34.dp
 
 /** Quanto a doca desce para sair do ecrã, com as apps que espreitam por baixo dela. */
-private val DockAway = 160.dp
+private val DockAway = 175.dp
+
+/** Nas outras disposições: a descer para as outras apps, o logótipo já se apagou ao fim disto. */
+private val LogoGone = 70.dp
 
 /** Onde começam os cartões do "Continuar a ver" (sem um filme no ecrã), por baixo das horas. */
 private val CardsTop = 72.dp

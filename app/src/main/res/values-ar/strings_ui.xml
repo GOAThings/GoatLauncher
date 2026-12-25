@@ -125,8 +125,9 @@
     <string name="last_channels">آخر القنوات</string>
     <string name="layout_apple_hint">التطبيقات أسفل شريط المفضلة وبطاقات كبيرة، كما في tvOS</string>
     <string name="layout_apple_full">Apple TV الكاملة</string>
-    <string name="layout_apple_full_hint">أفلام الأسبوع بملء الشاشة وستة تطبيقات والساعة فقط</string>
+    <string name="layout_apple_full_hint">أفلام الأسبوع بملء الشاشة والساعة فقط في الأعلى</string>
     <string name="film_hint">اضغط لأعلى لعرض الفيلم</string>
+    <string name="film_hint_side">اضغط لليسار لعرض الفيلم</string>
     <string name="trailer">الإعلان الترويجي</string>
     <string name="play">تشغيل</string>
     <string name="play_in">التشغيل في %1$s</string>

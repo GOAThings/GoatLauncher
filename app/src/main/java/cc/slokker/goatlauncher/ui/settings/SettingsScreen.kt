@@ -357,10 +357,10 @@ private fun PaneContent(
                     PageBody(vm, page, first, open, dir, onDir, onButtonKey, args.buttonKey)
                 }
             }
-            // Ao lado das linhas, o que elas mudam: o ecrã inicial na Aparência. (O fundo já está por trás das
+            // Ao lado das linhas, o que elas mudam: o ecrã inicial na Aparência, nas Apps e na barra de cima. (O fundo já está por trás das
             // Definições; uma cópia dele aqui custava ~0,5 s na primeira visita à página Fundo, na SHIELD.)
             when (page) {
-                Page.Appearance, Page.TopBar -> AppearancePreview(vm, Modifier.width(PreviewWidth).padding(top = 8.dp))
+                Page.Appearance, Page.Apps, Page.TopBar -> AppearancePreview(vm, Modifier.width(PreviewWidth).padding(top = 8.dp))
                 else -> Unit
             }
         }
@@ -383,7 +383,7 @@ private fun PageBody(
     when (page) {
         Page.Main -> SettingsList(vm, page, first, open, spacing = 4.dp)
         Page.NewVersion -> NewVersionPage(vm, first)
-        Page.Appearance, Page.TopBar, Page.Wallpaper, Page.Apps, Page.Ambient, Page.Startup, Page.General, Page.Parental ->
+        Page.Appearance, Page.TopBar, Page.Wallpaper, Page.Apps, Page.Ambient, Page.Startup, Page.Parental ->
             SettingsList(vm, page, first, open)
         Page.WallpaperFiles -> ImageBrowser(
             dir = dir,
@@ -420,7 +420,7 @@ private fun PageBody(
             val movieApps by vm.movieApps.collectAsStateWithLifecycle()
             AppPickerPage(movieApps, first, current = device.movieApp, none = s.movieAppAsk) {
                 vm.setMovieApp(it)
-                open(Page.Appearance)
+                open(Page.Wallpaper)
             }
         }
         Page.Autostart -> {
@@ -521,8 +521,8 @@ private const val PANE_KEEP = 12
 
 /** As categorias a construir antes, invisíveis (o Controlo parental pede o código: fica de fora). */
 private val PanePrebuild = listOfNotNull(
-    Page.Appearance, Page.TopBar, Page.Wallpaper, Page.Apps, Page.Ambient, Page.Startup, Page.Buttons,
-    Page.SleepTimer.takeIf { Build.VERSION.SDK_INT >= Build.VERSION_CODES.P }, Page.General, Page.Account,
+    Page.Appearance, Page.Wallpaper, Page.Apps, Page.TopBar, Page.Ambient, Page.Startup, Page.Buttons,
+    Page.SleepTimer.takeIf { Build.VERSION.SDK_INT >= Build.VERSION_CODES.P }, Page.Account, Page.Language, Page.Location,
 )
 private const val PANE_PREBUILD_IDLE_MS = 1_200L
 

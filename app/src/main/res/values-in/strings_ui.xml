@@ -125,8 +125,9 @@
     <string name="last_channels">Saluran terakhir</string>
     <string name="layout_apple_hint">Aplikasi di bawah dok favorit dan kartu besar, seperti tvOS</string>
     <string name="layout_apple_full">Apple TV penuh</string>
-    <string name="layout_apple_full_hint">Film minggu ini layar penuh, enam aplikasi dan hanya jam</string>
+    <string name="layout_apple_full_hint">Film minggu ini layar penuh, di atas hanya jam</string>
     <string name="film_hint">Tekan atas untuk melihat film</string>
+    <string name="film_hint_side">Tekan kanan untuk melihat film</string>
     <string name="trailer">Trailer</string>
     <string name="play">Putar</string>
     <string name="play_in">Putar di %1$s</string>

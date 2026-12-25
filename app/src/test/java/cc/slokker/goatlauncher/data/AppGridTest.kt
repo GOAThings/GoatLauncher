@@ -48,19 +48,6 @@ class AppGridTest {
     }
 
     @Test
-    fun comSeisFavoritosSaoOsMesmosPassos() {
-        // O tema Apple TV: seis apps na doca.
-        assertEquals(listOf("a", "c", "d", "e", "f", "g", "b", "h"), AppGrid.of(order, setOf("b"), favorites = 6))
-        assertEquals(listOf("a", "c", "d", "e", "f", "g", "b", "h"), AppGrid.unfavorite(order, emptySet(), "b", favorites = 6)!!.first)
-        assertEquals(listOf("a", "b", "c", "d", "e", "h", "f", "g"), AppGrid.favorite(order, emptySet(), "h", favorites = 6)!!.first)
-        // Uma escondida que passe a ser a sexta volta a aparecer; com cinco, continuava escondida.
-        val (_, hidden) = AppGrid.move(order, setOf("g"), "g", -1, favorites = 6)!!
-        assertTrue(hidden.isEmpty())
-        assertEquals(setOf("g"), AppGrid.move(order, setOf("g"), "g", -1)!!.second)
-        assertFalse(AppGrid.canUnfavorite(6, favorites = 6))
-    }
-
-    @Test
     fun soSeTiraUmFavoritoSeHouverQuemEntre() {
         assertFalse(AppGrid.canUnfavorite(AppGrid.FAVORITES))
         assertTrue(AppGrid.canUnfavorite(AppGrid.FAVORITES + 1))

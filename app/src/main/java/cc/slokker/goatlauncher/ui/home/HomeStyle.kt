@@ -1,7 +1,6 @@
 package cc.slokker.goatlauncher.ui.home
 
 import cc.slokker.goatlauncher.data.AccountSettings
-import cc.slokker.goatlauncher.data.AppGrid
 import cc.slokker.goatlauncher.ui.Strings
 
 /**
@@ -41,9 +40,6 @@ enum class HomeStyle(val layout: String, val continueStyle: String?) {
 
     /** Há separador Apps (na Apple TV as outras apps estão no Início, por baixo da doca). */
     val hasAppsTab: Boolean get() = !isAppleTv
-
-    /** Quantas apps tem a fila dos favoritos. */
-    val favorites: Int get() = if (this == FullAppleTv) FullTv.COLUMNS else AppGrid.FAVORITES
 
     /** O destaque em grande por cima dos favoritos (ShelfHero), com ‹ › a passar pelos conteúdos. */
     val shelfHero: Boolean get() = this == Shelf || this == Spotlight || this == AllApps

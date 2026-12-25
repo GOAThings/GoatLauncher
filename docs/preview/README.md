@@ -1,6 +1,8 @@
 # GoatLauncher look reference
 
-Screenshots of GoatLauncher 0.17.0 in the Android TV emulator (1920×1080, so 1 dp is 2 px here). Settings and the panels are clear glass: no blur, a see-through veil that follows the brightness behind it, a thin edge and a soft shadow.
+Screenshots of GoatLauncher 0.17.1 in the Android TV emulator (1920×1080, so 1 dp is 2 px here). Settings and the panels are clear glass: no blur, a see-through veil that follows the brightness behind it, a thin edge and a soft shadow.
+
+New in 0.17.1: the Settings list is regrouped, and with this week's movies as the wallpaper every layout shows the movie (its logo above the favourites). The dock of the Apple TV theme has the same five favourites as the other layouts, 310 px wide.
 
 New in 0.17.0:
 

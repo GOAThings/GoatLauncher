@@ -125,8 +125,9 @@
     <string name="last_channels">최근 채널</string>
     <string name="layout_apple_hint">즐겨찾기 독 아래에 앱, 큰 카드 (tvOS 스타일)</string>
     <string name="layout_apple_full">전체 Apple TV</string>
-    <string name="layout_apple_full_hint">이번 주 영화를 전체 화면으로, 앱 6개와 시계만</string>
+    <string name="layout_apple_full_hint">이번 주 영화를 전체 화면으로, 위에는 시계만</string>
     <string name="film_hint">위쪽을 눌러 영화 보기</string>
+    <string name="film_hint_side">오른쪽을 눌러 영화 보기</string>
     <string name="trailer">예고편</string>
     <string name="play">재생</string>
     <string name="play_in">%1$s에서 재생</string>

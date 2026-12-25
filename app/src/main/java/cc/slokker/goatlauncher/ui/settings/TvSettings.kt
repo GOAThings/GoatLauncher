@@ -186,7 +186,7 @@ internal fun buttonName(keyCode: Int, scanCode: Int, s: Strings): String =
             .lowercase().replaceFirstChar { it.uppercase() }
     }
 
-/** Os botões do comando com app (até 5) e "Adicionar botão". */
+/** Os botões do comando com app (até 5), "Adicionar botão" e os sons ao carregar neles. */
 @Composable
 internal fun ButtonsPage(vm: LauncherViewModel, first: FocusRequester, onEdit: (Pair<Int, Int>) -> Unit, onAdd: () -> Unit) {
     val s = LocalStrings.current
@@ -220,6 +220,15 @@ internal fun ButtonsPage(vm: LauncherViewModel, first: FocusRequester, onEdit: (
                     }
                 },
                 modifier = if (device.buttons.isEmpty()) Modifier.focusRequester(first) else Modifier,
+            )
+        }
+        item {
+            val account by vm.account.collectAsStateWithLifecycle()
+            ToggleRow(
+                title = s.navSounds,
+                checked = account.navSounds,
+                onToggle = { on -> vm.updateAccount { it.copy(navSounds = on) } },
+                subtitle = s.navSoundsHint,
             )
         }
     }

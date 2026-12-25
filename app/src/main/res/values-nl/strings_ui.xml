@@ -125,8 +125,9 @@
     <string name="last_channels">Laatste zenders</string>
     <string name="layout_apple_hint">Apps onder de favorieten en grote kaarten, zoals tvOS</string>
     <string name="layout_apple_full">Volledige Apple TV</string>
-    <string name="layout_apple_full_hint">De films van deze week schermvullend, zes apps en alleen de klok</string>
+    <string name="layout_apple_full_hint">De films van deze week schermvullend, bovenaan alleen de klok</string>
     <string name="film_hint">Druk op omhoog om de film te zien</string>
+    <string name="film_hint_side">Druk op rechts om de film te zien</string>
     <string name="trailer">Trailer</string>
     <string name="play">Afspelen</string>
     <string name="play_in">Afspelen in %1$s</string>

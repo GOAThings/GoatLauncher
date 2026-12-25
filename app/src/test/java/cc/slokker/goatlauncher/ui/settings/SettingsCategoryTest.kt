@@ -9,7 +9,7 @@ class SettingsCategoryTest {
     fun aCategoryIsItsOwnCategory() {
         val categories = listOf(
             Page.NewVersion, Page.Appearance, Page.TopBar, Page.Wallpaper, Page.Apps, Page.Ambient, Page.Startup, Page.Buttons, Page.SleepTimer,
-            Page.General, Page.Account, Page.Report,
+            Page.Account, Page.Language, Page.Location, Page.Report,
         )
         for (p in categories) {
             assertEquals(p, p.category(hasPin = true))
@@ -20,7 +20,7 @@ class SettingsCategoryTest {
     fun pagesInsideACategoryBelongToIt() {
         assertEquals(Page.Wallpaper, Page.WallpaperFiles.category(hasPin = false))
         assertEquals(Page.Apps, Page.HiddenApps.category(hasPin = false))
-        assertEquals(Page.General, Page.Language.category(hasPin = false))
+        assertEquals(Page.Wallpaper, Page.MovieApp.category(hasPin = false))
         assertEquals(Page.Buttons, Page.ButtonApp.category(hasPin = false))
         assertEquals(Page.SleepTimer, Page.SleepTimerButton.category(hasPin = false))
         assertEquals(Page.Account, Page.YouTube.category(hasPin = false))

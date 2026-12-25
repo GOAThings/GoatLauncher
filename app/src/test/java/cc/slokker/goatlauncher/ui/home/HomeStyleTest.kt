@@ -44,8 +44,8 @@ class HomeStyleTest {
         assertEquals(listOf(HomeStyle.Shelf, HomeStyle.Spotlight, HomeStyle.AllApps), HomeStyle.entries.filter { it.shelfHero })
         assertEquals(listOf(HomeStyle.Shelf, HomeStyle.Spotlight, HomeStyle.SideColumn, HomeStyle.AllApps), HomeStyle.entries.filter { it.heroBackdrop })
         assertEquals(listOf(HomeStyle.AppleTv, HomeStyle.FullAppleTv), HomeStyle.entries.filterNot { it.hasAppsTab })
-        assertEquals(listOf(HomeStyle.FullAppleTv), HomeStyle.entries.filter { it.favorites == 6 })
-        assertTrue((HomeStyle.entries - HomeStyle.FullAppleTv).all { it.favorites == 5 })
+        // O tema Apple TV tem na doca os mesmos cinco favoritos, de um lado ao outro do ecrã.
+        assertEquals(FullTv.RowWidth.value, (FullTv.TileWidth * FavoriteCount + HomeMetrics.TileGap * (FavoriteCount - 1)).value, 0.01f)
     }
 
     @Test

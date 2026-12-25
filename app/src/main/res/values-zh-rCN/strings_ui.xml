@@ -125,8 +125,9 @@
     <string name="last_channels">最近的频道</string>
     <string name="layout_apple_hint">应用位于收藏程序坞下方，大卡片，类似 tvOS</string>
     <string name="layout_apple_full">完整 Apple TV</string>
-    <string name="layout_apple_full_hint">本周电影全屏显示，六个应用，只有时钟</string>
+    <string name="layout_apple_full_hint">本周电影全屏显示，顶部只有时钟</string>
     <string name="film_hint">按上键查看电影</string>
+    <string name="film_hint_side">按右键查看电影</string>
     <string name="trailer">预告片</string>
     <string name="play">播放</string>
     <string name="play_in">在 %1$s 中播放</string>

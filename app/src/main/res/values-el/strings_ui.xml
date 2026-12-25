@@ -125,8 +125,9 @@
     <string name="last_channels">Τελευταία κανάλια</string>
     <string name="layout_apple_hint">Εφαρμογές κάτω από τα αγαπημένα, μεγάλες κάρτες (tvOS)</string>
     <string name="layout_apple_full">Πλήρες Apple TV</string>
-    <string name="layout_apple_full_hint">Οι ταινίες της εβδομάδας σε πλήρη οθόνη, έξι εφαρμογές και μόνο το ρολόι</string>
+    <string name="layout_apple_full_hint">Οι ταινίες της εβδομάδας σε πλήρη οθόνη, πάνω μόνο το ρολόι</string>
     <string name="film_hint">Πατήστε πάνω για να δείτε την ταινία</string>
+    <string name="film_hint_side">Πατήστε δεξιά για να δείτε την ταινία</string>
     <string name="trailer">Τρέιλερ</string>
     <string name="play">Αναπαραγωγή</string>
     <string name="play_in">Αναπαραγωγή στο %1$s</string>

@@ -110,10 +110,9 @@ internal class SectionActions(
 /**
  * A disposição do Início no estilo [style]. [section] é o "Continuar a ver" (recebe o modificador do sítio dele),
  * [favorites] a caixa dos favoritos (fila, coluna ou doca), [moveHint] a ajuda "Mantém OK para reordenar".
- * Apple TV: a [page] desce para [below] (as outras apps), por baixo do primeiro ecrã. [film]: no tema Apple TV, o filme no
- * ecrã (null sem os filmes da semana no fundo).
+ * Apple TV: a [page] desce para [below] (as outras apps), por baixo do primeiro ecrã. [film]: o filme no ecrã (null sem os
+ * filmes da semana no fundo); com a página dele aberta, os favoritos saem por baixo (os da coluna, pelo lado).
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun HomeBody(
     style: HomeStyle,
@@ -124,8 +123,56 @@ internal fun HomeBody(
     film: FilmSlots? = null,
     below: @Composable () -> Unit = {},
 ) {
+    when {
+        style == HomeStyle.FullAppleTv -> FullTvBody(section, favorites, moveHint, page, film, below)
+        film == null -> StyleBody(style, section, favorites, moveHint, page, below)
+        else -> Box(Modifier.fillMaxSize()) {
+            val column = style == HomeStyle.SideColumn
+            val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+            Box(
+                Modifier.fillMaxSize().graphicsLayer {
+                    val away = film.opened()
+                    if (column) translationX = away * ColumnAway.toPx() * (if (rtl) 1 else -1) else translationY = away * FavoritesAway.toPx()
+                },
+            ) {
+                StyleBody(
+                    style,
+                    section = { m -> if (column) Box(m, contentAlignment = Alignment.BottomStart) { Box(Modifier.padding(bottom = SideHint)) { film.hint() } } else section(m) },
+                    favorites,
+                    moveHint = { m -> Box(m) { film.hint() } },
+                    page,
+                    below,
+                )
+            }
+            // De uma ponta à outra do ecrã, por baixo da barra de cima.
+            Box(Modifier.fillMaxSize().extend(up = SafeV + TopBarHeight, down = SafeV).bleed(SafeH)) { film.layer(this) }
+        }
+    }
+}
+
+/** Quanto os favoritos andam para sair do ecrã: a fila (ou a doca) para baixo, a coluna para o lado. */
+private val FavoritesAway = 200.dp
+private val ColumnAway = SafeH + HomeMetrics.ColumnTileWidth + 30.dp
+
+/** Apps ao lado: a que distância do fundo fica a ajuda do filme, por baixo do logótipo dele. */
+private val SideHint = 128.dp
+
+/** Apps ao lado: o espaço entre a coluna e o que está à direita. */
+internal val ColumnGap = 48.dp
+
+/** A disposição de cada estilo (menos o tema Apple TV, ver FullTvBody). */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun StyleBody(
+    style: HomeStyle,
+    section: @Composable (Modifier) -> Unit,
+    favorites: @Composable () -> Unit,
+    moveHint: @Composable (Modifier) -> Unit,
+    page: HomePage?,
+    below: @Composable () -> Unit,
+) {
     when (style) {
-        HomeStyle.FullAppleTv -> FullTvBody(section, favorites, moveHint, page, film, below)
+        HomeStyle.FullAppleTv -> Unit
         // ---- Apple TV: cartões grandes, a doca dos favoritos e, a descer, as outras apps ----
         HomeStyle.AppleTv -> BoxWithConstraints(Modifier.fillMaxSize()) {
             val screen = maxHeight
@@ -164,7 +211,7 @@ internal fun HomeBody(
         // ---- Apps ao lado: os favoritos à esquerda, o que a app com foco tem à direita ----
         HomeStyle.SideColumn -> Row(Modifier.fillMaxSize().padding(top = 12.dp)) {
             favorites()
-            Spacer(Modifier.width(48.dp))
+            Spacer(Modifier.width(ColumnGap))
             section(Modifier.weight(1f).fillMaxHeight())
         }
         // ---- O carrossel ocupa o espaço por cima dos favoritos ----
@@ -211,7 +258,7 @@ internal fun MoveHintText(text: String, alpha: () -> Float, modifier: Modifier =
     )
 }
 
-/** Os favoritos numa fila, à largura de cinco banners (seis no tema Apple TV). */
+/** Os favoritos numa fila, à largura de cinco banners (maiores no tema Apple TV). */
 @Composable
 internal fun FavoritesRow(modifier: Modifier = Modifier, width: Dp = TilesRowWidth, content: @Composable RowScope.() -> Unit) {
     Row(
@@ -459,15 +506,15 @@ internal fun rememberHeroBackdropState(item: WatchNextItem?): State<HeroBackdrop
 /**
  * Desenha o fundo do destaque ([visible]). Mostra o último conteúdo que enche o ecrã: ao sair (fade), fica nessa
  * imagem, em vez de mostrar por um instante, em ecrã inteiro, o logo do canal para onde se foi. Só muda para a imagem
- * nova quando ela já carregou, e passa de uma para a outra com um crossfade.
+ * nova quando ela já carregou, e passa de uma para a outra com um crossfade. [shade]: ver PictureFade.
  */
 @Composable
-internal fun HeroBackdropImage(backdrop: HeroBackdrop, visible: Boolean) {
+internal fun HeroBackdropImage(backdrop: HeroBackdrop, visible: Boolean, shade: Float = 0f) {
     var shown by remember { mutableStateOf<Painter?>(null) }
     if (backdrop.fullBleed && backdrop.loaded != null) shown = backdrop.loaded
     val show = remember { Animatable(if (visible) 1f else 0f) }
     LaunchedEffect(visible) { show.animateTo(if (visible) 1f else 0f, tween(if (visible) 400 else 300)) }
-    PictureFade(shown, ms = 450, alpha = { show.value })
+    PictureFade(shown, ms = 450, shade = shade, alpha = { show.value })
 }
 
 /** O véu de cima e de baixo, sempre à vista: a que altura do ecrã (0 em cima, 1 em baixo) e quanto escurece. */

@@ -152,6 +152,7 @@ class Strings(context: Context) {
     val layoutAppleFull get() = s(R.string.layout_apple_full)
     val layoutAppleFullHint get() = s(R.string.layout_apple_full_hint)
     val filmHint get() = s(R.string.film_hint)
+    val filmHintSide get() = s(R.string.film_hint_side)
     val trailer get() = s(R.string.trailer)
     val play get() = s(R.string.play)
     fun playIn(app: String) = s(R.string.play_in, app)

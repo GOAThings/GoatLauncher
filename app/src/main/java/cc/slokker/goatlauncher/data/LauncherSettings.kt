@@ -149,8 +149,8 @@ data class AccountSettings(
      */
     val layout: String = LAYOUT_ANDROID,
     /**
-     * Só na disposição Apple TV: o ecrã inicial inteiro como o de uma Apple TV (seis apps na doca, só as horas em cima, e os
-     * filmes da semana no ecrã quando são eles o fundo). Aqui o fundo nunca é um vídeo (ver [fromJson]).
+     * Só na disposição Apple TV: o ecrã inicial inteiro como o de uma Apple TV (a doca de um lado ao outro e só as horas em
+     * cima). Aqui o fundo nunca é um vídeo (ver [fromJson]).
      */
     val fullAppleTv: Boolean = false,
     /**

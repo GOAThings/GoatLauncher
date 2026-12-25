@@ -125,8 +125,9 @@
     <string name="last_channels">Last channels</string>
     <string name="layout_apple_hint">Apps below the favorites dock and large cards, like tvOS</string>
     <string name="layout_apple_full">Full Apple TV</string>
-    <string name="layout_apple_full_hint">This week\'s movies full screen, six apps and only the clock</string>
+    <string name="layout_apple_full_hint">This week\'s movies full screen with only the clock on top</string>
     <string name="film_hint">Press up to see the movie</string>
+    <string name="film_hint_side">Press right to see the movie</string>
     <string name="trailer">Trailer</string>
     <string name="play">Play</string>
     <string name="play_in">Play in %1$s</string>

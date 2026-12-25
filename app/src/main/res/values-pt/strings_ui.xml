@@ -125,8 +125,9 @@
     <string name="last_channels">Últimos canais</string>
     <string name="layout_apple_hint">Apps por baixo da doca dos favoritos e cartões grandes, como no tvOS</string>
     <string name="layout_apple_full">Apple TV completa</string>
-    <string name="layout_apple_full_hint">Os filmes da semana em ecrã inteiro, seis apps e só o relógio</string>
+    <string name="layout_apple_full_hint">Os filmes da semana em ecrã inteiro, em cima só o relógio</string>
     <string name="film_hint">Carrega para cima para ver o filme</string>
+    <string name="film_hint_side">Carrega para a direita para ver o filme</string>
     <string name="trailer">Trailer</string>
     <string name="play">Ver</string>
     <string name="play_in">Ver em %1$s</string>

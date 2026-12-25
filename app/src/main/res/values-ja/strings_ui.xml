@@ -125,8 +125,9 @@
     <string name="last_channels">最近のチャンネル</string>
     <string name="layout_apple_hint">お気に入りのドックの下にアプリ、大きなカード（tvOS風）</string>
     <string name="layout_apple_full">フル Apple TV</string>
-    <string name="layout_apple_full_hint">今週の映画を全画面に、アプリは6つ、上は時計だけ</string>
+    <string name="layout_apple_full_hint">今週の映画を全画面に、上は時計だけ</string>
     <string name="film_hint">上を押すと映画を表示</string>
+    <string name="film_hint_side">右を押すと映画を表示</string>
     <string name="trailer">予告編</string>
     <string name="play">再生</string>
     <string name="play_in">%1$s で再生</string>

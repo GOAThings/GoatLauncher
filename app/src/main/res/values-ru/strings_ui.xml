@@ -125,8 +125,9 @@
     <string name="last_channels">Последние каналы</string>
     <string name="layout_apple_hint">Приложения под доком избранного и большие карточки, как в tvOS</string>
     <string name="layout_apple_full">Полный Apple TV</string>
-    <string name="layout_apple_full_hint">Фильмы недели на весь экран, шесть приложений и только часы</string>
+    <string name="layout_apple_full_hint">Фильмы недели на весь экран, сверху только часы</string>
     <string name="film_hint">Нажмите вверх, чтобы увидеть фильм</string>
+    <string name="film_hint_side">Нажмите вправо, чтобы увидеть фильм</string>
     <string name="trailer">Трейлер</string>
     <string name="play">Смотреть</string>
     <string name="play_in">Смотреть в %1$s</string>

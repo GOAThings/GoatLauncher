@@ -125,8 +125,9 @@
     <string name="last_channels">Son kanallar</string>
     <string name="layout_apple_hint">Favoriler dock\'unun altında uygulamalar ve büyük kartlar, tvOS gibi</string>
     <string name="layout_apple_full">Tam Apple TV</string>
-    <string name="layout_apple_full_hint">Haftanın filmleri tam ekran, altı uygulama ve yalnızca saat</string>
+    <string name="layout_apple_full_hint">Haftanın filmleri tam ekran, üstte yalnızca saat</string>
     <string name="film_hint">Filmi görmek için yukarı basın</string>
+    <string name="film_hint_side">Filmi görmek için sağa basın</string>
     <string name="trailer">Fragman</string>
     <string name="play">Oynat</string>
     <string name="play_in">%1$s ile oynat</string>

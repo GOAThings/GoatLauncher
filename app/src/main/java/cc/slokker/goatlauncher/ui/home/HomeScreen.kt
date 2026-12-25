@@ -165,14 +165,14 @@ fun HomeScreen(vm: LauncherViewModel) {
     val style = HomeStyle.of(account)
     val appleTv = style.isAppleTv
     val columnLayout = style == HomeStyle.SideColumn
-    // O tema Apple TV: o ecrã inteiro como o de uma Apple TV (ver AppleTvHome). Com os filmes da semana no fundo, o que está
-    // no ecrã é o filme, e não há "Continuar a ver".
+    // O tema Apple TV: o ecrã inteiro como o de uma Apple TV (ver AppleTvHome).
     val full = style == HomeStyle.FullAppleTv
-    val films = full && account.showsMovies
+    // Com os filmes da semana no fundo, em qualquer disposição, o que está no ecrã é o filme, e não há "Continuar a ver".
+    val films = account.showsMovies
     // As listas só se refazem quando as apps mudam. Feitas de novo a cada composição eram "outras" (o Compose compara
     // as listas pela instância): mudar o destaque voltava a compor todos os cartões da fila, da doca e da grelha de
     // baixo (na disposição Apple TV, a meio do deslize para as outras apps, e na SHIELD isso dava um salto).
-    val favorites = remember(list, style.favorites) { list.take(style.favorites) }
+    val favorites = remember(list) { list.take(FavoriteCount) }
     // No separador Apps: os favoritos e depois todas as outras, incluindo as escondidas do Início.
     val moreApps = remember(tabApps, favorites) { tabApps.orEmpty().filter { app -> favorites.none { it.packageName == app.packageName } } }
     val gridApps = remember(favorites, moreApps) { favorites + moreApps }
@@ -184,7 +184,7 @@ fun HomeScreen(vm: LauncherViewModel) {
     val glassCopies = remember { GlassCopies(DockLook.of(account, night = false)) }
     val filmStage = remember { FilmStage() }
     if (appleTv) HomeGlassCopies(vm, account, glassCopies, filmStage.takeIf { films })
-    if (films) HomeFilm(vm, filmStage)
+    if (films) HomeFilm(vm, filmStage, small = !account.wallpaperBlur)
     LaunchedEffect(films) { if (!films) filmStage.close() }
 
     // Onde está o banner de cada app no ecrã (o menu da app sai dele). Não é estado: só se lê ao abrir.
@@ -250,8 +250,8 @@ fun HomeScreen(vm: LauncherViewModel) {
 
     // O foco vai para a app state.targetPkg (o banner com o [target]) sempre que state.focusRequest muda.
     val target = remember { FocusRequester() }
-    // As horas do tema Apple TV, em cima.
-    val pillFocus = remember { FocusRequester() }
+    // O que está em cima, para onde se vai da página de um filme: o separador aberto, a roda, ou as horas do tema Apple TV.
+    val topFocus = remember { FocusRequester() }
     val favFirst = remember { FocusRequester() }
     val gridState = rememberLazyGridState()
 
@@ -354,6 +354,8 @@ fun HomeScreen(vm: LauncherViewModel) {
     LaunchedEffect(screen) {
         if (screen == Screen.Settings && previousScreen != Screen.Settings) settingsFrom = previousScreen
         if (screen == Screen.Home && previousScreen != Screen.Home && !tabBarFocused) focusApp(lastFavorite())
+        // Da página de um filme subiu-se à barra e abriram-se as Apps: ao voltar, o Início está como sempre.
+        if (screen == Screen.Apps) filmStage.close()
         // → e logo ↓ nos separadores: as Apps abrem já com o foco fora da barra (no Início que está a sair); sem isto
         // o foco perdia-se com ele e voltava aos separadores, e era preciso outro ↓ para chegar à grelha.
         if (screen == Screen.Apps && previousScreen != Screen.Apps && !tabBarFocused) focusApp(null)
@@ -510,7 +512,7 @@ fun HomeScreen(vm: LauncherViewModel) {
     // O efeito de foco dos cartões das apps (Definições → Aparência).
     val focusStyle = remember(account) { FocusStyle.of(account) }
     // A grelha das apps (separador Apps e a de baixo da Apple TV): N por linha na mesma largura da fila dos favoritos.
-    val columns = if (full) FullTv.COLUMNS else account.appsColumns
+    val columns = account.appsColumns
     val gridRowWidth = if (full) FullTv.RowWidth else TilesRowWidth
     val gridTileWidth = (gridRowWidth - TileGap * (columns - 1)) / columns
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -592,11 +594,20 @@ fun HomeScreen(vm: LauncherViewModel) {
                         true
                     },
             ) {
+                val shade = wallpaperShade(vm.night.collectAsStateWithLifecycle().value, account.wallpaperDim)
                 if (full) {
                     val dim by animateFloatAsState(if (fadeScreen.value == Screen.Settings) 1f else 0f, tween(250), label = "fullDim")
-                    FullTvBackdrop(filmStage.takeIf { films }, glassCopies, lowered = homePage::lowered, appsDim = { dim })
+                    FullTvBackdrop(filmStage.takeIf { films }, glassCopies, shade, lowered = homePage::lowered, appsDim = { dim })
                 } else {
-                    TabBackdrop(backdrop, hero = { heroState.value.backdropItem != null }, columnLayout = columnLayout, tab = fadeScreen)
+                    if (films) FilmPicture(filmStage, shade)
+                    // O filme também é um destaque: o texto dele está à esquerda.
+                    TabBackdrop(
+                        backdrop, hero = { heroState.value.backdropItem != null || (films && filmStage.current != null) },
+                        columnLayout = columnLayout, tab = fadeScreen,
+                        // Ao descer para as outras apps o logótipo sai, e o véu dele também (o vidro da doca não o tem).
+                        seen = { 1f - homePage.lowered() },
+                    )
+                    if (films) FilmScrims(filmStage, corner = false)
                 }
                 GlassLumaSource(glassScene, backdrop, { heroState.value.backdropItem?.imageUri }, wallpaperImage(LocalContext.current, account.wallpaper, menuWallpaper))
 
@@ -612,15 +623,20 @@ fun HomeScreen(vm: LauncherViewModel) {
                         Modifier
                             .zIndex(1f)
                             .graphicsLayer { alpha = barAlpha }
+                            .onPreviewKeyEvent { e ->
+                                // Por baixo da barra está a página do filme, se estiver aberta (os favoritos saíram do ecrã).
+                                val back = e.key == Key.DirectionDown && filmStage.isOpen && screen == Screen.Home
+                                if (back && e.type == KeyEventType.KeyDown) filmStage.refocus()
+                                back
+                            }
                             .focusProperties { onEnter = { if (onSettings) cancelFocusChange() } }
                             .focusGroup(),
                     ) {
                     if (full) {
                         HomeClockPill(
                             vm, account, glassCopies,
-                            focus = pillFocus,
+                            focus = topFocus,
                             onSettings = vm::openSettings,
-                            // Por baixo das horas está a doca, ou a página do filme, se estiver aberta.
                             onDown = { focusApp(lastFavorite()) },
                             onFocusChanged = { tabBarFocused = it },
                             lowered = homePage::lowered,
@@ -644,6 +660,7 @@ fun HomeScreen(vm: LauncherViewModel) {
                         night = vm.night.collectAsStateWithLifecycle().value,
                         onNight = vm::toggleNight,
                         onFocusChanged = { tabBarFocused = it },
+                        focus = topFocus,
                     )
                     }
 
@@ -747,41 +764,43 @@ fun HomeScreen(vm: LauncherViewModel) {
                                                     Modifier
                                                         .focusRestorer(favFirst)
                                                         .onFocusChanged { if (it.hasFocus) scope.launch { homeScroll.animateScrollTo(0) } }
-                                                        // ↑ abre a página do filme; sem um no ecrã, vai aos cartões ou às horas.
-                                                        .onPreviewKeyEvent { e ->
-                                                            val up = films && e.key == Key.DirectionUp && filmStage.current != null
-                                                            if (up && e.type == KeyEventType.KeyDown) filmStage.open()
-                                                            up
-                                                        },
+                                                        .opensFilm(filmStage, films, Key.DirectionUp),
                                                     width = gridRowWidth,
                                                 ) { FavoriteTiles(width, label = account.showAppName && !full) }
                                             }
                                         }
                                         columnLayout -> if (list.isNotEmpty()) {
-                                            FavoritesColumn(Modifier.focusRestorer(favFirst)) { FavoriteTiles(width = ColumnTileWidth, label = false) }
+                                            // O filme está ao lado, e não por cima.
+                                            FavoritesColumn(
+                                                Modifier.focusRestorer(favFirst).opensFilm(filmStage, films, if (rtl) Key.DirectionLeft else Key.DirectionRight),
+                                            ) { FavoriteTiles(width = ColumnTileWidth, label = false) }
                                         }
                                         apps == null -> Spacer(Modifier.height(TileWidth * 9 / 16 + 30.dp))
                                         list.isEmpty() -> Text(s.noApps, Modifier.padding(vertical = 30.dp), color = GoatColors.TextDim)
-                                        else -> FavoritesRow(Modifier.focusRestorer(favFirst)) { FavoriteTiles() }
+                                        else -> FavoritesRow(Modifier.focusRestorer(favFirst).opensFilm(filmStage, films, Key.DirectionUp)) { FavoriteTiles() }
                                     }
                                 },
                                 moveHint = { modifier -> MoveHint(modifier) },
                                 page = homePage,
                                 film = if (films) {
-                                    remember(filmStage, homePage, context) {
+                                    remember(filmStage, homePage, context, style) {
+                                        val place = FilmPlace.of(style)
                                         FilmSlots(
                                             hint = {
                                                 when {
                                                     state.moving != null -> MoveHintText(s.moveHint, alpha = { 1f })
                                                     // Sai ao abrir a página do filme, e ao descer para as outras apps.
-                                                    filmStage.current != null -> FilmHint(alpha = { (1f - 3f * maxOf(filmStage.opened, homePage.lowered())).coerceIn(0f, 1f) })
+                                                    filmStage.current != null -> FilmHint(
+                                                        alpha = { (1f - 3f * maxOf(filmStage.opened, homePage.lowered())).coerceIn(0f, 1f) },
+                                                        side = columnLayout,
+                                                    )
                                                 }
                                             },
                                             layer = {
                                                 val movieApps by vm.movieApps.collectAsStateWithLifecycle()
                                                 val movieApp by vm.movieApp.collectAsStateWithLifecycle()
                                                 FilmLayer(
-                                                    filmStage, scrolled = { homeScroll.value }, canPlay = movieApps.isNotEmpty(), playIn = movieApp?.label,
+                                                    filmStage, place, scrolled = { homeScroll.value }, canPlay = movieApps.isNotEmpty(), playIn = movieApp?.label,
                                                     choosing = { state.movieMenu != null },
                                                     actions = remember {
                                                         fun ask(film: Film, at: Rect?) = state.open(Overlay.MovieIn(film, MenuAnchor(at, button = true)))
@@ -790,7 +809,7 @@ fun HomeScreen(vm: LauncherViewModel) {
                                                             play = { film, at -> vm.movieApp.value?.let { vm.playFilm(context, film, it.packageName) } ?: ask(film, at) },
                                                             choose = ::ask,
                                                             trailer = { vm.openTrailer(context, it) },
-                                                            up = { pillFocus.requestFocusSafely() },
+                                                            up = { topFocus.requestFocusSafely() },
                                                             down = {
                                                                 filmStage.close()
                                                                 focusApp(state.focusedPkg)
@@ -888,7 +907,7 @@ fun HomeScreen(vm: LauncherViewModel) {
                             state.startMove(app.packageName)
                         },
                         // Tirar só se houver quem entre no lugar (a primeira app de baixo).
-                        favorite = if (isFavorite && !AppGrid.canUnfavorite(gridApps.size, style.favorites)) null else isFavorite,
+                        favorite = if (isFavorite && !AppGrid.canUnfavorite(gridApps.size)) null else isFavorite,
                         onToggleFavorite = {
                             closeMenu()
                             if (isFavorite) {
@@ -1038,10 +1057,11 @@ private fun GlassLumaSource(scene: GlassScene, backdropState: State<HeroBackdrop
 /**
  * O fundo do destaque e os véus por cima dele, para o separador [tab] (o que está a aparecer: muda quando o fade do
  * TabCrossfade começa, não no frame em que o separador novo se constrói, senão as animações começavam com um salto).
- * Lê [tab] e a imagem do destaque ([backdropState]) aqui dentro: só isto volta a compor quando mudam.
+ * Lê [tab] e a imagem do destaque ([backdropState]) aqui dentro: só isto volta a compor quando mudam. [seen]: quanto do véu
+ * do lado se vê (lido só ao desenhar).
  */
 @Composable
-private fun TabBackdrop(backdropState: State<HeroBackdrop>, hero: () -> Boolean, columnLayout: Boolean, tab: State<Screen>) {
+private fun TabBackdrop(backdropState: State<HeroBackdrop>, hero: () -> Boolean, columnLayout: Boolean, tab: State<Screen>, seen: () -> Float) {
     val backdrop = backdropState.value
     val onApps = tab.value == Screen.Apps
     val onSettings = tab.value == Screen.Settings
@@ -1051,7 +1071,7 @@ private fun TabBackdrop(backdropState: State<HeroBackdrop>, hero: () -> Boolean,
     // Apps ao lado: o texto fica por cima da imagem toda (não só à esquerda), por isso escurece-se mais.
     val columnDim by animateFloatAsState(if (columnLayout && backdrop.fullBleed && !onApps) 1f else 0f, tween(400), label = "columnDim")
     val appsDim by animateFloatAsState(if (onApps || onSettings) 1f else 0f, tween(250), label = "dim")
-    HomeScrims(side = { sideScrim }, columnDim = { columnDim }, appsDim = { appsDim })
+    HomeScrims(side = { sideScrim * seen() }, columnDim = { columnDim }, appsDim = { appsDim })
 }
 
 /**
@@ -1068,9 +1088,16 @@ private fun HomeGlassCopies(vm: LauncherViewModel, account: AccountSettings, cop
     LoadGlassCopies(copies, image, look)
 }
 
-/** O filme do fundo, no tema Apple TV: os da semana, o que está à vista agora, e a página dele (ver FilmStage). */
+/** A tecla [key] nos favoritos abre a página do filme que está no ecrã; sem um ([films]), faz o de sempre. */
+private fun Modifier.opensFilm(stage: FilmStage, films: Boolean, key: Key): Modifier = onPreviewKeyEvent { e ->
+    val opens = films && e.key == key && stage.current != null
+    if (opens && e.type == KeyEventType.KeyDown) stage.open()
+    opens
+}
+
+/** O filme do fundo: os da semana, o que está à vista agora, e a página dele (ver FilmStage e, para [small], FilmStageEffects). */
 @Composable
-private fun HomeFilm(vm: LauncherViewModel, stage: FilmStage) {
+private fun HomeFilm(vm: LauncherViewModel, stage: FilmStage, small: Boolean) {
     // Lidos já aqui: dentro do SideEffect não se dava por eles mudarem.
     val films = vm.films.collectAsStateWithLifecycle().value
     val photo = vm.onlinePhoto.collectAsStateWithLifecycle().value
@@ -1078,7 +1105,7 @@ private fun HomeFilm(vm: LauncherViewModel, stage: FilmStage) {
         stage.films = films
         stage.onScreen = photo?.url
     }
-    FilmStageEffects(stage, show = vm::showFilm)
+    FilmStageEffects(stage, small, show = vm::showFilm)
 }
 
 /**

@@ -125,8 +125,9 @@
     <string name="last_channels">पिछले चैनल</string>
     <string name="layout_apple_hint">पसंदीदा डॉक के नीचे ऐप्स और बड़े कार्ड, tvOS की तरह</string>
     <string name="layout_apple_full">पूरा Apple TV</string>
-    <string name="layout_apple_full_hint">इस हफ़्ते की फ़िल्में पूरी स्क्रीन पर, छह ऐप्स और सिर्फ़ घड़ी</string>
+    <string name="layout_apple_full_hint">इस हफ़्ते की फ़िल्में पूरी स्क्रीन पर, ऊपर सिर्फ़ घड़ी</string>
     <string name="film_hint">फ़िल्म देखने के लिए ऊपर दबाएँ</string>
+    <string name="film_hint_side">फ़िल्म देखने के लिए दाएँ दबाएँ</string>
     <string name="trailer">ट्रेलर</string>
     <string name="play">चलाएँ</string>
     <string name="play_in">%1$s में चलाएँ</string>

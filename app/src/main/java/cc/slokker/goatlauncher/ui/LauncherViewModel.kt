@@ -42,7 +42,6 @@ import cc.slokker.goatlauncher.data.api.BackendUser
 import cc.slokker.goatlauncher.data.networkKind
 import cc.slokker.goatlauncher.data.withAction
 import cc.slokker.goatlauncher.ui.home.HomeMetrics
-import cc.slokker.goatlauncher.ui.home.HomeStyle
 import cc.slokker.goatlauncher.ui.state.CoilCardPrefetch
 import cc.slokker.goatlauncher.ui.state.CoilWallpaperImages
 import cc.slokker.goatlauncher.ui.state.ContinueWatching
@@ -315,7 +314,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     val wallpaperImage: StateFlow<Any?> = combine(onlinePhoto, folderImage, videoPoster) { photo, folder, poster -> photo?.url ?: folder ?: poster }
         .stateIn(viewModelScope, SharingStarted.Eagerly, onlinePhoto.value?.url ?: folderImage.value)
 
-    /** O que se lê dos filmes da semana (só com o tema Apple TV e eles no fundo; senão nenhum: ver [start]). */
+    /** O que se lê dos filmes da semana (só com eles no fundo; senão nenhum: ver [start]). */
     val films: StateFlow<List<Film>> = c.films.films
 
     /** [film] passa a ser o fundo (‹ › na página do filme). */
@@ -747,19 +746,16 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
      * Move [pkg] [delta] lugares na grelha das apps ([AppGrid]: os favoritos e depois todas as outras, também as
      * escondidas). Grava a ordem de todas as apps; só envia para a conta em [finishMove].
      */
-    fun moveApp(pkg: String, delta: Int) = changeGrid { order, hidden -> AppGrid.move(order, hidden, pkg, delta, favorites) }
+    fun moveApp(pkg: String, delta: Int) = changeGrid { order, hidden -> AppGrid.move(order, hidden, pkg, delta) }
 
     /** Tira [pkg] dos favoritos (a primeira app de baixo sobe para o lugar) e envia logo. */
     fun unfavorite(pkg: String) {
-        changeGrid { order, hidden -> AppGrid.unfavorite(order, hidden, pkg, favorites) }
+        changeGrid { order, hidden -> AppGrid.unfavorite(order, hidden, pkg) }
         finishMove()
     }
 
     /** Põe [pkg] no último lugar dos favoritos; o ecrã fica a mover a app e envia no fim ([finishMove]). */
-    fun favorite(pkg: String) = changeGrid { order, hidden -> AppGrid.favorite(order, hidden, pkg, favorites) }
-
-    /** Quantas apps tem a fila dos favoritos agora. */
-    private val favorites get() = HomeStyle.of(account.value).favorites
+    fun favorite(pkg: String) = changeGrid { order, hidden -> AppGrid.favorite(order, hidden, pkg) }
 
     private fun changeGrid(change: (order: List<String>, hidden: Set<String>) -> Pair<List<String>, Set<String>>?) {
         val all = installed.value ?: return
@@ -796,7 +792,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             settings.awaitReady()
             combine(account, onlinePhoto) { a, photo ->
-                if (HomeStyle.of(a) == HomeStyle.FullAppleTv && a.wallpaper.type == Wallpaper.TYPE_TMDB) a.tmdbKey to photo?.url else null
+                if (a.showsMovies) a.tmdbKey to photo?.url else null
             }.distinctUntilChanged().collectLatest { if (it != null) c.films.refresh(shown = it.second) }
         }
         viewModelScope.launch { AutoStart.afterBoot(context) { resumed && _screen.value == Screen.Home } }

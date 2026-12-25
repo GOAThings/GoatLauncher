@@ -15,11 +15,11 @@ internal enum class Page(private val parentOf: (hasPin: Boolean) -> Page?, priva
     /** A versão nova por instalar: o que traz. */
     NewVersion({ Page.Main }, { s, args -> args.newVersion?.let(s::versionNumber) ?: s.updates }),
     Appearance({ Page.Main }, { s, _ -> s.appearance }),
-    /** A app onde a página de um filme o abre (o tema Apple TV). */
-    MovieApp({ Page.Appearance }, { s, _ -> s.playMoviesIn }),
     /** O relógio, a saudação, o tempo e os botões da barra de cima do ecrã inicial. */
     TopBar({ Page.Main }, { s, _ -> s.topBar }),
     Wallpaper({ Page.Main }, { s, _ -> s.wallpaper }),
+    /** A app onde a página de um filme (os da semana, no fundo) o abre. */
+    MovieApp({ Page.Wallpaper }, { s, _ -> s.playMoviesIn }),
     WallpaperFiles({ Page.Wallpaper }, { s, _ -> s.boxImages }),
     WallpaperVideoFiles({ Page.Wallpaper }, { s, _ -> s.boxVideo }),
     WallpaperVideoLink({ Page.Wallpaper }, { s, _ -> s.videoLink }),
@@ -40,9 +40,8 @@ internal enum class Page(private val parentOf: (hasPin: Boolean) -> Page?, priva
     /** O primeiro código liga o controlo parental a partir da página principal; mudá-lo, a partir do Controlo parental. */
     PinSetup({ hasPin -> if (hasPin) Page.Parental else Page.Main }, { s, _ -> s.parental }),
     LockedApps({ Page.Parental }, { s, _ -> s.lockedApps }),
-    General({ Page.Main }, { s, _ -> s.general }),
-    Language({ Page.General }, { s, _ -> s.language }),
-    Location({ Page.General }, { s, _ -> s.location }),
+    Language({ Page.Main }, { s, _ -> s.language }),
+    Location({ Page.Main }, { s, _ -> s.location }),
     Account({ Page.Main }, { s, _ -> s.account }),
     YouTube({ Page.Account }, { s, _ -> s.youtube }),
     Privacy({ Page.Account }, { s, _ -> s.privacyPolicy }),

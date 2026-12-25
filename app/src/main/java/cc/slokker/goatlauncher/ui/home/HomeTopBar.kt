@@ -110,6 +110,8 @@ internal fun TopBar(
     night: Boolean,
     onNight: () -> Unit,
     onFocusChanged: (Boolean) -> Unit,
+    /** Por onde se chega à barra sem ser com as setas: o separador aberto ou, sem separadores, a roda. */
+    focus: FocusRequester = remember { FocusRequester() },
 ) {
     val s = LocalStrings.current
     // As Definições já não são um separador: abrem-se no botão da roda, entre a rede e as horas.
@@ -241,6 +243,7 @@ internal fun TopBar(
                         // Passar o foco por um separador abre-o (sem carregar em OK).
                         modifier = Modifier
                             .focusRequester(tabs[i])
+                            .then(if (i == selected) Modifier.focusRequester(focus) else Modifier)
                             .onGloballyPositioned {
                                 // Só quando mudam: escrever o mesmo valor a cada layout recomporia a barra à toa.
                                 val b = it.positionInParent().x to it.size.width.toFloat()
@@ -326,7 +329,7 @@ internal fun TopBar(
                 )
             }
             // As Definições do launcher (página inteira).
-            TopButton(onClick = onSettings, badge = newVersion != null) {
+            TopButton(onClick = onSettings, badge = newVersion != null, modifier = if (entries.size > 1) Modifier else Modifier.focusRequester(focus)) {
                 Icon(
                     GoatIcons.Settings,
                     contentDescription = if (newVersion != null) "${s.settings}. ${s.updateReady(newVersion)}" else s.settings,
@@ -381,7 +384,7 @@ internal fun TabLabel(label: String, onPill: Boolean, barFocused: Boolean, selec
  * uma versão nova no canto, que cresce com o botão (por isso o aumento é de fora, e não o do Surface).
  */
 @Composable
-private fun TopButton(onClick: () -> Unit, badge: Boolean = false, content: @Composable () -> Unit) {
+private fun TopButton(onClick: () -> Unit, badge: Boolean = false, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
     val pressed by source.collectIsPressedAsState()
@@ -399,7 +402,7 @@ private fun TopButton(onClick: () -> Unit, badge: Boolean = false, content: @Com
     ) {
         Surface(
             onClick = onClick,
-            modifier = Modifier.fillMaxSize(),
+            modifier = modifier.fillMaxSize(),
             shape = ClickableSurfaceDefaults.shape(if (badge) shapes.badged else shapes.button),
             colors = focusColors(container = GoatColors.ControlFill),
             scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),

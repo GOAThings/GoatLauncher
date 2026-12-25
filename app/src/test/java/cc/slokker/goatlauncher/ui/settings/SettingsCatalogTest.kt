@@ -34,7 +34,7 @@ class SettingsCatalogTest {
     @Test
     fun parentsAndDepth() {
         assertEquals(Page.Apps, Page.HiddenApps.parent(false))
-        assertEquals(Page.General, Page.Location.parent(false))
+        assertEquals(Page.Main, Page.Location.parent(false))
         assertEquals(Page.Buttons, Page.ButtonApp.parent(false))
         // O primeiro código liga o controlo parental a partir da página principal; mudá-lo, a partir do Controlo parental.
         assertEquals(Page.Main, Page.PinSetup.parent(hasPin = false))
@@ -67,7 +67,7 @@ class SettingsCatalogTest {
     @Test
     fun catalogPagesAndKeys() {
         assertEquals(
-            setOf(Page.Main, Page.Appearance, Page.TopBar, Page.Wallpaper, Page.Apps, Page.Ambient, Page.Startup, Page.General, Page.Parental),
+            setOf(Page.Main, Page.Appearance, Page.TopBar, Page.Wallpaper, Page.Apps, Page.Ambient, Page.Startup, Page.Parental),
             SettingsCatalog.all.map { it.page }.toSet(),
         )
         // As chaves são as das linhas da lista: não se podem repetir numa página (nem dentro de um cartão).
@@ -133,11 +133,11 @@ class SettingsCatalogTest {
         assertFalse("continue_watching" in shown(Page.Appearance, defaults))
         assertFalse("row" in shown(Page.Appearance, apple))
         assertTrue("continue_watching" in shown(Page.Appearance, apple))
-        // O tema Apple TV: seis apps, só as horas em cima, nenhum vídeo e, com os filmes no ecrã, nenhum "Continuar a ver".
+        // O tema Apple TV: só as horas em cima, nenhum vídeo e, com os filmes no ecrã, nenhum "Continuar a ver".
         val full = defaults.copy(account = Themes.APPLE_TV.apply(AccountSettings()))
         assertTrue("continue_watching" in shown(Page.Appearance, full))
         assertTrue("films_key" in shown(Page.Appearance, full))
-        assertFalse("apps_columns" in shown(Page.Appearance, full))
+        assertTrue("apps_columns" in shown(Page.Apps, full))
         assertEquals(listOf("clock_24h", "top_bar_full"), shown(Page.TopBar, full))
         assertFalse("top_bar_full" in shown(Page.TopBar, apple))
         assertTrue(shown(Page.Wallpaper, full).none { "video" in it })
@@ -151,17 +151,27 @@ class SettingsCatalogTest {
         val toggle = all().filterIsInstance<Setting.Toggle>().single { it.key == "continue_watching" }
         assertFalse(toggle.read(films))
         assertEquals(Wallpaper.FREE, toggle.write.apply(films, true).account.wallpaper)
+        // Os filmes e a app que os abre estão no mesmo sítio, em qualquer disposição.
+        val movies = defaults.copy(account = AccountSettings(wallpaper = Wallpaper(Wallpaper.TYPE_TMDB, "trending_week")))
+        for (values in listOf(films, movies)) assertTrue("movie_app" in shown(Page.Wallpaper, values))
+        assertFalse("movie_app" in shown(Page.Wallpaper, defaults))
+        // "Mudar a imagem a cada…" aparece uma só vez, junto da fonte escolhida; com um vídeo ou uma só imagem, nenhuma.
+        fun every(type: String) = shown(Page.Wallpaper, defaults.copy(account = AccountSettings(wallpaper = Wallpaper(type, "x")))).filter { it.endsWith("_minutes") }
+        for (type in listOf(Wallpaper.TYPE_WIKIMEDIA, Wallpaper.TYPE_NASA, Wallpaper.TYPE_FREE)) assertEquals(listOf("wallpaper_minutes"), every(type))
+        assertEquals(listOf("movies_minutes"), every(Wallpaper.TYPE_TMDB))
+        assertEquals(listOf("folder_minutes"), every(Wallpaper.TYPE_FOLDER))
+        for (type in listOf(Wallpaper.TYPE_VIDEO, Wallpaper.TYPE_FILE, Wallpaper.TYPE_URL)) assertEquals(emptyList<String>(), every(type))
         // O vidro não tem animações; só sombra e escurecer não têm cor.
         val glass = defaults.copy(account = AccountSettings(focusEffect = AccountSettings.FOCUS_GLASS))
-        assertFalse("focus_animation" in shown(Page.Appearance, glass))
-        assertTrue("focus_color" in shown(Page.Appearance, glass))
+        assertFalse("focus_animation" in shown(Page.Apps, glass))
+        assertTrue("focus_color" in shown(Page.Apps, glass))
         val dim = defaults.copy(account = AccountSettings(focusEffect = AccountSettings.FOCUS_DIM))
-        assertFalse("focus_color" in shown(Page.Appearance, dim))
+        assertFalse("focus_color" in shown(Page.Apps, dim))
         assertFalse("idle_keep_awake" in shown(Page.Ambient, defaults))
         assertTrue("idle_keep_awake" in shown(Page.Ambient, defaults.copy(account = AccountSettings(idleMinutes = 5))))
-        assertEquals(listOf("autostart"), shown(Page.Startup, defaults))
+        assertEquals(listOf("autostart", "home_guard"), shown(Page.Startup, defaults))
         assertEquals(
-            listOf("autostart", "autostart_wake", "autostart_delay"),
+            listOf("autostart", "autostart_wake", "autostart_delay", "home_guard"),
             shown(Page.Startup, defaults.copy(device = DeviceSettings(autostart = "com.example"))),
         )
         assertFalse("lock_from" in shown(Page.Parental, defaults))
@@ -171,7 +181,7 @@ class SettingsCatalogTest {
     @Test
     fun aNewVersionIsTheFirstRowOfAll() {
         fun first(values: SettingsValues) = SettingsCatalog.on(Page.Main).first { it.visible(values) }.key
-        assertEquals("group_top", first(defaults))
+        assertEquals("home_screen", first(defaults))
         assertEquals("group_new_version", first(defaults.copy(newVersion = "9.9.9")))
         // A página dela diz qual é; sem versão nova, é a das atualizações.
         assertEquals(s.versionNumber("9.9.9"), Page.NewVersion.title(s, PageArgs(newVersion = "9.9.9")))
