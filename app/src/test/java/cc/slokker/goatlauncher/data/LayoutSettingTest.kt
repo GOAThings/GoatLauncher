@@ -51,7 +51,10 @@ class LayoutSettingTest {
 
     @Test
     fun styleSurvivesARoundTrip() {
-        val saved = AccountSettings(continueStyle = AccountSettings.STYLE_COLUMN).toJson()
-        assertEquals(AccountSettings.STYLE_COLUMN, AccountSettings.fromJson(saved).continueStyle)
+        val saved = AccountSettings(continueStyle = AccountSettings.STYLE_CAROUSEL).toJson()
+        assertEquals(AccountSettings.STYLE_CAROUSEL, AccountSettings.fromJson(saved).continueStyle)
+        // "As apps ao lado" saiu na 0.17.2: quem a tinha fica com a fila de cartões.
+        saved.addProperty("continue_style", "column")
+        assertEquals(AccountSettings.STYLE_ROW, AccountSettings.fromJson(saved).continueStyle)
     }
 }

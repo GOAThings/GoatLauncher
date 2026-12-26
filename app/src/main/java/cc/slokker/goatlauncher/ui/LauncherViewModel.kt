@@ -746,16 +746,19 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
      * Move [pkg] [delta] lugares na grelha das apps ([AppGrid]: os favoritos e depois todas as outras, também as
      * escondidas). Grava a ordem de todas as apps; só envia para a conta em [finishMove].
      */
-    fun moveApp(pkg: String, delta: Int) = changeGrid { order, hidden -> AppGrid.move(order, hidden, pkg, delta) }
+    fun moveApp(pkg: String, delta: Int) = changeGrid { order, hidden -> AppGrid.move(order, hidden, pkg, delta, favorites) }
 
     /** Tira [pkg] dos favoritos (a primeira app de baixo sobe para o lugar) e envia logo. */
     fun unfavorite(pkg: String) {
-        changeGrid { order, hidden -> AppGrid.unfavorite(order, hidden, pkg) }
+        changeGrid { order, hidden -> AppGrid.unfavorite(order, hidden, pkg, favorites) }
         finishMove()
     }
 
     /** Põe [pkg] no último lugar dos favoritos; o ecrã fica a mover a app e envia no fim ([finishMove]). */
-    fun favorite(pkg: String) = changeGrid { order, hidden -> AppGrid.favorite(order, hidden, pkg) }
+    fun favorite(pkg: String) = changeGrid { order, hidden -> AppGrid.favorite(order, hidden, pkg, favorites) }
+
+    /** Quantas apps tem a fila dos favoritos (Definições → Apps). */
+    private val favorites get() = account.value.dockApps
 
     private fun changeGrid(change: (order: List<String>, hidden: Set<String>) -> Pair<List<String>, Set<String>>?) {
         val all = installed.value ?: return

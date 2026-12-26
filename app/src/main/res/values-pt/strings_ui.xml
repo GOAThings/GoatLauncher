@@ -118,7 +118,6 @@
     <string name="layout">Disposição</string>
     <string name="layout_android_hint">Separador Apps e o estilo do Continuar a ver à escolha</string>
     <string name="style_spotlight_next">Destaque e a seguir</string>
-    <string name="style_column">Apps ao lado</string>
     <string name="style_carousel">Carrossel</string>
     <string name="style_all_apps">Todas as apps numa só lista</string>
     <string name="up_next_title">A seguir</string>
@@ -127,7 +126,6 @@
     <string name="layout_apple_full">Apple TV completa</string>
     <string name="layout_apple_full_hint">Os filmes da semana em ecrã inteiro, em cima só o relógio</string>
     <string name="film_hint">Carrega para cima para ver o filme</string>
-    <string name="film_hint_side">Carrega para a direita para ver o filme</string>
     <string name="trailer">Trailer</string>
     <string name="play">Ver</string>
     <string name="play_in">Ver em %1$s</string>
@@ -367,6 +365,7 @@
     <string name="theme_custom">Personalizado</string>
     <string name="theme_custom_hint">Mudaste algumas definições do tema</string>
     <string name="cards">Cartões das apps</string>
+    <string name="dock_apps">Apps na doca</string>
     <string name="apps_per_row">Apps por linha</string>
     <string name="card_corners">Cantos</string>
     <string name="corners_square">Retos</string>

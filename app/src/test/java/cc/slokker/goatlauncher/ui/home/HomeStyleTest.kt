@@ -42,10 +42,13 @@ class HomeStyleTest {
     fun whatEachStyleShows() {
         // O que o ecrã inicial lia de seis booleanos.
         assertEquals(listOf(HomeStyle.Shelf, HomeStyle.Spotlight, HomeStyle.AllApps), HomeStyle.entries.filter { it.shelfHero })
-        assertEquals(listOf(HomeStyle.Shelf, HomeStyle.Spotlight, HomeStyle.SideColumn, HomeStyle.AllApps), HomeStyle.entries.filter { it.heroBackdrop })
         assertEquals(listOf(HomeStyle.AppleTv, HomeStyle.FullAppleTv), HomeStyle.entries.filterNot { it.hasAppsTab })
-        // O tema Apple TV tem na doca os mesmos cinco favoritos, de um lado ao outro do ecrã.
-        assertEquals(FullTv.RowWidth.value, (FullTv.TileWidth * FavoriteCount + HomeMetrics.TileGap * (FavoriteCount - 1)).value, 0.01f)
+        // Com quatro, cinco ou seis favoritos a fila e a doca têm sempre a mesma largura.
+        for (n in AccountSettings.DOCK_APPS_OPTIONS) {
+            assertEquals(FullTv.RowWidth.value, (FullTv.tileWidth(n) * n + HomeMetrics.TileGap * (n - 1)).value, 0.01f)
+            assertEquals(HomeMetrics.TilesRowWidth.value, (HomeMetrics.tileWidth(n) * n + HomeMetrics.TileGap * (n - 1)).value, 0.01f)
+        }
+        assertEquals(HomeMetrics.TileWidth.value, HomeMetrics.tileWidth(FavoriteCount).value, 0.01f)
     }
 
     @Test
@@ -55,7 +58,7 @@ class HomeStyleTest {
         assertEquals("Android TV · ${s.styleSpotlightNext}", HomeStyle.Spotlight.label(s))
         assertEquals("Android TV · ${s.styleRow}", HomeStyle.CardRow.label(s))
         assertEquals(
-            listOf(s.styleRow, s.styleShelf, s.styleSpotlightNext, s.styleColumn, s.styleCarousel, s.styleAllApps),
+            listOf(s.styleRow, s.styleShelf, s.styleSpotlightNext, s.styleCarousel, s.styleAllApps),
             HomeStyle.ANDROID.map { it.styleLabel(s) },
         )
     }

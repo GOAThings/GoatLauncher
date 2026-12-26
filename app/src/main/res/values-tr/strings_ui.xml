@@ -118,7 +118,6 @@
     <string name="layout">Düzen</string>
     <string name="layout_android_hint">Uygulamalar sekmesi ve seçilebilir İzlemeye devam et stili</string>
     <string name="style_spotlight_next">Öne çıkan ve sıradaki</string>
-    <string name="style_column">Yanda uygulamalar</string>
     <string name="style_carousel">Atlıkarınca</string>
     <string name="style_all_apps">Tüm uygulamalar tek listede</string>
     <string name="up_next_title">Sırada</string>
@@ -127,7 +126,6 @@
     <string name="layout_apple_full">Tam Apple TV</string>
     <string name="layout_apple_full_hint">Haftanın filmleri tam ekran, üstte yalnızca saat</string>
     <string name="film_hint">Filmi görmek için yukarı basın</string>
-    <string name="film_hint_side">Filmi görmek için sağa basın</string>
     <string name="trailer">Fragman</string>
     <string name="play">Oynat</string>
     <string name="play_in">%1$s ile oynat</string>
@@ -365,6 +363,7 @@
     <string name="theme_custom">Özel</string>
     <string name="theme_custom_hint">Temanın bazı ayarlarını değiştirdiniz</string>
     <string name="cards">Uygulama kartları</string>
+    <string name="dock_apps">Dock\'taki uygulamalar</string>
     <string name="apps_per_row">Satır başına uygulama</string>
     <string name="card_corners">Köşeler</string>
     <string name="corners_square">Köşeli</string>

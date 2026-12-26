@@ -118,7 +118,6 @@
     <string name="layout">लेआउट</string>
     <string name="layout_android_hint">ऐप्स टैब और \"देखना जारी रखें\" की स्टाइल आपकी पसंद से</string>
     <string name="style_spotlight_next">स्पॉटलाइट और आगे</string>
-    <string name="style_column">किनारे पर ऐप</string>
     <string name="style_carousel">कैरोसेल</string>
     <string name="style_all_apps">सभी ऐप एक सूची में</string>
     <string name="up_next_title">आगे</string>
@@ -127,7 +126,6 @@
     <string name="layout_apple_full">पूरा Apple TV</string>
     <string name="layout_apple_full_hint">इस हफ़्ते की फ़िल्में पूरी स्क्रीन पर, ऊपर सिर्फ़ घड़ी</string>
     <string name="film_hint">फ़िल्म देखने के लिए ऊपर दबाएँ</string>
-    <string name="film_hint_side">फ़िल्म देखने के लिए दाएँ दबाएँ</string>
     <string name="trailer">ट्रेलर</string>
     <string name="play">चलाएँ</string>
     <string name="play_in">%1$s में चलाएँ</string>
@@ -365,6 +363,7 @@
     <string name="theme_custom">कस्टम</string>
     <string name="theme_custom_hint">आपने थीम की कुछ सेटिंग बदली हैं</string>
     <string name="cards">ऐप कार्ड</string>
+    <string name="dock_apps">डॉक में ऐप्स</string>
     <string name="apps_per_row">प्रति पंक्ति ऐप</string>
     <string name="card_corners">कोने</string>
     <string name="corners_square">चौकोर</string>

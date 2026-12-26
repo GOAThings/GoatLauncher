@@ -18,11 +18,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -67,7 +65,6 @@ import cc.slokker.goatlauncher.data.LauncherApp
 import cc.slokker.goatlauncher.data.WatchNextItem
 import cc.slokker.goatlauncher.data.areLastChannels
 import cc.slokker.goatlauncher.ui.LocalStrings
-import cc.slokker.goatlauncher.ui.home.HomeMetrics.ColumnTileGap
 import cc.slokker.goatlauncher.ui.home.HomeMetrics.DockPadding
 import cc.slokker.goatlauncher.ui.home.HomeMetrics.TileGap
 import cc.slokker.goatlauncher.ui.home.HomeMetrics.TilesRowWidth
@@ -93,8 +90,6 @@ internal class SectionActions(
     /** ‹ › no destaque e no carrossel. */
     val prev: () -> Unit = {},
     val next: () -> Unit = {},
-    /** O cartão [i] da fila ficou com o foco (apps ao lado: o destaque passa para ele). */
-    val focusItem: (Int) -> Unit = {},
     /** ↓ volta à app do "Continuar a ver" (ver [downGoesTo]). */
     val down: (LauncherApp) -> Unit = {},
     /** Por onde o foco volta à secção quando se fecha o menu de um conteúdo (null na pré-visualização). */
@@ -111,7 +106,7 @@ internal class SectionActions(
  * A disposição do Início no estilo [style]. [section] é o "Continuar a ver" (recebe o modificador do sítio dele),
  * [favorites] a caixa dos favoritos (fila, coluna ou doca), [moveHint] a ajuda "Mantém OK para reordenar".
  * Apple TV: a [page] desce para [below] (as outras apps), por baixo do primeiro ecrã. [film]: o filme no ecrã (null sem os
- * filmes da semana no fundo); com a página dele aberta, os favoritos saem por baixo (os da coluna, pelo lado).
+ * filmes da semana no fundo); com a página dele aberta, os favoritos saem por baixo.
  */
 @Composable
 internal fun HomeBody(
@@ -127,22 +122,8 @@ internal fun HomeBody(
         style == HomeStyle.FullAppleTv -> FullTvBody(section, favorites, moveHint, page, film, below)
         film == null -> StyleBody(style, section, favorites, moveHint, page, below)
         else -> Box(Modifier.fillMaxSize()) {
-            val column = style == HomeStyle.SideColumn
-            val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-            Box(
-                Modifier.fillMaxSize().graphicsLayer {
-                    val away = film.opened()
-                    if (column) translationX = away * ColumnAway.toPx() * (if (rtl) 1 else -1) else translationY = away * FavoritesAway.toPx()
-                },
-            ) {
-                StyleBody(
-                    style,
-                    section = { m -> if (column) Box(m, contentAlignment = Alignment.BottomStart) { Box(Modifier.padding(bottom = SideHint)) { film.hint() } } else section(m) },
-                    favorites,
-                    moveHint = { m -> Box(m) { film.hint() } },
-                    page,
-                    below,
-                )
+            Box(Modifier.fillMaxSize().graphicsLayer { translationY = film.opened() * FavoritesAway.toPx() }) {
+                StyleBody(style, section, favorites, moveHint = { m -> Box(m) { film.hint() } }, page, below)
             }
             // De uma ponta à outra do ecrã, por baixo da barra de cima.
             Box(Modifier.fillMaxSize().extend(up = SafeV + TopBarHeight, down = SafeV).bleed(SafeH)) { film.layer(this) }
@@ -150,15 +131,8 @@ internal fun HomeBody(
     }
 }
 
-/** Quanto os favoritos andam para sair do ecrã: a fila (ou a doca) para baixo, a coluna para o lado. */
-private val FavoritesAway = 200.dp
-private val ColumnAway = SafeH + HomeMetrics.ColumnTileWidth + 30.dp
-
-/** Apps ao lado: a que distância do fundo fica a ajuda do filme, por baixo do logótipo dele. */
-private val SideHint = 128.dp
-
-/** Apps ao lado: o espaço entre a coluna e o que está à direita. */
-internal val ColumnGap = 48.dp
+/** Quanto os favoritos (os mais altos, com quatro) descem para sair do ecrã. */
+private val FavoritesAway = 235.dp
 
 /** A disposição de cada estilo (menos o tema Apple TV, ver FullTvBody). */
 @OptIn(ExperimentalFoundationApi::class)
@@ -208,12 +182,6 @@ private fun StyleBody(
                 }
             }
         }
-        // ---- Apps ao lado: os favoritos à esquerda, o que a app com foco tem à direita ----
-        HomeStyle.SideColumn -> Row(Modifier.fillMaxSize().padding(top = 12.dp)) {
-            favorites()
-            Spacer(Modifier.width(ColumnGap))
-            section(Modifier.weight(1f).fillMaxHeight())
-        }
         // ---- O carrossel ocupa o espaço por cima dos favoritos ----
         HomeStyle.Carousel -> Column(Modifier.fillMaxSize()) {
             section(Modifier.weight(1f).fillMaxWidth())
@@ -258,22 +226,12 @@ internal fun MoveHintText(text: String, alpha: () -> Float, modifier: Modifier =
     )
 }
 
-/** Os favoritos numa fila, à largura de cinco banners (maiores no tema Apple TV). */
+/** Os favoritos numa fila, sempre da mesma largura (maior no tema Apple TV). */
 @Composable
 internal fun FavoritesRow(modifier: Modifier = Modifier, width: Dp = TilesRowWidth, content: @Composable RowScope.() -> Unit) {
     Row(
         modifier.width(width),
         horizontalArrangement = Arrangement.spacedBy(TileGap, Alignment.CenterHorizontally),
-        content = content,
-    )
-}
-
-/** Apps ao lado: os favoritos numa coluna, mais pequenos e sem nome (a app com foco diz-se à direita). */
-@Composable
-internal fun FavoritesColumn(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        modifier.fillMaxHeight(),
-        verticalArrangement = Arrangement.spacedBy(ColumnTileGap, Alignment.CenterVertically),
         content = content,
     )
 }
@@ -323,38 +281,6 @@ internal fun ContinueSection(
         ) { section ->
             if (section != null) {
                 TopShelfRow(section.second, actions = actions, modifier = Modifier.downGoesTo(section.first, actions))
-            } else {
-                Spacer(Modifier.fillMaxSize())
-            }
-        }
-        HomeStyle.SideColumn -> BuildThenFade(
-            modulateAlpha = true,
-            target = current?.let { it to items },
-            keyOf = { it?.first?.packageName },
-            outMs = 120,
-            inMs = 220,
-            inDelayMs = 60,
-            modifier = modifier,
-            // O que sai fica construído (invisível): desfazê-lo no fim do fade custava um frame.
-            keepAlive = 1,
-        ) { section ->
-            if (section != null) {
-                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Bottom) {
-                    // O destaque é o cartão com foco (o primeiro, enquanto o foco está nas apps).
-                    val hero = section.second.getOrNull(index) ?: section.second.first()
-                    AnimatedContent(
-                        targetState = hero,
-                        contentKey = { it.id },
-                        transitionSpec = {
-                            (fadeIn(tween(260, delayMillis = 60)) togetherWith fadeOut(tween(140)))
-                                .using(SizeTransform(clip = false))
-                        },
-                        label = "sideHero",
-                        // O logo de um canal ao lado do texto, como nos destaques: por cima, a fila de cartões descia e cortava-se.
-                    ) { shown -> HeroText(section.first, shown, showLogo = showLogo, logoBeside = shown.isChannel) }
-                    Spacer(Modifier.height(24.dp))
-                    ContinueWatchingRow(section.first, section.second, actions, onFocusItem = actions.focusItem)
-                }
             } else {
                 Spacer(Modifier.fillMaxSize())
             }
@@ -531,11 +457,10 @@ internal fun screenVeil(y: Float): Float {
 
 /**
  * Os véus por cima do fundo, para o texto se ler sobre qualquer imagem: em cima e em baixo (sempre), à esquerda
- * ([side], com destaque; à direita em árabe, onde o texto está), por cima de tudo ([columnDim], apps ao lado sobre uma
- * imagem) e o das Apps e Definições ([appsDim]). Os valores leem-se só ao desenhar (animá-los não volta a compor o ecrã).
+ * ([side], com destaque; à direita em árabe, onde o texto está) e o das Apps e Definições ([appsDim]). Os valores leem-se só ao desenhar (animá-los não volta a compor o ecrã).
  */
 @Composable
-internal fun HomeScrims(side: () -> Float, columnDim: () -> Float, appsDim: () -> Float) {
+internal fun HomeScrims(side: () -> Float, appsDim: () -> Float) {
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(*ScreenVeil.map { (at, black) -> at to Color.Black.copy(alpha = black) }.toTypedArray())))
     // A transparência vai no próprio desenho, sem camadas: uma camada do ecrã inteiro a meio de um fade custava, na SHIELD
     // a 4K, uns 10 ms de GPU por frame.
@@ -553,7 +478,6 @@ internal fun HomeScrims(side: () -> Float, columnDim: () -> Float, appsDim: () -
     Spacer(
         Modifier.fillMaxSize().drawBehind {
             side().takeIf { it > 0f }?.let { drawRect(sideBrush, alpha = it) }
-            columnDim().takeIf { it > 0f }?.let { drawRect(Color.Black, alpha = 0.45f * it) }
             appsDim().takeIf { it > 0f }?.let { drawRect(Color.Black, alpha = 0.6f * it) }
         },
     )

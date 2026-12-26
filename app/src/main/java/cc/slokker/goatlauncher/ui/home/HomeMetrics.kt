@@ -1,5 +1,6 @@
 package cc.slokker.goatlauncher.ui.home
 
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
@@ -12,9 +13,8 @@ object HomeMetrics {
     val TileGap = 24.dp
     val TilesRowWidth = TileWidth * FavoriteCount + TileGap * (FavoriteCount - 1)
 
-    /** Apps ao lado: os favoritos em coluna, mais pequenos para os cinco caberem na altura do ecrã. */
-    val ColumnTileWidth = 116.dp
-    val ColumnTileGap = 14.dp
+    /** Os banners com [count] favoritos: a fila tem sempre a mesma largura, por isso com menos são maiores. */
+    fun tileWidth(count: Int): Dp = (TilesRowWidth - TileGap * (count - 1)) / count
 
     /** A doca da Apple TV: a folga à volta dos favoritos, igual dos quatro lados (40 px num ecrã Full HD, como no tvOS). */
     val DockPadding = 20.dp

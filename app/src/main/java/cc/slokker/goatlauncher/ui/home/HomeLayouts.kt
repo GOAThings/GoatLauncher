@@ -70,7 +70,7 @@ import cc.slokker.goatlauncher.ui.theme.tracking
 import coil3.compose.AsyncImage
 
 /*
- * As disposições "Destaque e a seguir", "Apps ao lado" e "Carrossel" (Definições → Aparência). O ecrã inicial
+ * As disposições "Destaque e a seguir" e "Carrossel" (Definições → Aparência). O ecrã inicial
  * (HomeScreen) decide qual mostra; aqui ficam as partes só delas, e o texto do destaque, que todas usam.
  */
 

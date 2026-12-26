@@ -4,14 +4,10 @@ import cc.slokker.goatlauncher.ui.common.ArmedScale
 import cc.slokker.goatlauncher.ui.common.OkPress
 import cc.slokker.goatlauncher.ui.home.HomeMetrics.TopShelfCardMax
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -270,11 +266,10 @@ private class CardRowState(val list: LazyListState, var newest: Long?) {
 /**
  * O estado de uma fila com os [items]. Quando o primeiro passa a ser outro (viu-se outra coisa na app), a fila volta ao
  * princípio: por si, ela não larga o cartão que estava à vista, e o mais recente ficava escondido à esquerda do ecrã.
- * Com o foco num cartão mais à frente fica onde está. [onFocusItem] recebe o lugar do cartão com foco também quando é a
- * lista que muda por baixo dele.
+ * Com o foco num cartão mais à frente fica onde está.
  */
 @Composable
-private fun rememberCardRow(items: List<WatchNextItem>, onFocusItem: (Int) -> Unit = {}): CardRowState {
+private fun rememberCardRow(items: List<WatchNextItem>): CardRowState {
     val list = rememberLazyListState()
     val row = remember { CardRowState(list, items.firstOrNull()?.id) }
     LaunchedEffect(items) {
@@ -284,7 +279,6 @@ private fun rememberCardRow(items: List<WatchNextItem>, onFocusItem: (Int) -> Un
             row.newest = newest
             if (at == null || at <= 0) list.scrollToItem(0)
         }
-        if (at != null) onFocusItem(at.coerceAtLeast(0))
     }
     return row
 }
@@ -370,8 +364,7 @@ internal fun TopShelfRow(items: List<WatchNextItem>, actions: SectionActions, mo
 
 
 /**
- * O estilo "fila de cartões": o "Continuar a ver" do favorito com foco, por cima dos favoritos. [onFocusItem]: o lugar
- * do cartão com foco (as apps ao lado: o destaque é ele).
+ * O estilo "fila de cartões": o "Continuar a ver" do favorito com foco, por cima dos favoritos.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -380,11 +373,10 @@ internal fun ContinueWatchingRow(
     items: List<WatchNextItem>,
     actions: SectionActions,
     modifier: Modifier = Modifier,
-    onFocusItem: (Int) -> Unit = {},
 ) {
     val s = LocalStrings.current
     val first = remember { FocusRequester() }
-    val row = rememberCardRow(items, onFocusItem)
+    val row = rememberCardRow(items)
     val returnCard = actions.returnCard().coerceIn(0, items.lastIndex.coerceAtLeast(0))
     Column(modifier) {
         Text(s.continueIn(app.label), style = MaterialTheme.typography.titleSmall, color = GoatColors.TextDim, modifier = Modifier.padding(start = 4.dp))
@@ -403,10 +395,7 @@ internal fun ContinueWatchingRow(
                         onClick = { actions.open(item) },
                         onHold = { actions.hold(item, MenuAnchor(it)) },
                         modifier = (if (i == returnCard) Modifier.focusRequester(first) else Modifier)
-                            .onFocusChanged {
-                                row.focusChanged(item, it.hasFocus)
-                                if (it.hasFocus) onFocusItem(i)
-                            },
+                            .onFocusChanged { row.focusChanged(item, it.hasFocus) },
                     )
                 }
             }

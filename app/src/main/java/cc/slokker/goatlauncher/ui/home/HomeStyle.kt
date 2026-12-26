@@ -19,9 +19,6 @@ enum class HomeStyle(val layout: String, val continueStyle: String?) {
     /** Como [Shelf], com o painel "A seguir" ao lado. */
     Spotlight(AccountSettings.LAYOUT_ANDROID, AccountSettings.STYLE_SPOTLIGHT),
 
-    /** Os favoritos numa coluna à esquerda e o conteúdo da app com foco à direita. */
-    SideColumn(AccountSettings.LAYOUT_ANDROID, AccountSettings.STYLE_COLUMN),
-
     /** Um carrossel de cartões grandes por cima dos favoritos. */
     Carousel(AccountSettings.LAYOUT_ANDROID, AccountSettings.STYLE_CAROUSEL),
 
@@ -41,18 +38,14 @@ enum class HomeStyle(val layout: String, val continueStyle: String?) {
     /** Há separador Apps (na Apple TV as outras apps estão no Início, por baixo da doca). */
     val hasAppsTab: Boolean get() = !isAppleTv
 
-    /** O destaque em grande por cima dos favoritos (ShelfHero), com ‹ › a passar pelos conteúdos. */
+    /** O destaque em grande por cima dos favoritos (ShelfHero), com ‹ › a passar pelos conteúdos; a imagem dele enche o ecrã. */
     val shelfHero: Boolean get() = this == Shelf || this == Spotlight || this == AllApps
-
-    /** O conteúdo com foco enche o fundo do ecrã (se a imagem tiver a forma do ecrã). */
-    val heroBackdrop: Boolean get() = shelfHero || this == SideColumn
 
     /** O nome do estilo do "Continuar a ver" (só os da disposição Android). */
     fun styleLabel(s: Strings): String = when (this) {
         CardRow -> s.styleRow
         Shelf -> s.styleShelf
         Spotlight -> s.styleSpotlightNext
-        SideColumn -> s.styleColumn
         Carousel -> s.styleCarousel
         AllApps -> s.styleAllApps
         AppleTv -> APPLE_TV_NAME

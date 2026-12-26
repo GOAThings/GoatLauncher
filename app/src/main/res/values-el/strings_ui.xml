@@ -118,7 +118,6 @@
     <string name="layout">Διάταξη</string>
     <string name="layout_android_hint">Καρτέλα Εφαρμογές και επιλογή στυλ Συνέχειας</string>
     <string name="style_spotlight_next">Προβολή + επόμενα</string>
-    <string name="style_column">Εφαρμογές στο πλάι</string>
     <string name="style_carousel">Καρουζέλ</string>
     <string name="style_all_apps">Όλες οι εφαρμογές σε μία λίστα</string>
     <string name="up_next_title">Επόμενα</string>
@@ -127,7 +126,6 @@
     <string name="layout_apple_full">Πλήρες Apple TV</string>
     <string name="layout_apple_full_hint">Οι ταινίες της εβδομάδας σε πλήρη οθόνη, πάνω μόνο το ρολόι</string>
     <string name="film_hint">Πατήστε πάνω για να δείτε την ταινία</string>
-    <string name="film_hint_side">Πατήστε δεξιά για να δείτε την ταινία</string>
     <string name="trailer">Τρέιλερ</string>
     <string name="play">Αναπαραγωγή</string>
     <string name="play_in">Αναπαραγωγή στο %1$s</string>
@@ -365,6 +363,7 @@
     <string name="theme_custom">Προσαρμοσμένο</string>
     <string name="theme_custom_hint">Αλλάξατε κάποιες ρυθμίσεις του θέματος</string>
     <string name="cards">Κάρτες εφαρμογών</string>
+    <string name="dock_apps">Εφαρμογές στα αγαπημένα</string>
     <string name="apps_per_row">Εφαρμογές ανά σειρά</string>
     <string name="card_corners">Γωνίες</string>
     <string name="corners_square">Τετράγωνες</string>

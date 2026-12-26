@@ -118,7 +118,6 @@
     <string name="layout">التخطيط</string>
     <string name="layout_android_hint">تبويب التطبيقات ونمط متابعة المشاهدة حسب اختيارك</string>
     <string name="style_spotlight_next">المميز والتالي</string>
-    <string name="style_column">التطبيقات جانبًا</string>
     <string name="style_carousel">عرض دوّار</string>
     <string name="style_all_apps">كل التطبيقات في قائمة واحدة</string>
     <string name="up_next_title">التالي</string>
@@ -127,7 +126,6 @@
     <string name="layout_apple_full">Apple TV الكاملة</string>
     <string name="layout_apple_full_hint">أفلام الأسبوع بملء الشاشة والساعة فقط في الأعلى</string>
     <string name="film_hint">اضغط لأعلى لعرض الفيلم</string>
-    <string name="film_hint_side">اضغط لليسار لعرض الفيلم</string>
     <string name="trailer">الإعلان الترويجي</string>
     <string name="play">تشغيل</string>
     <string name="play_in">التشغيل في %1$s</string>
@@ -373,6 +371,7 @@
     <string name="theme_custom">مخصص</string>
     <string name="theme_custom_hint">غيّرت بعض إعدادات السمة</string>
     <string name="cards">بطاقات التطبيقات</string>
+    <string name="dock_apps">التطبيقات في شريط المفضلة</string>
     <string name="apps_per_row">تطبيقات في كل صف</string>
     <string name="card_corners">الزوايا</string>
     <string name="corners_square">مربعة</string>

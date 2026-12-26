@@ -13,10 +13,8 @@ import cc.slokker.goatlauncher.ui.common.OkPress
 import cc.slokker.goatlauncher.ui.common.GlassScene
 import cc.slokker.goatlauncher.ui.common.LocalGlassScene
 import cc.slokker.goatlauncher.ui.common.focusSoon
-import cc.slokker.goatlauncher.ui.home.HomeMetrics.TileWidth
 import cc.slokker.goatlauncher.ui.home.HomeMetrics.TileGap
 import cc.slokker.goatlauncher.ui.home.HomeMetrics.TilesRowWidth
-import cc.slokker.goatlauncher.ui.home.HomeMetrics.ColumnTileWidth
 import cc.slokker.goatlauncher.data.AccountSettings
 import cc.slokker.goatlauncher.data.AppGrid
 import cc.slokker.goatlauncher.data.AerialVideos
@@ -119,7 +117,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.collectLatest
 
-/** Apps no Início (as primeiras da ordem guardada); as restantes estão no separador Apps. A regra é a do [AppGrid]. */
+/** Apps no Início por defeito (as primeiras da ordem guardada; ver AccountSettings.dockApps). A regra é a do [AppGrid]. */
 const val FavoriteCount = AppGrid.FAVORITES
 
 /**
@@ -164,7 +162,6 @@ fun HomeScreen(vm: LauncherViewModel) {
     val currentList by rememberUpdatedState(list)
     val style = HomeStyle.of(account)
     val appleTv = style.isAppleTv
-    val columnLayout = style == HomeStyle.SideColumn
     // O tema Apple TV: o ecrã inteiro como o de uma Apple TV (ver AppleTvHome).
     val full = style == HomeStyle.FullAppleTv
     // Com os filmes da semana no fundo, em qualquer disposição, o que está no ecrã é o filme, e não há "Continuar a ver".
@@ -172,7 +169,10 @@ fun HomeScreen(vm: LauncherViewModel) {
     // As listas só se refazem quando as apps mudam. Feitas de novo a cada composição eram "outras" (o Compose compara
     // as listas pela instância): mudar o destaque voltava a compor todos os cartões da fila, da doca e da grelha de
     // baixo (na disposição Apple TV, a meio do deslize para as outras apps, e na SHIELD isso dava um salto).
-    val favorites = remember(list) { list.take(FavoriteCount) }
+    val dockApps = account.dockApps
+    val favorites = remember(list, dockApps) { list.take(dockApps) }
+    // O tamanho dos banners no Início, conforme quantos são.
+    val favoriteWidth = if (full) FullTv.tileWidth(dockApps) else HomeMetrics.tileWidth(dockApps)
     // No separador Apps: os favoritos e depois todas as outras, incluindo as escondidas do Início.
     val moreApps = remember(tabApps, favorites) { tabApps.orEmpty().filter { app -> favorites.none { it.packageName == app.packageName } } }
     val gridApps = remember(favorites, moreApps) { favorites + moreApps }
@@ -238,8 +238,8 @@ fun HomeScreen(vm: LauncherViewModel) {
             val item = items.getOrNull(pos)
             // Numa só lista, a app é a do conteúdo em destaque.
             val app = if (oneList) item?.let { byPackage[it.packageName] } else focused?.takeIf { showContinue }
-            // O conteúdo que enche o fundo: o do destaque, ou (apps ao lado) o primeiro da app com foco.
-            HeroPick(app, items, pos, item?.takeIf { style.heroBackdrop })
+            // O conteúdo que enche o fundo: o do destaque.
+            HeroPick(app, items, pos, item?.takeIf { style.shelfHero })
         }
     }
     // O separador cujo fade já começou. Lê-se só no TabBackdrop: mudá-lo não volta a compor o ecrã todo.
@@ -255,10 +255,10 @@ fun HomeScreen(vm: LauncherViewModel) {
     val favFirst = remember { FocusRequester() }
     val gridState = rememberLazyGridState()
 
-    /** Posição de [pkg] na grelha das Apps (contando os dois títulos de secção). */
+    /** Posição de [pkg] na grelha das Apps: o título, a linha dos favoritos (um só elemento), o outro título e as outras apps. */
     fun gridIndex(pkg: String): Int {
         val i = gridApps.indexOfFirst { it.packageName == pkg }
-        return if (i < favorites.size) 1 + i else 2 + i
+        return if (i < favorites.size) 1 else 3 + i - favorites.size
     }
 
     // A hora da última tecla não é estado do Compose: escrevê-la a cada tecla recompunha o ecrã inteiro (na SHIELD,
@@ -313,7 +313,6 @@ fun HomeScreen(vm: LauncherViewModel) {
             hold = { item, at -> state.open(Overlay.Title(item, at)) },
             prev = { stepShelf(-1) },
             next = { stepShelf(1) },
-            focusItem = { shelf = ShelfPick.of(heroState.value.items, it) },
             // Numa só lista, o conteúdo pode ser de uma app que não está nos favoritos: volta-se a onde se estava.
             down = { state.focusApp(if (oneList) lastFavorite() else it.packageName) },
             focus = sectionFocus,
@@ -389,7 +388,7 @@ fun HomeScreen(vm: LauncherViewModel) {
     }
 
     @Composable
-    fun Tile(app: LauncherApp, home: Boolean, modifier: Modifier = Modifier, width: Dp = TileWidth, label: Boolean = account.showAppName) {
+    fun Tile(app: LauncherApp, home: Boolean, modifier: Modifier = Modifier, width: Dp, label: Boolean = account.showAppName) {
         val slotActive = LocalFadeSlotActive.current
         val spec = device.icons[app.packageName]
         // (ícone, já se sabe?): com um ícone escolhido, até ele carregar fica só a cor da app, para não piscar
@@ -456,10 +455,10 @@ fun HomeScreen(vm: LauncherViewModel) {
 
     /** Os favoritos (na fila, na coluna ou na doca): ao descer dos cartões ou dos separadores, volta ao último com foco. */
     @Composable
-    fun FavoriteTiles(width: Dp = TileWidth, label: Boolean = account.showAppName) {
+    fun FavoriteTiles(label: Boolean = account.showAppName) {
         favorites.forEachIndexed { i, app ->
             key(app.packageName) {
-                Tile(app, home = true, modifier = if (i == 0) Modifier.focusRequester(favFirst) else Modifier, width = width, label = label)
+                Tile(app, home = true, modifier = if (i == 0) Modifier.focusRequester(favFirst) else Modifier, width = favoriteWidth, label = label)
             }
         }
     }
@@ -557,8 +556,9 @@ fun HomeScreen(vm: LauncherViewModel) {
                                 appleTv = appleTv,
                                 scrolled = homeScroll.value > 0,
                                 filmOpen = filmStage.isOpen,
-                                movingIndex = list.indexOfFirst { it.packageName == pkg },
+                                movingIndex = gridApps.indexOfFirst { it.packageName == pkg },
                                 appCount = list.size,
+                                favorites = dockApps,
                                 columns = columns,
                                 rtl = rtl,
                             ),
@@ -603,7 +603,7 @@ fun HomeScreen(vm: LauncherViewModel) {
                     // O filme também é um destaque: o texto dele está à esquerda.
                     TabBackdrop(
                         backdrop, hero = { heroState.value.backdropItem != null || (films && filmStage.current != null) },
-                        columnLayout = columnLayout, tab = fadeScreen,
+                        tab = fadeScreen,
                         // Ao descer para as outras apps o logótipo sai, e o véu dele também (o vidro da doca não o tem).
                         seen = { 1f - homePage.lowered() },
                     )
@@ -716,7 +716,12 @@ fun HomeScreen(vm: LauncherViewModel) {
                                             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = BehindBar + 20.dp, bottom = AfterLastRow),
                                         ) {
                                             item(key = "h-fav", span = { GridItemSpan(maxLineSpan) }) { SectionHeader(s.favorites, hint = true) }
-                                            items(favorites, key = { it.packageName }) { app -> Tile(app, home = false, width = gridTileWidth) }
+                                            // Os favoritos numa só linha, como no Início, tenham as outras as que tiverem.
+                                            item(key = FAVORITES_ROW, span = { GridItemSpan(maxLineSpan) }) {
+                                                FavoritesRow {
+                                                    favorites.forEach { app -> key(app.packageName) { Tile(app, home = false, width = favoriteWidth) } }
+                                                }
+                                            }
                                             if (moreApps.isNotEmpty()) {
                                                 item(key = "h-more", span = { GridItemSpan(maxLineSpan) }) {
                                                     SectionHeader(s.moreApps, hint = false, modifier = Modifier.padding(top = 8.dp))
@@ -756,35 +761,28 @@ fun HomeScreen(vm: LauncherViewModel) {
                                             },
                                             width = gridRowWidth,
                                         ) {
-                                            val width = if (full) FullTv.TileWidth else TileWidth
                                             when {
-                                                apps == null -> Spacer(Modifier.height(width * 9 / 16))
+                                                apps == null -> Spacer(Modifier.height(favoriteWidth * 9 / 16))
                                                 list.isEmpty() -> Text(s.noApps, Modifier.padding(vertical = 20.dp), color = GoatColors.TextDim)
                                                 else -> FavoritesRow(
                                                     Modifier
                                                         .focusRestorer(favFirst)
                                                         .onFocusChanged { if (it.hasFocus) scope.launch { homeScroll.animateScrollTo(0) } }
-                                                        .opensFilm(filmStage, films, Key.DirectionUp),
+                                                        .opensFilm(filmStage, films),
                                                     width = gridRowWidth,
-                                                ) { FavoriteTiles(width, label = account.showAppName && !full) }
+                                                ) { FavoriteTiles(label = account.showAppName && !full) }
                                             }
                                         }
-                                        columnLayout -> if (list.isNotEmpty()) {
-                                            // O filme está ao lado, e não por cima.
-                                            FavoritesColumn(
-                                                Modifier.focusRestorer(favFirst).opensFilm(filmStage, films, if (rtl) Key.DirectionLeft else Key.DirectionRight),
-                                            ) { FavoriteTiles(width = ColumnTileWidth, label = false) }
-                                        }
-                                        apps == null -> Spacer(Modifier.height(TileWidth * 9 / 16 + 30.dp))
+                                        apps == null -> Spacer(Modifier.height(favoriteWidth * 9 / 16 + 30.dp))
                                         list.isEmpty() -> Text(s.noApps, Modifier.padding(vertical = 30.dp), color = GoatColors.TextDim)
-                                        else -> FavoritesRow(Modifier.focusRestorer(favFirst).opensFilm(filmStage, films, Key.DirectionUp)) { FavoriteTiles() }
+                                        else -> FavoritesRow(Modifier.focusRestorer(favFirst).opensFilm(filmStage, films)) { FavoriteTiles() }
                                     }
                                 },
                                 moveHint = { modifier -> MoveHint(modifier) },
                                 page = homePage,
                                 film = if (films) {
-                                    remember(filmStage, homePage, context, style) {
-                                        val place = FilmPlace.of(style)
+                                    remember(filmStage, homePage, context, style, dockApps) {
+                                        val place = FilmPlace.of(style, dockApps)
                                         FilmSlots(
                                             hint = {
                                                 when {
@@ -792,7 +790,6 @@ fun HomeScreen(vm: LauncherViewModel) {
                                                     // Sai ao abrir a página do filme, e ao descer para as outras apps.
                                                     filmStage.current != null -> FilmHint(
                                                         alpha = { (1f - 3f * maxOf(filmStage.opened, homePage.lowered())).coerceIn(0f, 1f) },
-                                                        side = columnLayout,
                                                     )
                                                 }
                                             },
@@ -907,7 +904,7 @@ fun HomeScreen(vm: LauncherViewModel) {
                             state.startMove(app.packageName)
                         },
                         // Tirar só se houver quem entre no lugar (a primeira app de baixo).
-                        favorite = if (isFavorite && !AppGrid.canUnfavorite(gridApps.size)) null else isFavorite,
+                        favorite = if (isFavorite && !AppGrid.canUnfavorite(gridApps.size, dockApps)) null else isFavorite,
                         onToggleFavorite = {
                             closeMenu()
                             if (isFavorite) {
@@ -1061,17 +1058,15 @@ private fun GlassLumaSource(scene: GlassScene, backdropState: State<HeroBackdrop
  * do lado se vê (lido só ao desenhar).
  */
 @Composable
-private fun TabBackdrop(backdropState: State<HeroBackdrop>, hero: () -> Boolean, columnLayout: Boolean, tab: State<Screen>, seen: () -> Float) {
+private fun TabBackdrop(backdropState: State<HeroBackdrop>, hero: () -> Boolean, tab: State<Screen>, seen: () -> Float) {
     val backdrop = backdropState.value
     val onApps = tab.value == Screen.Apps
     val onSettings = tab.value == Screen.Settings
     HeroBackdropImage(backdrop, visible = backdrop.fullBleed && !onApps)
     // Sempre que há destaque (com a imagem do conteúdo ou sobre o fundo normal), para o texto grande se ler.
     val sideScrim by animateFloatAsState(if (hero() && !onApps) 1f else 0f, tween(400), label = "side")
-    // Apps ao lado: o texto fica por cima da imagem toda (não só à esquerda), por isso escurece-se mais.
-    val columnDim by animateFloatAsState(if (columnLayout && backdrop.fullBleed && !onApps) 1f else 0f, tween(400), label = "columnDim")
     val appsDim by animateFloatAsState(if (onApps || onSettings) 1f else 0f, tween(250), label = "dim")
-    HomeScrims(side = { sideScrim * seen() }, columnDim = { columnDim }, appsDim = { appsDim })
+    HomeScrims(side = { sideScrim * seen() }, appsDim = { appsDim })
 }
 
 /**
@@ -1088,9 +1083,9 @@ private fun HomeGlassCopies(vm: LauncherViewModel, account: AccountSettings, cop
     LoadGlassCopies(copies, image, look)
 }
 
-/** A tecla [key] nos favoritos abre a página do filme que está no ecrã; sem um ([films]), faz o de sempre. */
-private fun Modifier.opensFilm(stage: FilmStage, films: Boolean, key: Key): Modifier = onPreviewKeyEvent { e ->
-    val opens = films && e.key == key && stage.current != null
+/** ↑ nos favoritos abre a página do filme que está no ecrã; sem um ([films]), faz o de sempre. */
+private fun Modifier.opensFilm(stage: FilmStage, films: Boolean): Modifier = onPreviewKeyEvent { e ->
+    val opens = films && e.key == Key.DirectionUp && stage.current != null
     if (opens && e.type == KeyEventType.KeyDown) stage.open()
     opens
 }

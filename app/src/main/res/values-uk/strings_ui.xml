@@ -118,7 +118,6 @@
     <string name="layout">Макет</string>
     <string name="layout_android_hint">Вкладка «Додатки» та вибір стилю «Продовжити перегляд»</string>
     <string name="style_spotlight_next">У центрі уваги + далі</string>
-    <string name="style_column">Додатки збоку</string>
     <string name="style_carousel">Карусель</string>
     <string name="style_all_apps">Усі додатки одним списком</string>
     <string name="up_next_title">Далі</string>
@@ -127,7 +126,6 @@
     <string name="layout_apple_full">Повний Apple TV</string>
     <string name="layout_apple_full_hint">Фільми тижня на весь екран, угорі лише годинник</string>
     <string name="film_hint">Натисніть угору, щоб побачити фільм</string>
-    <string name="film_hint_side">Натисніть праворуч, щоб побачити фільм</string>
     <string name="trailer">Трейлер</string>
     <string name="play">Дивитися</string>
     <string name="play_in">Дивитися в %1$s</string>
@@ -369,6 +367,7 @@
     <string name="theme_custom">Власна</string>
     <string name="theme_custom_hint">Ви змінили деякі налаштування теми</string>
     <string name="cards">Картки додатків</string>
+    <string name="dock_apps">Додатків у вибраному</string>
     <string name="apps_per_row">Додатків у ряду</string>
     <string name="card_corners">Кути</string>
     <string name="corners_square">Прямі</string>

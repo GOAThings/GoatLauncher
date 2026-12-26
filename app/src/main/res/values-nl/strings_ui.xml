@@ -118,7 +118,6 @@
     <string name="layout">Indeling</string>
     <string name="layout_android_hint">Tabblad Apps, met keuze uit stijlen voor Verder kijken</string>
     <string name="style_spotlight_next">Uitgelicht + volgende</string>
-    <string name="style_column">Apps aan de zijkant</string>
     <string name="style_carousel">Carrousel</string>
     <string name="style_all_apps">Alle apps in één lijst</string>
     <string name="up_next_title">Hierna</string>
@@ -127,7 +126,6 @@
     <string name="layout_apple_full">Volledige Apple TV</string>
     <string name="layout_apple_full_hint">De films van deze week schermvullend, bovenaan alleen de klok</string>
     <string name="film_hint">Druk op omhoog om de film te zien</string>
-    <string name="film_hint_side">Druk op rechts om de film te zien</string>
     <string name="trailer">Trailer</string>
     <string name="play">Afspelen</string>
     <string name="play_in">Afspelen in %1$s</string>
@@ -365,6 +363,7 @@
     <string name="theme_custom">Aangepast</string>
     <string name="theme_custom_hint">Je hebt instellingen van het thema gewijzigd</string>
     <string name="cards">App-kaarten</string>
+    <string name="dock_apps">Apps in het dock</string>
     <string name="apps_per_row">Apps per rij</string>
     <string name="card_corners">Hoeken</string>
     <string name="corners_square">Vierkant</string>

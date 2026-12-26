@@ -118,7 +118,6 @@
     <string name="layout">布局</string>
     <string name="layout_android_hint">“应用”标签页，可选“继续观看”样式</string>
     <string name="style_spotlight_next">焦点与接下来</string>
-    <string name="style_column">侧边应用</string>
     <string name="style_carousel">轮播</string>
     <string name="style_all_apps">所有应用合为一个列表</string>
     <string name="up_next_title">接下来</string>
@@ -127,7 +126,6 @@
     <string name="layout_apple_full">完整 Apple TV</string>
     <string name="layout_apple_full_hint">本周电影全屏显示，顶部只有时钟</string>
     <string name="film_hint">按上键查看电影</string>
-    <string name="film_hint_side">按右键查看电影</string>
     <string name="trailer">预告片</string>
     <string name="play">播放</string>
     <string name="play_in">在 %1$s 中播放</string>
@@ -363,6 +361,7 @@
     <string name="theme_custom">自定义</string>
     <string name="theme_custom_hint">你更改了主题的部分设置</string>
     <string name="cards">应用卡片</string>
+    <string name="dock_apps">程序坞中的应用数</string>
     <string name="apps_per_row">每行应用数</string>
     <string name="card_corners">圆角</string>
     <string name="corners_square">直角</string>

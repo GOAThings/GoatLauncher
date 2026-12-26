@@ -172,7 +172,7 @@ class SettingsFormatTest {
         assertEquals(Wallpaper.DEFAULT, bad.wallpaper)
         // Os valores escritos nunca mudam de nome.
         assertEquals(
-            listOf("row", "shelf", "spotlight", "column", "carousel", "all", "android", "appletv", "photos", "bounce", "aerial", "both", "continue", "recommended"),
+            listOf("row", "shelf", "spotlight", "carousel", "all", "android", "appletv", "photos", "bounce", "aerial", "both", "continue", "recommended"),
             AccountSettings.STYLES + listOf(
                 AccountSettings.LAYOUT_ANDROID, AccountSettings.LAYOUT_APPLE_TV, AccountSettings.AMBIENT_PHOTOS, AccountSettings.AMBIENT_BOUNCE, AccountSettings.AMBIENT_AERIAL,
                 AccountSettings.YT_BOTH, AccountSettings.YT_CONTINUE, AccountSettings.YT_RECOMMENDED,
@@ -254,7 +254,7 @@ class SettingsFormatTest {
             "show_weather", "reddit_min_width", "wallpaper_minutes", "idle_minutes", "idle_keep_awake", "ambient_style",
             "nav_sounds", "youtube_feed", "language", "night_mode", "night_auto", "focus_effect", "focus_animation",
             "focus_color", "icon_background", "wallpaper_dim", "wallpaper_blur", "video_pause_browse", "video_home_only",
-            "apps_columns", "card_corners", "text_size", "clock_style", "show_night_button", "show_network_button",
+            "apps_columns", "dock_apps", "card_corners", "text_size", "clock_style", "show_night_button", "show_network_button",
         )
         val DEVICE_KEYS = setOf(
             "apps", "hidden", "icons", "names", "no_continue", "other_apps", "autostart", "autostart_wake", "autostart_delay", "movie_app", "buttons",

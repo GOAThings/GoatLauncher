@@ -215,6 +215,17 @@ class HomeStateTest {
         assertEquals(HomeAction.Move(APPS_COLUMNS, allowed = false), homeKey(HomeKey.Down, true, false, c))
         // A quinta não passa para lá dos favoritos.
         assertEquals(HomeAction.Move(1, allowed = false), homeKey(HomeKey.Right, true, false, c.copy(movingIndex = FavoriteCount - 1)))
+        // Com seis favoritos, a quinta app ainda anda para a direita.
+        assertEquals(HomeAction.Move(1, allowed = true), homeKey(HomeKey.Right, true, false, c.copy(movingIndex = 4, favorites = 6)))
+        // ↑ ↓ entre a linha dos favoritos e a primeira de baixo: a app por cima ou por baixo, mesmo com outro número por linha.
+        for (n in 4..6) for (m in 4..6) {
+            assertEquals(n, rowMove(0, up = false, n, m))
+            assertEquals(n + m - 1, n - 1 + rowMove(n - 1, up = false, n, m))
+            assertEquals(0, n + rowMove(n, up = true, n, m))
+            assertEquals(n - 1, n + m - 1 + rowMove(n + m - 1, up = true, n, m))
+            assertEquals(m, rowMove(n + 1, up = false, n, m))
+            assertEquals(-m, rowMove(n + m, up = true, n, m))
+        }
         // Nas Apps e na Apple TV anda-se pela lista toda, também ↑ ↓.
         assertEquals(HomeAction.Move(-APPS_COLUMNS, allowed = true), homeKey(HomeKey.Up, true, false, c.copy(onApps = true)))
         assertEquals(HomeAction.Move(-1, allowed = true), homeKey(HomeKey.Left, true, false, c.copy(appleTv = true)))

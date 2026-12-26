@@ -9,7 +9,6 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -18,7 +17,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -569,6 +567,9 @@ internal object SettingsCatalog {
             read = { it.device.otherApps }, write = device { d, on -> d.copy(otherApps = on) }),
         // Os cartões das apps: quantos por linha na grelha (Apps) e os cantos (o efeito de foco segue-os).
         section(apps, "cards", Strings::cards),
+        cycle("dock_apps", apps, Strings::dockApps, options = { AccountSettings.DOCK_APPS_OPTIONS },
+            read = { it.account.dockApps }, label = { n, _ -> n.toString() },
+            write = account { a, n -> a.copy(dockApps = n) }),
         cycle("apps_columns", apps, Strings::appsPerRow, options = { AccountSettings.APPS_COLUMNS_OPTIONS },
             read = { it.account.appsColumns }, label = { n, _ -> n.toString() },
             write = account { a, n -> a.copy(appsColumns = n) }),

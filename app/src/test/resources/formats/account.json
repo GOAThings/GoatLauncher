@@ -27,6 +27,7 @@
   "video_pause_browse": false,
   "video_home_only": false,
   "apps_columns": 6,
+  "dock_apps": 4,
   "card_corners": "square",
   "text_size": "larger",
   "clock_style": "seconds",

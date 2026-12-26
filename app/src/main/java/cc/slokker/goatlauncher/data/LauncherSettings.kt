@@ -156,8 +156,8 @@ data class AccountSettings(
     /**
      * Só na disposição Android. "row": fila de cartões (do favorito com foco) por cima dos favoritos;
      * "shelf": destaque em ecrã inteiro (como o top shelf do tvOS); "spotlight": o destaque com os seguintes ao lado;
-     * "column": os favoritos numa coluna e o que a app com foco tem à direita; "carousel": cartões grandes ao centro;
-     * "all": como o "spotlight", com uma só lista para todas as apps (não a do favorito com foco).
+     * "carousel": cartões grandes ao centro; "all": como o "spotlight", com uma só lista para todas as apps (não a do
+     * favorito com foco). Até à 0.17.1 havia "column", as apps ao lado: lê-se como "row".
      */
     val continueStyle: String = STYLE_ROW,
     /** O tempo (ícone e temperatura) ao lado da saudação, em cima à direita. */
@@ -203,6 +203,8 @@ data class AccountSettings(
     val videoHomeOnly: Boolean = true,
     /** Apps por linha na grelha (separador Apps e a grelha da Apple TV): um dos [APPS_COLUMNS_OPTIONS]. */
     val appsColumns: Int = 5,
+    /** Quantos favoritos tem o Início (a doca, a fila ou a coluna): um dos [DOCK_APPS_OPTIONS]. */
+    val dockApps: Int = AppGrid.FAVORITES,
     /** Os cantos das apps, um dos [CORNERS]; com os redondos (os da Apple TV), os de todo o ecrã inicial (ver HomeShapes). */
     val cardCorners: String = CORNERS_ROUND,
     /** O tamanho do texto em toda a app: um dos [TEXT_SIZES]. */
@@ -268,6 +270,7 @@ data class AccountSettings(
         addProperty("video_pause_browse", videoPauseBrowse)
         addProperty("video_home_only", videoHomeOnly)
         addProperty("apps_columns", appsColumns)
+        addProperty("dock_apps", dockApps)
         addProperty("card_corners", cardCorners)
         addProperty("text_size", textSize)
         addProperty("clock_style", clockStyle)
@@ -287,12 +290,11 @@ data class AccountSettings(
         const val STYLE_ROW = "row"
         const val STYLE_SHELF = "shelf"
         const val STYLE_SPOTLIGHT = "spotlight"
-        const val STYLE_COLUMN = "column"
         const val STYLE_CAROUSEL = "carousel"
         /** Uma só lista para todas as apps. */
         const val STYLE_ALL = "all"
         /** Pela ordem das Definições. */
-        val STYLES = listOf(STYLE_ROW, STYLE_SHELF, STYLE_SPOTLIGHT, STYLE_COLUMN, STYLE_CAROUSEL, STYLE_ALL)
+        val STYLES = listOf(STYLE_ROW, STYLE_SHELF, STYLE_SPOTLIGHT, STYLE_CAROUSEL, STYLE_ALL)
 
         const val LAYOUT_ANDROID = "android"
         const val LAYOUT_APPLE_TV = "appletv"
@@ -323,6 +325,7 @@ data class AccountSettings(
         }
 
         val APPS_COLUMNS_OPTIONS = listOf(4, 5, 6)
+        val DOCK_APPS_OPTIONS = listOf(4, 5, 6)
 
         const val CORNERS_SQUARE = "square"
         /**
@@ -456,6 +459,7 @@ data class AccountSettings(
                 videoPauseBrowse = json.bool("video_pause_browse") ?: true,
                 videoHomeOnly = json.bool("video_home_only") ?: true,
                 appsColumns = json.int("apps_columns")?.takeIf { it in APPS_COLUMNS_OPTIONS } ?: 5,
+                dockApps = json.int("dock_apps")?.takeIf { it in DOCK_APPS_OPTIONS } ?: AppGrid.FAVORITES,
                 cardCorners = json.str("card_corners")?.takeIf { it in CORNERS } ?: CORNERS_ROUND,
                 textSize = json.str("text_size")?.takeIf { it in TEXT_SIZES } ?: TEXT_NORMAL,
                 clockStyle = json.str("clock_style")?.takeIf { it in CLOCK_STYLES } ?: CLOCK_SMALL,

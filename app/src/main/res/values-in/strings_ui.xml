@@ -118,7 +118,6 @@
     <string name="layout">Tata letak</string>
     <string name="layout_android_hint">Tab Aplikasi dan gaya Lanjutkan menonton sesuai pilihan</string>
     <string name="style_spotlight_next">Sorotan dan berikutnya</string>
-    <string name="style_column">Aplikasi di samping</string>
     <string name="style_carousel">Korsel</string>
     <string name="style_all_apps">Semua aplikasi dalam satu daftar</string>
     <string name="up_next_title">Berikutnya</string>
@@ -127,7 +126,6 @@
     <string name="layout_apple_full">Apple TV penuh</string>
     <string name="layout_apple_full_hint">Film minggu ini layar penuh, di atas hanya jam</string>
     <string name="film_hint">Tekan atas untuk melihat film</string>
-    <string name="film_hint_side">Tekan kanan untuk melihat film</string>
     <string name="trailer">Trailer</string>
     <string name="play">Putar</string>
     <string name="play_in">Putar di %1$s</string>
@@ -363,6 +361,7 @@
     <string name="theme_custom">Kustom</string>
     <string name="theme_custom_hint">Anda mengubah beberapa pengaturan tema</string>
     <string name="cards">Kartu aplikasi</string>
+    <string name="dock_apps">Aplikasi di dok</string>
     <string name="apps_per_row">Aplikasi per baris</string>
     <string name="card_corners">Sudut</string>
     <string name="corners_square">Persegi</string>

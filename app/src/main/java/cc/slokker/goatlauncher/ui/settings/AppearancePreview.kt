@@ -55,10 +55,8 @@ import cc.slokker.goatlauncher.ui.home.ContinueSection
 import cc.slokker.goatlauncher.ui.home.Dock
 import cc.slokker.goatlauncher.ui.home.DockGlass
 import cc.slokker.goatlauncher.ui.home.DockLook
-import cc.slokker.goatlauncher.ui.home.FavoritesColumn
 import cc.slokker.goatlauncher.ui.home.FavoritesRow
 import cc.slokker.goatlauncher.ui.home.ClosedFilmLogo
-import cc.slokker.goatlauncher.ui.home.FavoriteCount
 import cc.slokker.goatlauncher.ui.home.FilmPlace
 import cc.slokker.goatlauncher.ui.home.FilmScrims
 import cc.slokker.goatlauncher.ui.home.FilmSlots
@@ -126,7 +124,7 @@ fun AppearancePreview(vm: LauncherViewModel, modifier: Modifier = Modifier) {
     // Com os filmes da semana no fundo vê-se o filme, e não há "Continuar a ver".
     val full = style == HomeStyle.FullAppleTv
     val films = account.showsMovies
-    val favorites = apps.orEmpty().take(FavoriteCount)
+    val favorites = apps.orEmpty().take(account.dockApps)
     val focusApp = favorites.firstOrNull { !films && !watchNext[it.packageName].isNullOrEmpty() } ?: favorites.firstOrNull()
     // Uma só lista para todas as apps: a app do destaque é a do primeiro conteúdo, não a que tem o foco.
     val oneList = style == HomeStyle.AllApps
@@ -139,8 +137,8 @@ fun AppearancePreview(vm: LauncherViewModel, modifier: Modifier = Modifier) {
         }
     }
     val sectionApp = if (oneList) items.firstOrNull()?.let { byPackage[it.packageName] } else focusApp
-    // Como no ecrã inicial: o primeiro conteúdo enche o fundo no destaque e nas apps ao lado, se tiver a forma do ecrã.
-    val heroItem = items.firstOrNull()?.takeIf { style.heroBackdrop }
+    // Como no ecrã inicial: o primeiro conteúdo enche o fundo no destaque, se tiver a forma do ecrã.
+    val heroItem = items.firstOrNull()?.takeIf { style.shelfHero }
     val backdrop = rememberHeroBackdrop(heroItem)
     val focusStyle = remember(account) { FocusStyle.of(account) }
     val shape = GoatShapes.Panel
@@ -172,7 +170,6 @@ fun AppearancePreview(vm: LauncherViewModel, modifier: Modifier = Modifier) {
             HeroBackdropImage(backdrop, visible = backdrop.fullBleed)
             HomeScrims(
                 side = { if (heroItem != null || (films && !full)) 1f else 0f },
-                columnDim = { if (style == HomeStyle.SideColumn && backdrop.fullBleed) 1f else 0f },
                 appsDim = { 0f },
             )
             if (films && full) FilmScrims(film)
@@ -192,7 +189,7 @@ fun AppearancePreview(vm: LauncherViewModel, modifier: Modifier = Modifier) {
                     }
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         @Composable
-                        fun tiles(width: Dp = HomeMetrics.TileWidth, label: Boolean = account.showAppName, shown: List<LauncherApp> = favorites) {
+                        fun tiles(width: Dp = HomeMetrics.tileWidth(account.dockApps), label: Boolean = account.showAppName, shown: List<LauncherApp> = favorites) {
                             shown.forEach { app ->
                                 PreviewTile(vm, app, device.icons[app.packageName], focused = app == focusApp, showLabel = label, width = width)
                             }
@@ -217,17 +214,16 @@ fun AppearancePreview(vm: LauncherViewModel, modifier: Modifier = Modifier) {
                                 }
                                 when (style) {
                                     HomeStyle.AppleTv -> dock(HomeMetrics.TilesRowWidth) { tiles() }
-                                    HomeStyle.FullAppleTv -> dock(FullTv.RowWidth) { tiles(width = FullTv.TileWidth, label = false) }
-                                    HomeStyle.SideColumn -> FavoritesColumn { tiles(width = HomeMetrics.ColumnTileWidth, label = false) }
+                                    HomeStyle.FullAppleTv -> dock(FullTv.RowWidth) { tiles(width = FullTv.tileWidth(account.dockApps), label = false) }
                                     HomeStyle.CardRow, HomeStyle.Shelf, HomeStyle.Spotlight, HomeStyle.Carousel, HomeStyle.AllApps -> FavoritesRow { tiles() }
                                 }
                             },
                             // A ajuda "Mantém OK para reordenar" já se apagou no ecrã inicial: só o lugar dela.
                             moveHint = { m -> MoveHintText(s.holdToRearrange, alpha = { 0f }, m) },
-                            film = if (!films) null else remember(film, style) {
+                            film = if (!films) null else remember(film, style, account.dockApps) {
                                 FilmSlots(
                                     hint = {},
-                                    layer = { film.current?.let { ClosedFilmLogo(it, FilmPlace.of(style)) } },
+                                    layer = { film.current?.let { ClosedFilmLogo(it, FilmPlace.of(style, account.dockApps)) } },
                                     opened = { 0f },
                                 )
                             },
@@ -239,7 +235,7 @@ fun AppearancePreview(vm: LauncherViewModel, modifier: Modifier = Modifier) {
                                         FavoritesRow(width = FullTv.RowWidth) {
                                             tiles(
                                                 width = (FullTv.RowWidth - HomeMetrics.TileGap * (columns - 1)) / columns,
-                                                label = false, shown = apps.orEmpty().drop(FavoriteCount).take(columns),
+                                                label = false, shown = apps.orEmpty().drop(account.dockApps).take(columns),
                                             )
                                         }
                                     }

@@ -11,6 +11,7 @@ import cc.slokker.goatlauncher.data.Film
 import cc.slokker.goatlauncher.data.LauncherApp
 import cc.slokker.goatlauncher.data.WatchNextItem
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /** O que pode estar por cima do Início, com o foco, enquanto está aberto. */
 internal sealed interface Overlay {
@@ -253,6 +254,8 @@ data class HomeKeyContext(
     /** A mover: a posição da app na lista das apps, e quantas há. */
     val movingIndex: Int = -1,
     val appCount: Int = 0,
+    /** Quantos favoritos há no Início: a mover aí, a app não sai deles. */
+    val favorites: Int = FavoriteCount,
     /** Apps por linha na grelha (Definições → Aparência): ↑ ↓ a mover andam uma linha destas. */
     val columns: Int = APPS_COLUMNS,
     /** Em árabe o ecrã está ao contrário: a app que vem a seguir está à esquerda. */
@@ -270,11 +273,10 @@ fun homeKey(key: HomeKey, down: Boolean, up: Boolean, c: HomeKeyContext): HomeAc
             val delta = when (key) {
                 HomeKey.Left -> if (c.rtl) 1 else -1
                 HomeKey.Right -> if (c.rtl) -1 else 1
-                HomeKey.Up -> -c.columns
-                else -> c.columns
+                else -> rowMove(c.movingIndex, up = key == HomeKey.Up, c.favorites, c.columns)
             }
             // Na Apple TV a doca e a grelha de baixo são uma só lista: anda-se por todas.
-            val allowed = c.onApps || c.appleTv || (abs(delta) == 1 && c.movingIndex + delta in 0 until minOf(FavoriteCount, c.appCount))
+            val allowed = c.onApps || c.appleTv || (abs(delta) == 1 && c.movingIndex + delta in 0 until minOf(c.favorites, c.appCount))
             HomeAction.Move(delta, allowed)
         }
         HomeKey.Ok, HomeKey.Back -> if (up) HomeAction.EndMove else HomeAction.Swallow
@@ -292,6 +294,19 @@ fun homeKey(key: HomeKey, down: Boolean, up: Boolean, c: HomeKeyContext): HomeAc
         else -> HomeAction.Swallow
     }
     else -> HomeAction.Pass
+}
+
+/**
+ * Quantos lugares anda a app no lugar [index] com ↑ ou ↓: uma linha. A primeira são os [favorites] e as outras têm [columns]
+ * apps, todas da mesma largura: entre a primeira e a segunda vai para a que está por cima (ou por baixo) dela.
+ */
+internal fun rowMove(index: Int, up: Boolean, favorites: Int, columns: Int): Int {
+    fun across(at: Int, from: Int, to: Int) = (at.toFloat() * (to - 1) / (from - 1)).roundToInt()
+    return when {
+        up -> if (index - favorites in 0 until columns) across(index - favorites, columns, favorites) - index else -columns
+        index in 0 until favorites -> favorites + across(index, favorites, columns) - index
+        else -> columns
+    }
 }
 
 /** Colunas da grelha do separador Apps por defeito (a primeira linha são os favoritos, alinhada com o Início). */

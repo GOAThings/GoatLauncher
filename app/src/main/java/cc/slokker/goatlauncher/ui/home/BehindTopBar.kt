@@ -184,6 +184,9 @@ internal data class PageSizes(
  */
 internal fun lastStop(stops: List<Float>, end: Float): Float = stops.firstOrNull { it >= end } ?: stops.last()
 
+/** A linha dos favoritos no separador Apps: ocupa a largura toda, mas é uma fila de apps, e não um título. */
+internal const val FAVORITES_ROW = "favorites"
+
 /** O mesmo na grelha do separador Apps, com o que se vê de [grid] (as outras filas não existem). */
 @OptIn(ExperimentalFoundationApi::class)
 internal class RowUnderBar(private val grid: LazyGridState, density: Density) : BringIntoViewSpec {
@@ -199,7 +202,7 @@ internal class RowUnderBar(private val grid: LazyGridState, density: Density) : 
         val stops = buildList {
             seen.firstOrNull()?.let { if (it.index == 0) add(it.offset.y.toFloat()) }
             // As filas por cima da que tem o foco (os títulos das secções ocupam a linha toda).
-            seen.filter { it.span < info.maxSpan && top(it) < offset - size / 2 }.map(::top).distinct().forEach { add(it - line) }
+            seen.filter { (it.span < info.maxSpan || it.key == FAVORITES_ROW) && top(it) < offset - size / 2 }.map(::top).distinct().forEach { add(it - line) }
         }
         // A fila de cima ainda não está no ecrã (a subir depressa): perto disso, e acerta-se quando ela aparecer.
         if (stops.isEmpty()) return offset - (line + size + rowGap)
