@@ -688,7 +688,7 @@ fun HomeScreen(vm: LauncherViewModel) {
                                     vm,
                                     refocus = state.settingsRefocus,
                                     onExit = {
-                                        if (settingsFrom == Screen.Apps) {
+                                        if (style.afterSettings(settingsFrom) == Screen.Apps) {
                                             vm.openApps()
                                         } else {
                                             vm.openHome()

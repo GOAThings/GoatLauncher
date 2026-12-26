@@ -6,6 +6,7 @@ import cc.slokker.goatlauncher.data.Themes
 import cc.slokker.goatlauncher.data.TmdbFeed
 import cc.slokker.goatlauncher.data.VideoWallpapers
 import cc.slokker.goatlauncher.data.Wallpaper
+import cc.slokker.goatlauncher.ui.Screen
 import cc.slokker.goatlauncher.ui.state.TestStrings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -36,6 +37,15 @@ class HomeStyleTest {
         // O ecrã inteiro da Apple TV só existe na disposição dela.
         assertEquals(HomeStyle.FullAppleTv, HomeStyle.of(AccountSettings(layout = AccountSettings.LAYOUT_APPLE_TV, fullAppleTv = true)))
         assertEquals(HomeStyle.CardRow, HomeStyle.of(AccountSettings(fullAppleTv = true)))
+    }
+
+    @Test
+    fun settingsAlwaysGoBackSomewhere() {
+        for (style in HomeStyle.entries) {
+            assertEquals(Screen.Home, style.afterSettings(Screen.Home))
+            // Abertas nas Apps, e lá dentro passou-se à disposição Apple TV: não há Apps para onde voltar.
+            assertEquals(if (style.hasAppsTab) Screen.Apps else Screen.Home, style.afterSettings(Screen.Apps))
+        }
     }
 
     @Test

@@ -1,6 +1,7 @@
 package cc.slokker.goatlauncher.ui.home
 
 import cc.slokker.goatlauncher.data.AccountSettings
+import cc.slokker.goatlauncher.ui.Screen
 import cc.slokker.goatlauncher.ui.Strings
 
 /**
@@ -37,6 +38,12 @@ enum class HomeStyle(val layout: String, val continueStyle: String?) {
 
     /** Há separador Apps (na Apple TV as outras apps estão no Início, por baixo da doca). */
     val hasAppsTab: Boolean get() = !isAppleTv
+
+    /**
+     * Para onde se sai das Definições, abertas em [from]: volta-se lá. Se entretanto se passou à Apple TV, as Apps já não
+     * existem e é o Início (Voltar pedia as Apps, nada mudava, e não se saía das Definições).
+     */
+    fun afterSettings(from: Screen): Screen = if (from == Screen.Apps && hasAppsTab) Screen.Apps else Screen.Home
 
     /** O destaque em grande por cima dos favoritos (ShelfHero), com ‹ › a passar pelos conteúdos; a imagem dele enche o ecrã. */
     val shelfHero: Boolean get() = this == Shelf || this == Spotlight || this == AllApps
