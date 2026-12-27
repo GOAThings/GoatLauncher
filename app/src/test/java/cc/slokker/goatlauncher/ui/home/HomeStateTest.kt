@@ -208,6 +208,21 @@ class HomeStateTest {
     private fun both(key: HomeKey, c: HomeKeyContext) = homeKey(key, down = true, up = false, c) to homeKey(key, down = false, up = true, c)
 
     @Test
+    fun keysOutsideTheOpenSettingsPullTheFocusIntoThem() {
+        val lost = home.copy(onSettings = true, settingsFocused = false)
+        for (key in listOf(HomeKey.Left, HomeKey.Right, HomeKey.Up, HomeKey.Down, HomeKey.Ok)) {
+            assertEquals(key.name, HomeAction.FocusSettings to HomeAction.Swallow, both(key, lost))
+            assertEquals(key.name, HomeAction.Pass to HomeAction.Pass, both(key, lost.copy(settingsFocused = true)))
+            // O código por cima das Definições tem o foco dele.
+            assertEquals(key.name, HomeAction.Pass to HomeAction.Pass, both(key, lost.copy(pinOpen = true)))
+            // Fora das Definições não há nada a puxar.
+            assertEquals(key.name, HomeAction.Pass to HomeAction.Pass, both(key, lost.copy(onSettings = false)))
+        }
+        assertEquals(HomeAction.Pass to HomeAction.Pass, both(HomeKey.Back, lost))
+        assertEquals(HomeAction.Pass to HomeAction.Pass, both(HomeKey.Other, lost))
+    }
+
+    @Test
     fun movingOnHomeOnlyLeftAndRightInsideTheFavorites() {
         val c = home.copy(moving = true, movingIndex = 0, appCount = 8)
         assertEquals(HomeAction.Move(1, allowed = true), homeKey(HomeKey.Right, true, false, c))

@@ -266,6 +266,8 @@ fun HomeScreen(vm: LauncherViewModel) {
     val lastInput = remember { longArrayOf(SystemClock.elapsedRealtime()) }
     // Se alguma coisa no ecrã tem o foco (também não é estado).
     val hasFocus = remember { booleanArrayOf(false) }
+    // O mesmo dentro das Definições.
+    val settingsFocus = remember { booleanArrayOf(false) }
 
     LaunchedEffect(state.focusRequest, list.isNotEmpty()) {
         if (list.isEmpty()) return@LaunchedEffect
@@ -553,6 +555,7 @@ fun HomeScreen(vm: LauncherViewModel) {
                                 menuOpen = state.menuOpen,
                                 onApps = onApps,
                                 onSettings = onSettings,
+                                settingsFocused = settingsFocus[0],
                                 appleTv = appleTv,
                                 scrolled = homeScroll.value > 0,
                                 filmOpen = filmStage.isOpen,
@@ -576,6 +579,8 @@ fun HomeScreen(vm: LauncherViewModel) {
                                 focusApp(lastFavorite())
                             }
                             HomeAction.BackToDock -> focusApp(lastFavorite())
+                            // Uma vez por tecla: a repetição recomeçava o pedido antes de ele acabar.
+                            HomeAction.FocusSettings -> if (e.nativeKeyEvent.repeatCount == 0) state.rescueSettings()
                             HomeAction.CloseFilm -> {
                                 filmStage.close()
                                 focusApp(lastFavorite())
@@ -683,10 +688,11 @@ fun HomeScreen(vm: LauncherViewModel) {
                         if (tab == Screen.Settings) {
                             // Definições em página inteira (abertas no botão da roda): ocupam também o sítio da barra
                             // de cima, que se esconde. Voltar regressa ao separador de onde se veio.
-                            Box(Modifier.fillMaxSize()) {
+                            Box(Modifier.fillMaxSize().onFocusChanged { settingsFocus[0] = it.hasFocus }) {
                                 SettingsScreen(
                                     vm,
                                     refocus = state.settingsRefocus,
+                                    rescue = state.settingsRescue,
                                     onExit = {
                                         if (style.afterSettings(settingsFrom) == Screen.Apps) {
                                             vm.openApps()

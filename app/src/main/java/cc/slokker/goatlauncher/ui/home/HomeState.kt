@@ -77,6 +77,14 @@ internal class HomeState(initialFocus: String?, private val pinShown: () -> Bool
     var settingsRefocus by mutableIntStateOf(0)
         private set
 
+    /** As Definições puxam o foco para dentro delas quando isto muda (ver [HomeAction.FocusSettings]). */
+    var settingsRescue by mutableIntStateOf(0)
+        private set
+
+    fun rescueSettings() {
+        settingsRescue++
+    }
+
     private val overlays = mutableStateListOf<Overlay>()
 
     /** O que está por cima agora (o último aberto). */
@@ -237,6 +245,9 @@ sealed class HomeAction(val consumed: Boolean) {
 
     /** Voltar na página do filme (o tema Apple TV): fecha-a, e o foco volta à doca. */
     data object CloseFilm : HomeAction(true)
+
+    /** As Definições estão abertas e o foco ficou fora delas (na barra escondida, por baixo): entra nelas. */
+    data object FocusSettings : HomeAction(true)
 }
 
 /** O que o Início está a mostrar, para decidir as teclas. */
@@ -246,6 +257,8 @@ data class HomeKeyContext(
     val menuOpen: Boolean,
     val onApps: Boolean,
     val onSettings: Boolean,
+    /** Com as Definições abertas: o foco está dentro delas. */
+    val settingsFocused: Boolean = true,
     val appleTv: Boolean,
     /** Apple TV: o ecrã desceu para a grelha de baixo. */
     val scrolled: Boolean,
@@ -286,6 +299,9 @@ fun homeKey(key: HomeKey, down: Boolean, up: Boolean, c: HomeKeyContext): HomeAc
     c.menuOpen && key == HomeKey.Back -> if (up) HomeAction.CloseMenu else HomeAction.Swallow
     // As Definições tratam o seu Voltar (páginas); se o foco estiver nos separadores, o ecrã trata-o depois.
     key == HomeKey.Back && c.onSettings -> HomeAction.Pass
+    // Ocupam o ecrã todo, também o sítio da barra: das coisas por baixo delas, nenhuma seta lá chegava.
+    c.onSettings && !c.settingsFocused && !c.pinOpen && !c.menuOpen && key != HomeKey.Other ->
+        if (down) HomeAction.FocusSettings else HomeAction.Swallow
     // É o ecrã inicial: Voltar não sai daqui. Nas Apps, volta ao Início; na grelha da Apple TV, à doca.
     key == HomeKey.Back -> when {
         up && c.onApps -> HomeAction.BackToHome

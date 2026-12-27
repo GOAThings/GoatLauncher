@@ -83,7 +83,7 @@ internal fun PaneList(content: LazyListScope.() -> Unit) {
     LazyColumn(modifier = Modifier.fadeEdges(state), state = state, contentPadding = PaddingValues(vertical = 4.dp), content = content)
 }
 
-/** O estado de uma lista do painel: volta ao início quando [LocalPaneTop] sobe (fora do painel nunca sobe). */
+/** O estado de uma lista das Definições: volta ao início quando [LocalPaneTop] sobe. */
 @Composable
 private fun rememberPaneListState(): LazyListState {
     val state = rememberLazyListState()

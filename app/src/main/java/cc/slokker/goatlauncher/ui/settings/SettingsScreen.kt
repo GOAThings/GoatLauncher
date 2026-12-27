@@ -77,6 +77,8 @@ fun SettingsScreen(
     autoFocus: Boolean = true,
     /** Muda quando o código se fecha por cima das Definições: o foco volta para dentro delas (ver HomeState). */
     refocus: Int = 0,
+    /** Muda quando uma tecla chega com as Definições abertas e o foco fora delas: o foco entra nelas. */
+    rescue: Int = 0,
     onExit: () -> Unit,
 ) {
     val s = LocalStrings.current
@@ -111,6 +113,10 @@ fun SettingsScreen(
     var paneFocusRequest by remember { mutableIntStateOf(0) }
     // Sobe para as listas do painel voltarem ao início (ver LocalPaneTop).
     var paneTop by remember { mutableIntStateOf(0) }
+    // O mesmo para a coluna das categorias.
+    var leftTop by remember { mutableIntStateOf(0) }
+    // Se alguma coisa aqui dentro tem o foco (não é estado: só se lê nos efeitos).
+    val inside = remember { booleanArrayOf(false) }
     val scope = rememberCoroutineScope()
     var followJob by remember { mutableStateOf<Job?>(null) }
     // A hora da última tecla (as categorias só se constroem antes, invisíveis, com o comando parado).
@@ -139,6 +145,16 @@ fun SettingsScreen(
         }
     }
 
+    // Põe o foco na linha da categoria aberta. Ela pode não existir: o Controlo parental não tem nenhuma sua, e uma que ficou
+    // fora do ecrã não está composta (a lista desceu, ou o Android refez o ecrã e devolveu-lhe a posição, mas a página é outra
+    // vez a primeira). O foco ficava na roda, por baixo das Definições, e nenhuma seta de lá chegava a elas: aí a lista volta
+    // ao início, e o foco vai para a primeira linha.
+    suspend fun focusCategory() {
+        if ((navRequesters[page.category(hasPin)] ?: leftFirst).focusSoon(ROW_WAIT_FRAMES) || inside[0]) return
+        leftTop++
+        leftFirst.focusSoon()
+    }
+
     // As Definições ficam construídas depois de abertas (ver TabCrossfade): cada vez que voltam a aparecer, o foco
     // vai para a categoria que estava aberta.
     val active = LocalFadeSlotActive.current
@@ -154,7 +170,9 @@ fun SettingsScreen(
             shownVersion = newVersion
             page = Page.NewVersion
         }
-        if (autoFocus) (navRequesters[page.category(hasPin)] ?: leftFirst).let { if (!it.focusSoon()) leftFirst.focusSoon() }
+        // O Controlo parental pede o código de cada vez que se entra nele: não fica aberto de uma visita para a outra.
+        if (page.category(hasPin).let { it == Page.Parental || it == Page.PinSetup }) page = Page.Appearance
+        if (autoFocus) focusCategory()
     }
     // Já não há versão nova (ex.: foi retirada): a página dela dá lugar à primeira.
     LaunchedEffect(newVersion) { if (newVersion == null && page == Page.NewVersion) page = Page.Appearance }
@@ -181,13 +199,21 @@ fun SettingsScreen(
     LaunchedEffect(refocus) {
         if (refocus != seenRefocus) {
             seenRefocus = refocus
-            leftFirst.focusSoon()
+            if (!leftFirst.focusSoon(stop = { inside[0] }) && !inside[0]) focusCategory()
+        }
+    }
+    var seenRescue by remember { mutableIntStateOf(rescue) }
+    LaunchedEffect(rescue) {
+        if (rescue != seenRescue) {
+            seenRescue = rescue
+            focusCategory()
         }
     }
 
     Box(
         Modifier
             .fillMaxSize()
+            .onFocusChanged { inside[0] = it.hasFocus }
             .onPreviewKeyEvent {
                 lastKeyAt[0] = SystemClock.uptimeMillis()
                 backHeld[0] = it.key == arrows.backKey && it.nativeKeyEvent.repeatCount > 0
@@ -225,7 +251,7 @@ fun SettingsScreen(
                     modifier = Modifier.padding(start = 12.dp, bottom = 10.dp),
                 )
                 val sliding = remember { SlidingFocus() }
-                CompositionLocalProvider(LocalSlidingFocus provides sliding) {
+                CompositionLocalProvider(LocalSlidingFocus provides sliding, LocalPaneTop provides leftTop) {
                     Box(
                         Modifier
                             .weight(1f)
@@ -486,7 +512,7 @@ private fun PageBody(
                 },
             )
         }
-        Page.PinSetup -> PinSetupPage(vm, onDone = { open(Page.Parental) })
+        Page.PinSetup -> PinSetupPage(vm, first, onDone = { open(Page.Parental) })
         Page.LockedApps -> LockedAppsPage(vm, first)
         Page.Report -> ReportPage(vm, first)
     }

@@ -12,6 +12,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.key
 import androidx.compose.ui.text.style.TextAlign
+import cc.slokker.goatlauncher.ui.common.PinEntry
 import cc.slokker.goatlauncher.ui.common.PinPad
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -118,14 +120,25 @@ internal fun buttonActionName(action: ButtonAction, s: Strings): String = when (
 
 /** Novo código: escreve-se duas vezes. O primeiro liga o controlo parental. */
 @Composable
-internal fun PinSetupPage(vm: LauncherViewModel, onDone: () -> Unit) {
+internal fun PinSetupPage(vm: LauncherViewModel, first: FocusRequester, onDone: () -> Unit) {
     val s = LocalStrings.current
     var firstPin by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
+    val entry = remember(attempt) { PinEntry() }
+    // Depois de visitada fica construída, invisível (ver BuildThenFade): ao voltar a ela, começa outra vez do princípio.
+    val active = LocalFadeSlotActive.current
+    LaunchedEffect(active) {
+        if (active) return@LaunchedEffect
+        firstPin = null
+        error = null
+        entry.typed = ""
+    }
     Column(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         key(attempt) {
             PinPad(
+                modifier = Modifier.focusRequester(first),
+                entry = entry,
                 title = if (firstPin == null) s.newPin else s.repeatPin,
                 message = error,
                 onDone = { pin ->
