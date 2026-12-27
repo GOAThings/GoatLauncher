@@ -9,6 +9,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -42,6 +45,86 @@ class FilmsTest {
         first.join()
         source.refresh(null)
         assertEquals(listOf(1), source.films.value.map { it.id })
+    }
+
+    /** Um TMDB a fingir: a lista da semana ([week]) e nada sobre cada filme; [up] = false: sem rede. */
+    private class FakeTmdb(var week: List<Int>) {
+        var up = true
+        var lists = 0
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            if (!up) throw java.io.IOException("sem rede")
+            val list = "/trending/" in chain.request().url.encodedPath
+            if (list) lists++
+            val body = if (!list) "{\"runtime\":90}" else week.joinToString(",", "{\"results\":[", "]}") { "{\"id\":$it,\"title\":\"F$it\",\"backdrop_path\":\"/$it.jpg\"}" }
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("OK").body(body.toResponseBody()).build()
+        }.build()
+    }
+
+    private val prefs = FakePrefs()
+    private var clock = 1_000_000_000L
+    private var stored = emptyList<OnlinePhoto>()
+    private fun source(tmdb: FakeTmdb) = FilmSource(
+        object : ContextWrapper(null) {
+            override fun getSharedPreferences(name: String, mode: Int): SharedPreferences = prefs
+        },
+        tmdb.http, "test", key = { "k" }, now = { clock }, onList = { stored = it },
+    )
+
+    private fun image(id: Int) = "${TmdbFeed.IMAGE_BASE}/$id.jpg"
+    private fun FilmSource.knows(id: Int) = films.value.any { it.backdrop == image(id) }
+
+    @Test
+    fun theFilmOnScreenStaysKnownWhenTheWeekNoLongerHasIt() = runBlocking {
+        val tmdb = FakeTmdb(listOf(1, 2))
+        val source = source(tmdb)
+        source.refresh(null)
+        assertEquals(FilmSource.REFRESH_MS, source.refresh(image(1)))
+        clock += FilmSource.REFRESH_MS + 1
+        tmdb.week = listOf(2, 3)
+        source.refresh(image(1))
+        assertTrue(source.knows(1) && source.knows(3))
+        assertNull(source.insteadOf(image(1)))
+        // O fundo passa a escolher da lista nova, só dela.
+        assertEquals(listOf(image(2), image(3)), stored.map { it.url })
+        // Outro processo: continua a saber-se.
+        assertTrue(source(tmdb).also { it.refresh(image(1)) }.knows(1))
+    }
+
+    @Test
+    fun theListTheWallpaperReadIsKnownAtOnceEvenWithoutNetwork() = runBlocking {
+        val tmdb = FakeTmdb(listOf(1, 2))
+        val source = source(tmdb)
+        source.refresh(image(1))
+        assertEquals(90, source.films.value.first().minutes)
+        tmdb.up = false
+        source.listed(listOf(Film(2, "F2", image(2)), Film(3, "F3", image(3))))
+        assertTrue(source.knows(1) && source.knows(3))
+        // O que já se sabia do 2 não se perde.
+        assertEquals(90, source.films.value.first { it.id == 2 }.minutes)
+        // Falhou: outra vez daí a um minuto, dois, quatro…
+        assertEquals(listOf(1L, 2L, 4L), List(3) { source.refresh(image(3)) / 60_000 })
+        tmdb.up = true
+        tmdb.week = listOf(2, 3)
+        assertEquals(FilmSource.REFRESH_MS, source.refresh(image(3)))
+        assertEquals(90, source.films.value.first { it.id == 3 }.minutes)
+    }
+
+    @Test
+    fun anImageNobodyKnowsIsReplacedByAKnownFilm() = runBlocking {
+        val tmdb = FakeTmdb(listOf(1, 2))
+        val source = source(tmdb)
+        assertNull(source.insteadOf(image(9)))
+        source.refresh(image(9))
+        val before = tmdb.lists
+        stored = emptyList()
+        source.refresh(image(9))
+        assertEquals(before, tmdb.lists)
+        // A seguinte já sai desta lista.
+        assertEquals(listOf(image(1), image(2)), stored.map { it.url })
+        assertTrue(source.insteadOf(image(9))!!.id in listOf(1, 2))
+        // As fotos de outra fonte (o fundo está a mudar) não são com isto.
+        assertNull(source.insteadOf("https://upload.wikimedia.org/a.jpg"))
+        assertNull(source.insteadOf(null))
     }
 
     private val list = """{"results":[

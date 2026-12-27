@@ -207,6 +207,9 @@ internal class FilmStage {
     /** O filme à vista; null enquanto não se sabe qual é (ou com outro fundo). */
     val current: Film? by derivedStateOf { picked ?: films.firstOrNull { it.backdrop == onScreen } }
 
+    /** O lugar dele entre [films], pela imagem: o que se sabe de um filme pode ter mudado desde que se chegou a ele. */
+    val index: Int get() = films.indexOfFirst { it.backdrop == current?.backdrop }
+
     var isOpen by mutableStateOf(false)
         private set
 
@@ -242,7 +245,7 @@ internal class FilmStage {
     /** ‹ ›: o filme anterior ou o seguinte (a seguir ao último, o primeiro). */
     fun step(by: Int) {
         if (films.size < 2) return
-        val at = films.indexOf(current)
+        val at = index
         picked = films[if (at < 0) 0 else (at + by).mod(films.size)]
     }
 
@@ -288,7 +291,7 @@ internal fun FilmStageEffects(stage: FilmStage, small: Boolean, show: (Film) -> 
     LaunchedEffect(stage.isOpen, current) {
         if (!stage.isOpen || current == null) return@LaunchedEffect
         delay(FILM_SETTLE_MS)
-        val at = stage.films.indexOf(current)
+        val at = stage.index
         if (at < 0) return@LaunchedEffect
         listOf(1, -1).map { stage.films[(at + it).mod(stage.films.size)] }.forEach {
             context.imageLoader.enqueue(ImageRequest.Builder(context).data(it.small).build())
@@ -454,7 +457,7 @@ internal fun BoxScope.FilmLayer(
                 },
         )
         FilmDots(
-            count = stage.films.size, at = stage.films.indexOf(film),
+            count = stage.films.size, at = stage.index,
             Modifier.align(Alignment.BottomCenter).padding(bottom = 19.dp).graphicsLayer { alpha = stage.shown(2) },
         )
     }

@@ -6,14 +6,14 @@ import java.io.File
 
 /**
  * As fontes de fotos online do fundo e qual delas serve cada [Wallpaper]. [userAgent] identifica a app com um
- * contacto, como pedem o Wikimedia e a NASA.
+ * contacto, como pedem o Wikimedia e a NASA. [onFilms]: o que se leu dos filmes da semana (ver TmdbFeed).
  */
-class OnlineWallpapers(context: Context, http: OkHttpClient, userAgent: String, tmdbKey: () -> String?) {
+class OnlineWallpapers(context: Context, http: OkHttpClient, userAgent: String, tmdbKey: () -> String?, onFilms: (List<Film>) -> Unit) {
     val wikimedia = PhotoPool(context, WIKIMEDIA_PREFS, WikimediaFeed(http, userAgent))
     val nasa = PhotoPool(context, NASA_PREFS, ApodFeed(http, userAgent))
     val free = PhotoPool(context, FREE_PREFS, FreePhotosFeed())
-    val movies = PhotoPool(context, TMDB_PREFS, TmdbFeed(http, userAgent, tmdbKey))
-    private val tmdbCheck: (String) -> TmdbFeed = { key -> TmdbFeed(http, userAgent, { key }) }
+    val movies = PhotoPool(context, TMDB_PREFS, TmdbFeed(http, userAgent, tmdbKey, onFilms = onFilms))
+    private val tmdbCheck: (String) -> TmdbFeed = { key -> TmdbFeed(http, userAgent, { key }, onFilms = onFilms) }
 
     init {
         // O Reddit deixou de ser fonte: apaga a lista e a foto atual que ele guardava (até à 0.9.11). Já ninguém abre

@@ -24,6 +24,7 @@ import cc.slokker.goatlauncher.data.OnlineWallpapers
 import cc.slokker.goatlauncher.data.SessionStore
 import cc.slokker.goatlauncher.data.SettingsRepository
 import cc.slokker.goatlauncher.data.SleepTimer
+import cc.slokker.goatlauncher.data.TmdbFeed
 import cc.slokker.goatlauncher.data.Updater
 import cc.slokker.goatlauncher.data.WeatherSource
 import cc.slokker.goatlauncher.data.YouTubeSource
@@ -163,15 +164,18 @@ class AppContainer(context: Context) {
         }
     }
 
-    val wallpapers = OnlineWallpapers(context, plainHttp, ClientInfo.current.publicUserAgent, tmdbKey = { settings.account.value.tmdbKey?.value })
+    val wallpapers: OnlineWallpapers = OnlineWallpapers(
+        context, plainHttp, ClientInfo.current.publicUserAgent, tmdbKey = { settings.account.value.tmdbKey?.value }, onFilms = { films.listed(it) },
+    )
 
     val realFin = RealFinMemory(context.applicationContext)
 
-    /** O que se lê dos filmes da semana, para o tema Apple TV. */
-    val films = FilmSource(
+    /** O que se lê dos filmes da semana, para o ecrã inicial. A lista é a mesma do fundo: a que um lê, o outro fica com ela. */
+    val films: FilmSource = FilmSource(
         context.applicationContext, plainHttp, ClientInfo.current.publicUserAgent,
         key = { settings.account.value.tmdbKey?.value },
         services = { MovieApp.SERVICES.filter { catalog.launchIntent(it.pkg) != null } },
+        onList = { wallpapers.movies.store(TmdbFeed.ID, it) },
     )
 
     /**

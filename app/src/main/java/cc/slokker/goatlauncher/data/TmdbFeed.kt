@@ -17,6 +17,8 @@ class TmdbFeed(
     private val userAgent: String,
     private val key: () -> String?,
     private val language: () -> String = { Locale.getDefault().toLanguageTag() },
+    /** O que a lista lida diz dos filmes (ver FilmSource.listed): sem isso, o fundo novo não tinha logótipo nem página. */
+    private val onFilms: (List<Film>) -> Unit = {},
 ) : PhotoFeed {
     override val name = "TMDB"
 
@@ -36,6 +38,7 @@ class TmdbFeed(
             if (!response.isSuccessful) throw FeedHttpException(response.code)
             response.body.string()
         }
+        onFilms(FilmSource.parseList(body))
         return parse(body)
     }
 

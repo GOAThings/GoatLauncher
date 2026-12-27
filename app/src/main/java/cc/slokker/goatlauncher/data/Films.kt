@@ -12,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -44,9 +45,17 @@ data class Film(
     val services: Map<String, String> = emptyMap(),
 )
 
+/** Este filme como foto do fundo. */
+val Film.photo: OnlinePhoto
+    get() = OnlinePhoto(backdrop, listOfNotNull(title, year?.let { "($it)" }).joinToString(" "), TmdbFeed.CREDIT)
+
 /**
  * O que se sabe dos filmes da semana do TMDB (os mesmos do fundo "Filmes da semana"): dois pedidos por filme e por dia, no
  * máximo, com a chave do próprio utilizador. Fica guardado, para o ecrã inicial abrir já com o filme.
+ *
+ * O filme do fundo tem de estar sempre aqui (procura-se pela imagem): sem ele não há logótipo nem página. Por isso a lista é
+ * uma só: a que o fundo lê chega cá ([listed]), a que aqui se lê passa a ser a dele ([onList]), e o que está no ecrã fica,
+ * mesmo que a semana já não o tenha.
  */
 class FilmSource(
     context: Context,
@@ -57,50 +66,95 @@ class FilmSource(
     private val services: () -> List<MovieApp> = { emptyList() },
     private val language: () -> String = { Locale.getDefault().toLanguageTag() },
     private val now: () -> Long = System::currentTimeMillis,
+    /** Leu-se a lista da semana: o fundo passa a escolher dela (ver PhotoPool.store). */
+    private val onList: (List<OnlinePhoto>) -> Unit = {},
 ) {
     private val prefs by lazy { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
     private val busy = Mutex()
     private var loaded = false
+
+    /** A imagem que está no fundo. */
+    @Volatile private var shown: String? = null
+
+    /** Quantos pedidos seguidos falharam. */
+    private var failures = 0
     private val _films = MutableStateFlow(emptyList<Film>())
 
     /** Os filmes da semana; nenhum até ao primeiro [refresh]. */
     val films: StateFlow<List<Film>> = _films.asStateFlow()
 
     /**
-     * Os filmes guardados e, se já passou o tempo, mudou a língua, ou o que está no ecrã ([shown]) não é nenhum deles, os de
-     * agora.
+     * O fundo acabou de ler a lista da semana: os filmes dela ficam já aqui, com o que ela diz deles. O resto vem no próximo
+     * [refresh] (a foto nova pede-o).
      */
-    suspend fun refresh(shown: String?) = busy.withLock {
+    fun listed(list: List<Film>) {
+        if (list.isEmpty()) return
+        _films.update { list.knowing(it) }
+        prefs.edit { putLong(KEY_AT, 0) }
+    }
+
+    /**
+     * Os filmes guardados e, se já passou o tempo, mudou a língua, ou o que está no ecrã ([shown]) não é nenhum deles, os de
+     * agora. Devolve daqui a quanto tempo se volta a perguntar: se falhou (ao acordar a TV a rede pode ainda não estar), é pouco.
+     */
+    suspend fun refresh(shown: String?): Long = busy.withLock {
+        this.shown = shown
         if (!loaded) {
-            _films.value = withContext(Dispatchers.IO) { read(prefs.getString(KEY_FILMS, null)) }
+            val saved = withContext(Dispatchers.IO) { read(prefs.getString(KEY_FILMS, null)) }
+            _films.update { if (it.isEmpty()) saved else it.knowing(saved) }
             // Só depois de lida: quem chama desiste a meio se a foto do fundo mudar, e a lista ficava vazia até o processo acabar.
             loaded = true
         }
-        val key = key()?.trim()?.takeIf { it.isNotEmpty() } ?: return@withLock
+        val key = key()?.trim()?.takeIf { it.isNotEmpty() } ?: return@withLock REFRESH_MS
         val lang = language()
         val age = now() - prefs.getLong(KEY_AT, 0)
         val unknown = shown != null && _films.value.none { it.backdrop == shown }
         val due = age !in 0..REFRESH_MS || prefs.getString(KEY_LANGUAGE, null) != lang || (unknown && age > RETRY_MS)
-        if (!due) return@withLock
-        val list = withContext(Dispatchers.IO) {
-            runCatching { fetch(key, lang) }.onFailure { Log.w(TAG, "Filmes: ${it.message}") }.getOrNull()
+        if (!due) {
+            // O fundo ainda escolhia de uma lista mais velha do que esta.
+            if (unknown) onList(_films.value.map { it.photo })
+            return@withLock (REFRESH_MS - age).coerceAtLeast(FIRST_RETRY_MS)
         }
+        val read = withContext(Dispatchers.IO) { runCatching { fetch(key, lang) } }
+        val list = read.getOrNull()
         if (list.isNullOrEmpty()) {
-            // Sem rede, ou recusado: outra vez daqui a um bocado.
-            prefs.edit { putLong(KEY_AT, now() - REFRESH_MS + RETRY_MS) }
-            return@withLock
+            val error = read.exceptionOrNull()
+            Log.w(TAG, "Filmes: ${error?.message}")
+            // Uma chave recusada não passa a servir daí a um minuto; a rede, sim.
+            if (error is FeedHttpException && error.code in 400..499) return@withLock RETRY_MS
+            return@withLock (FIRST_RETRY_MS shl failures.coerceAtMost(5)).coerceAtMost(RETRY_MS).also { failures++ }
         }
-        _films.value = list
+        failures = 0
+        val all = list.keepingShown(_films.value)
+        _films.value = all
         prefs.edit {
-            putString(KEY_FILMS, Gson().toJson(list))
+            putString(KEY_FILMS, Gson().toJson(all))
             putString(KEY_LANGUAGE, lang)
             putLong(KEY_AT, now())
         }
+        onList(list.map { it.photo })
+        REFRESH_MS
     }
+
+    /** Um dos filmes, para pôr no lugar da imagem [shown] quando ela é do TMDB e não se sabe de que filme; senão null. */
+    fun insteadOf(shown: String?): Film? {
+        val all = _films.value
+        val unknown = shown != null && shown.startsWith(TmdbFeed.IMAGE_BASE) && all.none { it.backdrop == shown }
+        return if (unknown) all.randomOrNull() else null
+    }
+
+    /** Esta lista com o que já se sabia ([known]) de cada filme dela. */
+    private fun List<Film>.knowing(known: List<Film>): List<Film> = map { it.knowing(known) }.keepingShown(known)
+
+    private fun Film.knowing(known: List<Film>): Film = known.firstOrNull { it.id == id }?.copy(title = title, backdrop = backdrop) ?: this
+
+    /** O que está no ecrã continua a ser um dos filmes, até o fundo mudar. */
+    private fun List<Film>.keepingShown(known: List<Film>): List<Film> =
+        if (any { it.backdrop == shown }) this else this + known.filter { it.backdrop == shown }
 
     private fun fetch(key: String, lang: String): List<Film> {
         val list = parseList(get(TmdbFeed.API_URL.toHttpUrl().newBuilder().addQueryParameter("language", lang).build(), key))
-        // Se um falhar, fica com o que a lista já dizia dele.
+        // Se um falhar, fica com o que já se sabia dele, ou com o que a lista diz.
         val films = list.map { film ->
             val url = "$MOVIE_URL/${film.id}".toHttpUrl().newBuilder()
                 .addQueryParameter("language", lang)
@@ -108,7 +162,7 @@ class FilmSource(
                 .addQueryParameter("include_image_language", "${lang.take(2)},en,null")
                 .addQueryParameter("include_video_language", "${lang.take(2)},en")
                 .build()
-            runCatching { film.withDetails(get(url, key), lang.take(2)) }.getOrDefault(film)
+            runCatching { film.withDetails(get(url, key), lang.take(2)) }.getOrElse { film.knowing(_films.value) }
         }
         val wanted = services()
         if (wanted.isEmpty()) return films
@@ -154,6 +208,9 @@ class FilmSource(
 
         internal const val REFRESH_MS = 12 * 60 * 60_000L
         internal const val RETRY_MS = 30 * 60_000L
+
+        /** Falhou: outra vez daí a um minuto, depois dois, quatro… até [RETRY_MS]. */
+        internal const val FIRST_RETRY_MS = 60_000L
 
         /** Os filmes da lista da semana, com o que ela já diz de cada um. */
         internal fun parseList(json: String): List<Film> {

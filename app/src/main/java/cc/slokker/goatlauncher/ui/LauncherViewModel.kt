@@ -40,6 +40,7 @@ import cc.slokker.goatlauncher.data.AppGrid
 import cc.slokker.goatlauncher.data.api.BackendDevice
 import cc.slokker.goatlauncher.data.api.BackendUser
 import cc.slokker.goatlauncher.data.networkKind
+import cc.slokker.goatlauncher.data.photo
 import cc.slokker.goatlauncher.data.withAction
 import cc.slokker.goatlauncher.ui.home.HomeMetrics
 import cc.slokker.goatlauncher.ui.state.CoilCardPrefetch
@@ -318,7 +319,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     val films: StateFlow<List<Film>> = c.films.films
 
     /** [film] passa a ser o fundo (‹ › na página do filme). */
-    fun showFilm(film: Film) = wallpaper.show(OnlinePhoto(film.backdrop, listOfNotNull(film.title, film.year?.let { "($it)" }).joinToString(" "), TmdbFeed.CREDIT))
+    fun showFilm(film: Film) = wallpaper.show(film.photo)
 
     /** O trailer de [film], na app do YouTube desta TV. */
     fun openTrailer(activity: Context, film: Film) {
@@ -791,12 +792,20 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         c.homeWallpaper = wallpaper
         // Um cartão do RealFin diz em que servidor ele está: é preciso para lhe abrir outro filme (ver MovieApp).
         viewModelScope.launch { watchNext.collect { cards -> c.realFin.see(cards[MovieApp.REALFIN.pkg].orEmpty().map { it.intentUri }) } }
-        // Os filmes da semana: a lista guardada logo ao abrir, e a de agora quando já é velha ou o do fundo não está nela.
+        // Os filmes da semana: a lista guardada logo ao abrir, e a de agora quando já é velha ou o do fundo não está nela (se
+        // falhar, outra vez daí a pouco). Se nem assim se souber de que filme é o fundo, passa a ser um dos que se conhecem.
         viewModelScope.launch {
             settings.awaitReady()
             combine(account, onlinePhoto) { a, photo ->
                 if (a.showsMovies) a.tmdbKey to photo?.url else null
-            }.distinctUntilChanged().collectLatest { if (it != null) c.films.refresh(shown = it.second) }
+            }.distinctUntilChanged().collectLatest {
+                val shown = (it ?: return@collectLatest).second
+                while (true) {
+                    val next = c.films.refresh(shown)
+                    c.films.insteadOf(shown)?.let(::showFilm)
+                    delay(next)
+                }
+            }
         }
         viewModelScope.launch { AutoStart.afterBoot(context) { resumed && _screen.value == Screen.Home } }
         viewModelScope.launch {
